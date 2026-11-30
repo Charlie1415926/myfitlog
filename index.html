@@ -279,6 +279,25 @@ body.cloud-guest .top-actions [data-import]{display:none!important}
 }
 .history-entry-title.record-open-button{border:0;background:transparent;padding:0;text-align:left;font:inherit;font-weight:800;color:var(--brand);cursor:pointer}
 .history-entry-title.record-open-button:hover{text-decoration:underline}
+
+/* 同一天訓練紀錄可拖曳排序：桌面滑鼠與 iPhone 觸控通用 */
+.history-day-entry{grid-template-columns:30px 24px minmax(130px,.9fr) minmax(0,2fr) auto 64px}
+.record-drag-handle{display:flex;align-items:center;justify-content:center;align-self:center;width:28px;height:38px;border:0;border-radius:8px;background:transparent;color:#64748b;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;font-size:20px;line-height:1}
+.record-drag-handle:hover,.record-drag-handle:focus-visible{background:#e5edfa;color:#2563eb;outline:0}
+.record-drag-handle:active{cursor:grabbing}
+.history-day-entry.is-dragging{opacity:.65;border-color:#2563eb;background:#edf4ff}
+.history-day-entry.drop-before{box-shadow:inset 0 3px 0 #2563eb}
+.history-day-entry.drop-after{box-shadow:inset 0 -3px 0 #2563eb}
+.history-day-entry .record-position{display:inline-block;font-size:11px;min-width:20px;color:#64748b;margin-left:3px;font-variant-numeric:tabular-nums}
+@media(max-width:760px){
+ .history-day-entry{grid-template-columns:28px 22px minmax(0,1fr) auto;gap:8px 8px}
+ .record-drag-handle{grid-column:1;grid-row:1/4;align-self:center}
+ .record-checkbox-cell{grid-column:2;grid-row:1/3}
+ .history-day-entry .history-entry-name{grid-column:3;grid-row:1}
+ .record-edit-cell{grid-column:4;grid-row:1}
+ .history-day-entry .history-entry-content{grid-column:3/5;grid-row:2}
+ .history-day-entry .record-rpe-cell{grid-column:3/5;grid-row:3;justify-self:start}
+}
 </style></head><body><div class="app"><header class="topbar"><div class="brand"><h1>肌力訓練動作庫</h1><p>訪客公用動作庫＋各帳號獨立動作與訓練紀錄</p></div><div class="top-actions"><button class="btn" data-export>匯出備份</button><button class="btn" data-import>匯入備份</button></div></header>
 <div class="cloudbar" id="cloudBar"><div><strong>☁ 雲端同步</strong> <span id="cloudUser" class="username"></span></div><span id="cloudStatus" class="status" role="status" aria-live="polite">正在確認設定…</span><div class="actions"><button type="button" class="btn small primary" id="googleLogin" hidden>使用 Google 登入</button><button type="button" class="btn small" id="publishCatalog" hidden>發布管理員動作庫</button><button type="button" class="btn small" id="googleLogout" hidden>登出</button><a id="cloudSetup" class="btn small" href="SETUP.md" hidden>Firebase 設定教學</a></div></div><div id="currentUserUid" class="cloud-uid"></div>
 <div id="cloudBusy" class="cloud-busy" hidden><div><div style="font-size:36px;margin-bottom:12px">☁</div><div id="cloudBusyText">正在讀取雲端紀錄…</div></div></div>
@@ -450,7 +469,7 @@ function recordKey(eid,hid){return JSON.stringify([String(eid),String(hid)])}
 function findRecord(eid,hid){const exercise=state.exercises.find(e=>String(e.id)===String(eid));return {exercise,record:(exercise?.history||[]).find(h=>String(h.id)===String(hid))}}
 function updateRecordSelectionToolbar(){const count=selectedRecordKeys.size;const n=document.querySelector('#selectedRecordCount');if(n)n.textContent=`已選 ${count} 筆`;const button=document.querySelector('#deleteSelectedRecords');if(button)button.disabled=!count;}
 function showRecordEditor(eid,hid){if(!window.CloudTraining?.hasUser||!window.CloudTraining?.ready)return toast('請先登入並等待雲端同步');const {exercise,record}=findRecord(eid,hid);if(!exercise||!record)return toast('找不到該筆紀錄');currentRecordEdit={eid,hid};document.querySelector('#recordEditDate').value=record.date||'';document.querySelector('#recordEditContent').value=record.content||'';document.querySelector('#recordEditRpe').value=rpeValue(record);document.querySelector('#recordEditDialog').showModal();}
-function saveRecordEditor(){if(!currentRecordEdit)return false;const {exercise,record}=findRecord(currentRecordEdit.eid,currentRecordEdit.hid);if(!exercise||!record)return false;const date=document.querySelector('#recordEditDate').value,content=document.querySelector('#recordEditContent').value.trim(),rpe=document.querySelector('#recordEditRpe').value.trim();if(!date||!content||!rpeValid(rpe)){toast('請填日期、訓練內容，RPE 限 1～10 或留空');return false;}record.date=date;record.content=content;if(rpe==='')delete record.rpe;else record.rpe=Number(rpe);save();document.querySelector('#recordEditDialog').close();currentRecordEdit=null;renderDetail();renderOverview();toast('已送出紀錄修改，等待雲端確認');return true;}
+function saveRecordEditor(){if(!currentRecordEdit)return false;const {exercise,record}=findRecord(currentRecordEdit.eid,currentRecordEdit.hid);if(!exercise||!record)return false;const date=document.querySelector('#recordEditDate').value,content=document.querySelector('#recordEditContent').value.trim(),rpe=document.querySelector('#recordEditRpe').value.trim();if(!date||!content||!rpeValid(rpe)){toast('請填日期、訓練內容，RPE 限 1～10 或留空');return false;}if(record.date!==date)delete record.sequence;record.date=date;record.content=content;if(rpe==='')delete record.rpe;else record.rpe=Number(rpe);save();document.querySelector('#recordEditDialog').close();currentRecordEdit=null;renderDetail();renderOverview();toast('已送出紀錄修改，等待雲端確認');return true;}
 function removeRecords(keys){let deleted=0;const perExercise=new Map();for(const value of keys){const [eid,hid]=JSON.parse(value);if(!perExercise.has(eid))perExercise.set(eid,new Set());perExercise.get(eid).add(hid);}for(const e of state.exercises){const ids=perExercise.get(String(e.id));if(!ids)continue;const before=(e.history||[]).length;e.history=(e.history||[]).filter(h=>!ids.has(String(h.id)));deleted+=before-e.history.length;}if(deleted){save();selectedRecordKeys.clear();renderAll();}return deleted;}
 function openExerciseFromRecord(eid,hid){
  const e=state.exercises.find(item=>String(item.id)===String(eid));
@@ -465,6 +484,71 @@ function openExerciseFromRecord(eid,hid){
   document.querySelector('#detailPanel')?.scrollIntoView({behavior:'smooth',block:'start'});
  });
 }
+// 未排序的舊紀錄仍按原本畫面順序顯示；一旦拖曳，就以 sequence 永久記錄當日順序。
+function orderedDayEntries(entries){
+ return entries.map((entry,i)=>({...entry,_originalIndex:i})).sort((a,b)=>{
+  const va=Number.isFinite(a.record.sequence)?a.record.sequence:Number.POSITIVE_INFINITY;
+  const vb=Number.isFinite(b.record.sequence)?b.record.sequence:Number.POSITIVE_INFINITY;
+  return va-vb||a._originalIndex-b._originalIndex;
+ });
+}
+function persistRecordOrder(date,fromKey,toKey,after){
+ const entries=[];
+ state.exercises.forEach(e=>(e.history||[]).forEach(h=>{if((h.date||'未標日期')===date)entries.push({exercise:e,record:h})}));
+ const list=orderedDayEntries(entries),from=list.findIndex(({exercise:e,record:h})=>recordKey(e.id,h.id)===fromKey),to=list.findIndex(({exercise:e,record:h})=>recordKey(e.id,h.id)===toKey);
+ if(from<0||to<0||from===to)return false;
+ const moved=list.splice(from,1)[0];let dest=list.findIndex(({exercise:e,record:h})=>recordKey(e.id,h.id)===toKey);
+ if(dest<0)return false;
+ if(after)dest++;
+ list.splice(dest,0,moved);
+ if(list.every((item,i)=>recordKey(item.exercise.id,item.record.id)===recordKey(orderedDayEntries(entries)[i].exercise.id,orderedDayEntries(entries)[i].record.id)))return false;
+ list.forEach(({record},i)=>record.sequence=i);
+ save();renderOverview();toast('當日訓練順序已更新，等待雲端確認');return true;
+}
+function enableRecordDragging(root){
+ let drag=null;
+ const clear=()=>{root.querySelectorAll('.is-dragging,.drop-before,.drop-after').forEach(n=>n.classList.remove('is-dragging','drop-before','drop-after'));drag=null;};
+ root.querySelectorAll('.record-drag-handle').forEach(handle=>{
+  handle.addEventListener('pointerdown',event=>{
+   if(event.button!==0||!window.CloudTraining?.hasUser||!window.CloudTraining?.ready)return;
+   const row=handle.closest('.history-day-entry');if(!row)return;
+   drag={pointerId:event.pointerId,handle,row,from:recordKey(row.dataset.eid,row.dataset.hid),date:row.closest('.history-day-card').dataset.date,target:null,after:false,startX:event.clientX,startY:event.clientY,active:false};
+   handle.setPointerCapture(event.pointerId);event.preventDefault();
+  });
+  handle.addEventListener('pointermove',event=>{
+   if(!drag||drag.handle!==handle||drag.pointerId!==event.pointerId)return;
+   if(!drag.active&&Math.hypot(event.clientX-drag.startX,event.clientY-drag.startY)<5)return;
+   drag.active=true;drag.row.classList.add('is-dragging');
+   root.querySelectorAll('.drop-before,.drop-after').forEach(n=>n.classList.remove('drop-before','drop-after'));
+   const at=document.elementFromPoint(event.clientX,event.clientY)?.closest('.history-day-entry');
+   if(!at||at===drag.row||at.closest('.history-day-card')?.dataset.date!==drag.date){drag.target=null;return;}
+   drag.target=at;drag.after=event.clientY>at.getBoundingClientRect().top+at.getBoundingClientRect().height/2;
+   at.classList.add(drag.after?'drop-after':'drop-before');
+   // 觸控拖曳接近視窗上下方時自動捲動。
+   if(event.clientY<90)window.scrollBy(0,-14);else if(event.clientY>window.innerHeight-100)window.scrollBy(0,14);
+  });
+  handle.addEventListener('pointerup',event=>{
+   if(!drag||drag.pointerId!==event.pointerId)return;
+   const moved=drag.active,target=drag.target,from=drag.from,date=drag.date,after=drag.after;
+   clear();if(moved&&target)persistRecordOrder(date,from,recordKey(target.dataset.eid,target.dataset.hid),after);
+  });
+  handle.addEventListener('pointercancel',clear);
+  handle.addEventListener('keydown',event=>{
+   if(!['ArrowUp','ArrowDown'].includes(event.key))return;
+   if(!window.CloudTraining?.ready)return;
+   const row=handle.closest('.history-day-entry'),siblings=[...row.parentElement.querySelectorAll('.history-day-entry')];
+   const i=siblings.indexOf(row),j=i+(event.key==='ArrowUp'?-1:1);
+   if(j<0||j>=siblings.length)return;event.preventDefault();
+   const target=siblings[j],date=row.closest('.history-day-card').dataset.date;
+   const from=recordKey(row.dataset.eid,row.dataset.hid),to=recordKey(target.dataset.eid,target.dataset.hid);
+   if(persistRecordOrder(date,from,to,event.key==='ArrowDown')){
+    const next=[...root.querySelectorAll('.history-day-card')].find(d=>d.dataset.date===date);
+    const focus=[...next.querySelectorAll('.history-day-entry')].find(n=>recordKey(n.dataset.eid,n.dataset.hid)===from);
+    focus?.querySelector('.record-drag-handle')?.focus();
+   }
+  });
+ });
+}
 function renderOverview(){
  const byDate=new Map();
  state.exercises.forEach(e=>(e.history||[]).forEach(h=>{const date=h.date||'未標日期';if(!byDate.has(date))byDate.set(date,[]);byDate.get(date).push({exercise:e,record:h})}));
@@ -473,8 +557,8 @@ function renderOverview(){
  const allKeys=new Set(state.exercises.flatMap(e=>(e.history||[]).map(h=>recordKey(e.id,h.id))));
  selectedRecordKeys=new Set([...selectedRecordKeys].filter(k=>allKeys.has(k)));
  root.innerHTML=dates.length?dates.map(date=>{
-  const entries=byDate.get(date);
-  return `<div class="history-day-card"><div class="history-day-header"><div class="date">${esc(date)}</div><span class="history-day-count">${entries.length} 筆訓練</span></div><div class="history-day-entries">${entries.map(({exercise:e,record:h})=>`<div class="history-day-entry record-navigate" data-eid="${esc(e.id)}" data-hid="${esc(h.id)}" title="點擊查看動作說明"><label class="record-checkbox-cell" title="勾選此筆訓練紀錄"><input type="checkbox" aria-label="選擇 ${esc(e.name)} 的訓練紀錄" class="record-check" data-eid="${esc(e.id)}" data-hid="${esc(h.id)}" ${selectedRecordKeys.has(recordKey(e.id,h.id))?'checked':''}></label><div class="history-entry-name"><button type="button" class="history-entry-title record-open-button" data-eid="${esc(e.id)}" data-hid="${esc(h.id)}" aria-label="查看 ${esc(e.name)} 的動作說明">${esc(e.name)}</button><div class="history-entry-category">${esc(e.large)} / ${esc(e.detail)}</div></div><div class="history-entry-content">${nl(h.content)}</div><span class="record-rpe-cell" data-eid="${esc(e.id)}" data-hid="${esc(h.id)}">${rpeField(h,'overview-rpe')}</span><div class="record-edit-cell"><button class="btn small record-edit-button" data-eid="${esc(e.id)}" data-hid="${esc(h.id)}">編輯</button></div></div>`).join('')}</div></div>`;
+  const entries=orderedDayEntries(byDate.get(date));
+  return `<div class="history-day-card" data-date="${esc(date)}"><div class="history-day-header"><div class="date">${esc(date)}</div><span class="history-day-count">${entries.length} 筆訓練</span></div><div class="history-day-entries">${entries.map(({exercise:e,record:h},idx)=>`<div class="history-day-entry record-navigate" data-eid="${esc(e.id)}" data-hid="${esc(h.id)}" title="點擊查看動作說明"><button type="button" class="record-drag-handle" aria-label="拖曳調整 ${esc(e.name)} 的當日訓練順序；也可用上下方向鍵" title="拖曳調整順序（手機長按此處拖動）">⠿</button><label class="record-checkbox-cell" title="勾選此筆訓練紀錄"><input type="checkbox" aria-label="選擇 ${esc(e.name)} 的訓練紀錄" class="record-check" data-eid="${esc(e.id)}" data-hid="${esc(h.id)}" ${selectedRecordKeys.has(recordKey(e.id,h.id))?'checked':''}></label><div class="history-entry-name"><span class="record-position">${String(idx+1).padStart(2,'0')}.</span> <button type="button" class="history-entry-title record-open-button" data-eid="${esc(e.id)}" data-hid="${esc(h.id)}" aria-label="查看 ${esc(e.name)} 的動作說明">${esc(e.name)}</button><div class="history-entry-category">${esc(e.large)} / ${esc(e.detail)}</div></div><div class="history-entry-content">${nl(h.content)}</div><span class="record-rpe-cell" data-eid="${esc(e.id)}" data-hid="${esc(h.id)}">${rpeField(h,'overview-rpe')}</span><div class="record-edit-cell"><button class="btn small record-edit-button" data-eid="${esc(e.id)}" data-hid="${esc(h.id)}">編輯</button></div></div>`).join('')}</div></div>`;
  }).join(''):'<div class="empty">尚無訓練紀錄</div>';
  root.querySelectorAll('.record-check').forEach(inp=>inp.onchange=()=>{const k=recordKey(inp.dataset.eid,inp.dataset.hid);if(inp.checked)selectedRecordKeys.add(k);else selectedRecordKeys.delete(k);updateRecordSelectionToolbar();});
  root.querySelectorAll('.record-edit-button').forEach(btn=>btn.onclick=()=>showRecordEditor(btn.dataset.eid,btn.dataset.hid));
@@ -484,7 +568,7 @@ function renderOverview(){
   const owner=inp.closest('[data-eid]');const e=state.exercises.find(x=>String(x.id)===owner.dataset.eid);
   if(!e||!updateHistoryRpe(e,owner.dataset.hid,inp.value.trim())){toast('RPE 請輸入 1 到 10 的整數');inp.value=rpeValue((e?.history||[]).find(h=>String(h.id)===owner.dataset.hid)||{});return;}
   toast('RPE 已修改，等待雲端確認');
- });updateRecordSelectionToolbar();
+ });updateRecordSelectionToolbar();enableRecordDragging(root);
 }
 function renderManager(){document.querySelector('#managerStats').innerHTML=`目前共有 <b>${state.exercises.length}</b> 個動作，<b>${state.exercises.reduce((n,e)=>n+(e.history?.length||0),0)}</b> 筆訓練紀錄。`;const b=document.querySelector('#restorePublicCatalog');if(b)b.hidden=!(window.CloudTraining?.configured&&window.CloudTraining?.hasUser&&!window.CloudTraining?.isAdmin);}
 async function openCatalogRestore(){
