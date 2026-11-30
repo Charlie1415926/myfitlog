@@ -299,7 +299,7 @@ body.cloud-guest .top-actions [data-import]{display:none!important}
  .history-day-entry .record-rpe-cell{grid-column:3/5;grid-row:3;justify-self:start}
 }
 
-/* 2026-11-30: 搜尋動作精簡清單；手機固定雙欄，完整名稱保留於 title */
+/* 2026-11-30: 搜尋動作依容器寬度智慧截斷，手機固定雙欄；完整名稱保留於 title */
 .result-list{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;align-content:start}
 .result{width:100%;min-width:0;max-width:none;min-height:44px;padding:10px 9px;overflow:hidden;display:flex;align-items:center}
 .result-name{display:block;width:100%;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;line-height:1.35}
@@ -359,8 +359,7 @@ function syncFilters(){
  document.querySelector('#keyword').value=state.filters.q;
 }
 function filtered(){const q=state.filters.q.trim().toLowerCase();return state.exercises.filter(x=>(!state.filters.large||x.large===state.filters.large)&&(!state.filters.detail||x.detail===state.filters.detail)&&(!q||[x.name,x.large,x.detail,x.primary,x.secondary,x.description].join(' ').toLowerCase().includes(q))).sort((a,b)=>a.name.localeCompare(b.name,'zh-Hant'))}
-function shortExerciseName(name){const parts=Array.from(String(name||''));return parts.length>10?parts.slice(0,10).join('')+'…':parts.join('')}
-function renderResults(){const list=filtered();document.querySelector('#resultCount').textContent=`找到 ${list.length} 個動作`;document.querySelector('#resultList').innerHTML=list.length?list.map(x=>`<button class="result ${x.id===state.selectedId?'active':''}" data-id="${esc(x.id)}" title="${esc(x.name)}" aria-label="${esc(x.name)}"><div class="result-name">${esc(shortExerciseName(x.name))}</div></button>`).join(''):'<div class="empty">沒有符合條件的動作</div>';document.querySelectorAll('.result').forEach(b=>b.onclick=()=>{state.selectedId=b.dataset.id;renderResults();renderDetail()})}
+function renderResults(){const list=filtered();document.querySelector('#resultCount').textContent=`找到 ${list.length} 個動作`;document.querySelector('#resultList').innerHTML=list.length?list.map(x=>`<button class="result ${x.id===state.selectedId?'active':''}" data-id="${esc(x.id)}" title="${esc(x.name)}" aria-label="${esc(x.name)}"><div class="result-name">${esc(x.name)}</div></button>`).join(''):'<div class="empty">沒有符合條件的動作</div>';document.querySelectorAll('.result').forEach(b=>b.onclick=()=>{state.selectedId=b.dataset.id;renderResults();renderDetail()})}
 function applyModel(e){document.querySelectorAll('#detailPanel .muscle').forEach(n=>n.classList.remove('primary','secondary'));(e?.secondaryMuscles||[]).forEach(id=>document.querySelectorAll(`#detailPanel [data-muscle="${CSS.escape(id)}"]`).forEach(n=>n.classList.add('secondary')));(e?.primaryMuscles||[]).forEach(id=>document.querySelectorAll(`#detailPanel [data-muscle="${CSS.escape(id)}"]`).forEach(n=>{n.classList.remove('secondary');n.classList.add('primary')}))}
 function youtubeId(url){const v=String(url||'').trim();if(/^[a-zA-Z0-9_-]{11}$/.test(v))return v;try{const u=new URL(v);const host=u.hostname.toLowerCase().replace(/^www\./,'');if(host==='youtu.be')return /^[A-Za-z0-9_-]{11}$/.test(u.pathname.slice(1).split('/')[0])?u.pathname.slice(1).split('/')[0]:'';if(['youtube.com','m.youtube.com','youtube-nocookie.com'].includes(host)){let id=u.searchParams.get('v')||u.pathname.match(/^\/(?:shorts|embed|live)\/([A-Za-z0-9_-]{11})/)?.[1];return /^[A-Za-z0-9_-]{11}$/.test(id||'')?id:''}}catch(e){}return ''}
 function getVideo(e){if(Object.prototype.hasOwnProperty.call(e,'videoUrl'))return String(e.videoUrl||'');const inDesc=(e.description||'').match(/https?:\/\/(?:www\.)?(?:youtube\.com\/watch\?v=|youtu\.be\/)[A-Za-z0-9_?=&-]+/);return (inDesc?inDesc[0]:VERIFIED_VIDEOS[e.name])||''}
