@@ -346,6 +346,53 @@ body.cloud-guest .top-actions [data-import]{display:none!important}
  .history-add .history-add-editor{grid-column:1/-1;grid-row:2;min-width:0}
  .history-add .history-add-submit{grid-column:1/-1;grid-row:3;width:100%}
 }
+
+/* 2026-12-04 v4: one-line workout entry and compact, equal-height mobile date/RPE. */
+.history-add .history-add-editor textarea.history-add-content {
+  display:block;
+  width:100%;
+  height:42px;
+  min-height:42px;
+  max-height:320px;
+  margin:0;
+  padding:9px 11px;
+  font-size:15px;
+  line-height:22px;
+  box-sizing:border-box;
+  resize:none;
+  overflow-y:hidden;
+  white-space:pre-wrap;
+  overflow-wrap:anywhere;
+}
+.history-add input.history-add-date,
+.history-add select.history-add-rpe {
+  display:block;
+  height:44px;
+  min-height:44px;
+  max-height:44px;
+  line-height:normal;
+  box-sizing:border-box;
+  padding:8px 10px;
+  font-size:16px;
+  min-width:0;
+}
+@media (max-width:700px) {
+  .history-add {
+    grid-template-columns:minmax(0, 175px) minmax(0, 115px);
+    justify-content:start;
+    gap:10px;
+  }
+  .history-add .history-add-date,
+  .history-add .history-add-rpe {
+    width:100%;
+    max-width:none;
+    min-width:0;
+    align-self:start;
+  }
+}
+@media (max-width:340px) {
+  .history-add {grid-template-columns:minmax(0, 1.5fr) minmax(0, 1fr);}
+}
 </style></head><body><div class="app"><header class="topbar"><div class="brand"><h1>肌力訓練動作庫</h1><p>訪客公用動作庫＋各帳號獨立動作與訓練紀錄</p></div><div class="top-actions"><button class="btn" data-export>匯出備份</button><button class="btn" data-import>匯入備份</button></div></header>
 <div class="cloudbar" id="cloudBar"><div><strong>☁ 雲端同步</strong> <span id="cloudUser" class="username"></span></div><span id="cloudStatus" class="status" role="status" aria-live="polite">正在確認設定…</span><div class="actions"><button type="button" class="btn small primary" id="googleLogin" hidden>使用 Google 登入</button><button type="button" class="btn small" id="publishCatalog" hidden>發布管理員動作庫</button><button type="button" class="btn small" id="googleLogout" hidden>登出</button><a id="cloudSetup" class="btn small" href="SETUP.md" hidden>Firebase 設定教學</a></div></div><div id="currentUserUid" class="cloud-uid"></div>
 <div id="cloudBusy" class="cloud-busy" hidden><div><div style="font-size:36px;margin-bottom:12px">☁</div><div id="cloudBusyText">正在讀取雲端紀錄…</div></div></div>
@@ -414,8 +461,8 @@ function collapseAfterChoosing(){
 }
 function resizeHistoryContent(box){
  if(!box)return;
- box.style.height='44px';
- box.style.height=Math.max(44,Math.min(box.scrollHeight,320))+'px';
+ box.style.height='42px';
+ box.style.height=Math.max(42,Math.min(box.scrollHeight,320))+'px';
  box.style.overflowY=box.scrollHeight>320?'auto':'hidden';
 }
 function localToday(){const d=new Date();const p=n=>String(n).padStart(2,'0');return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}`;}
