@@ -434,7 +434,7 @@ body.cloud-guest .top-actions [data-import]{display:none!important}
 .visual-toggle input{accent-color:#2563eb;width:16px;height:16px}
 .visual-diagram{max-width:780px;margin:0 auto;background:white;border:1px solid #edf0f5;border-radius:12px;overflow:hidden}
 .visual-diagram svg{width:100%;height:auto;display:block}
-.visual-diagram .muscle{fill:transparent!important;stroke:none!important;pointer-events:visiblePainted!important;cursor:pointer}
+.visual-diagram .muscle{fill:transparent!important;stroke:none!important;pointer-events:none!important}
 .visual-diagram .muscle.visual-active{fill:#e6333b!important}
 .visual-diagram .guide-line{stroke:#3975af;stroke-width:4.6;stroke-linecap:round;stroke-linejoin:round;fill:none;pointer-events:none}
 .visual-diagram .guide-label{font:700 29px 'Noto Sans TC',sans-serif;fill:#27436b;cursor:pointer;paint-order:stroke;stroke:#fff;stroke-width:5;stroke-linejoin:round}
@@ -823,7 +823,59 @@ function renderVisualSearch(){
    const backGroup=document.createElementNS(ns,'g');backGroup.setAttribute('clip-path','url(#guide-back-half)');
    baseNodes.forEach(node=>{const frontClone=node.cloneNode(true);frontInner.appendChild(frontClone);backGroup.appendChild(node);});
    frontOuter.appendChild(frontInner);svg.append(frontOuter,backGroup);
-   svg.querySelectorAll('[data-muscle]').forEach(node=>{node.classList.remove('primary','secondary');node.addEventListener('click',()=>selectVisualMuscle(node.dataset.muscle));});
+   svg.querySelectorAll('[data-muscle]').forEach(node=>{
+    node.classList.remove('primary','secondary');
+    // Full-size masked rectangles are NOT valid click targets: the last one (calves)
+    // otherwise catches clicks anywhere, including the transparent background.
+    node.style.pointerEvents='none';
+   });
+   // Sample the original PNG mask alpha to accept clicks only on visible muscle pixels.
+   // All resources are already embedded in this HTML; no external requests are made.
+   const maskImages=new Map();
+   const loadMask=(id)=>{
+    if(maskImages.has(id))return maskImages.get(id);
+    const node=svg.querySelector('mask#guide-muscle-mask-'+id+' image');
+    const src=node?.getAttribute('href')||node?.getAttribute('xlink:href');
+    if(!src){maskImages.set(id,Promise.resolve(null));return maskImages.get(id);}
+    const promise=new Promise(resolve=>{
+     const image=new Image();
+     image.onload=()=>resolve(image);
+     image.onerror=()=>resolve(null);
+     image.src=src;
+    });
+    maskImages.set(id,promise);
+    return promise;
+   };
+   const hitCanvas=document.createElement('canvas');
+   hitCanvas.width=hitCanvas.height=1;
+   const hitCtx=hitCanvas.getContext('2d',{willReadFrequently:true});
+   MUSCLES.forEach(m=>loadMask(m.id));
+   svg.addEventListener('click',async event=>{
+    // Text labels have their own click handlers.
+    if(event.target.closest?.('.guide-label'))return;
+    const transform=svg.getScreenCTM();
+    if(!transform||!hitCtx)return;
+    const point=svg.createSVGPoint();
+    point.x=event.clientX;point.y=event.clientY;
+    const local=point.matrixTransform(transform.inverse());
+    if(local.y<0||local.y>=1024)return;
+    // The front figure alone is translated; the back figure is unchanged.
+    const sourceX=local.x<800?local.x-frontShift:local.x;
+    const px=Math.floor(sourceX),py=Math.floor(local.y);
+    if(px<0||px>=1536)return;
+    // Last-drawn regions take precedence if any mask pixels overlap.
+    for(const muscle of [...MUSCLES].reverse()){
+     const image=await loadMask(muscle.id);
+     if(!image)continue;
+     hitCtx.clearRect(0,0,1,1);
+     hitCtx.drawImage(image,px,py,1,1,0,0,1,1);
+     if(hitCtx.getImageData(0,0,1,1).data[3]>90){
+      selectVisualMuscle(muscle.id);
+      return;
+     }
+    }
+    // Empty pixels leave the current selection untouched.
+   });
    const layer=document.createElementNS(ns,'g');layer.setAttribute('class','guide-layer');
    VISUAL_GUIDES.forEach(([id,x,y,side,labelY])=>{
     const label=MUSCLES.find(m=>m.id===id);if(!label)return;
