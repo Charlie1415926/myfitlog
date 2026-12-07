@@ -439,7 +439,7 @@ body.cloud-guest .top-actions [data-import]{display:none!important}
 .visual-diagram .guide-line{stroke:#7091b7;stroke-width:3;fill:none;pointer-events:none}
 .visual-diagram .guide-label{font:700 29px 'Noto Sans TC',sans-serif;fill:#27436b;cursor:pointer;paint-order:stroke;stroke:#fff;stroke-width:5;stroke-linejoin:round}
 .visual-diagram .guide-label.is-active{fill:#d32932}
-.visual-diagram .guide-dot{fill:#fff;stroke:#7091b7;stroke-width:4;pointer-events:none}
+.visual-diagram .guide-dot{fill:#7091b7;stroke:#fff;stroke-width:2;pointer-events:none}
 .visual-muscle-chips{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:7px;margin:12px 0}
 .visual-muscle-chip{padding:9px 6px;border:1px solid #dbe2ee;border-radius:10px;background:#fff;color:#344054;font-size:13px;font-weight:700;min-width:0}
 .visual-muscle-chip.is-active{background:#fee2e2;border-color:#e6333b;color:#991b1b}
@@ -772,14 +772,27 @@ async function submitCatalogRestore(){const info=window._restoreInfo;if(!info)re
 
 /* 額外的唯讀肌群索引。僅篩選當前帳號已載入的動作，不向 Firebase 寫資料。 */
 let muscleSearchMode='text', chosenVisualMuscle='';
+// Coordinates are verified inside the corresponding PNG alpha masks (1536 × 1024 SVG viewBox).
+// id, target x, target y, label side, label baseline y
 const VISUAL_GUIDES=[
- ['neck',520,144,'left',80],['chest',505,280,'left',165],['biceps',368,350,'left',250],
- ['forearms',325,495,'left',336],['abs',510,440,'left',424],['obliques',425,460,'left',515],
- ['hip_flexors',485,565,'left',612],['quads',500,735,'left',735],
- ['traps',1110,200,'right',90],['shoulders',1220,270,'right',175],['triceps',1210,340,'right',264],
- ['lats',1090,375,'right',350],['lower_back',1110,505,'right',440],['glutes',1100,610,'right',532],
- ['hip_abductors',1170,620,'right',620],['hip_adductors',1128,735,'right',710],
- ['hamstrings',1100,752,'right',800],['calves',1110,875,'right',888]
+ ['shoulders',246,223,'left',192],
+ ['chest',305,245,'left',262],
+ ['biceps',236,305,'left',332],
+ ['forearms',181,399,'left',405],
+ ['abs',329,371,'left',478],
+ ['obliques',391,362,'left',553],
+ ['hip_flexors',380,501,'left',633],
+ ['quads',310,612,'left',715],
+ ['neck',1073,146,'right',123],
+ ['traps',1072,206,'right',195],
+ ['lats',1121,305,'right',279],
+ ['triceps',1173,305,'right',360],
+ ['lower_back',1074,389,'right',435],
+ ['glutes',1105,479,'right',515],
+ ['hip_abductors',1154,481,'right',591],
+ ['hip_adductors',1085,570,'right',660],
+ ['hamstrings',1141,628,'right',737],
+ ['calves',1140,826,'right',854]
 ];
 function selectVisualMuscle(id){
  if(!MUSCLES.some(m=>m.id===id))return;
@@ -801,8 +814,13 @@ function renderVisualSearch(){
    const ns='http://www.w3.org/2000/svg';const layer=document.createElementNS(ns,'g');layer.setAttribute('class','guide-layer');
    VISUAL_GUIDES.forEach(([id,x,y,side,labelY])=>{
     const label=MUSCLES.find(m=>m.id===id);if(!label)return;
-    const endpoint=side==='left'?270:1280;
-    const line=document.createElementNS(ns,'path');line.setAttribute('class','guide-line');line.setAttribute('d',`M ${x} ${y} L ${side==='left'?330:1230} ${labelY} L ${endpoint} ${labelY}`);layer.appendChild(line);
+    // Start at the inner end of each label's guide, and end inside the verified muscle mask.
+    // The elbow stays outside the body so the line does not slash across unrelated muscle groups.
+    const startX=side==='left'?238:1292;
+    const elbowX=side==='left'?Math.min(x-20,252):Math.max(x+20,1240);
+    const line=document.createElementNS(ns,'path');line.setAttribute('class','guide-line');
+    line.setAttribute('d',`M ${startX} ${labelY} L ${elbowX} ${labelY} L ${x} ${y}`);
+    layer.appendChild(line);
     const dot=document.createElementNS(ns,'circle');dot.setAttribute('class','guide-dot');dot.setAttribute('cx',String(x));dot.setAttribute('cy',String(y));dot.setAttribute('r','5');layer.appendChild(dot);
     const text=document.createElementNS(ns,'text');text.setAttribute('class','guide-label');text.setAttribute('data-guide-label',id);text.setAttribute('x',side==='left'?'20':'1510');text.setAttribute('y',String(labelY+9));text.setAttribute('text-anchor',side==='left'?'start':'end');text.textContent=label.label;
     text.setAttribute('role','button');text.setAttribute('tabindex','0');text.setAttribute('aria-label','查詢'+label.label+'動作');
