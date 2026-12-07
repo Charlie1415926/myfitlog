@@ -436,10 +436,10 @@ body.cloud-guest .top-actions [data-import]{display:none!important}
 .visual-diagram svg{width:100%;height:auto;display:block}
 .visual-diagram .muscle{fill:transparent!important;stroke:none!important;pointer-events:visiblePainted!important;cursor:pointer}
 .visual-diagram .muscle.visual-active{fill:#e6333b!important}
-.visual-diagram .guide-line{stroke:#7091b7;stroke-width:3;fill:none;pointer-events:none}
+.visual-diagram .guide-line{stroke:#3975af;stroke-width:4.6;stroke-linecap:round;stroke-linejoin:round;fill:none;pointer-events:none}
 .visual-diagram .guide-label{font:700 29px 'Noto Sans TC',sans-serif;fill:#27436b;cursor:pointer;paint-order:stroke;stroke:#fff;stroke-width:5;stroke-linejoin:round}
 .visual-diagram .guide-label.is-active{fill:#d32932}
-.visual-diagram .guide-dot{fill:#7091b7;stroke:#fff;stroke-width:2;pointer-events:none}
+.visual-diagram .guide-dot{fill:#3975af;stroke:#fff;stroke-width:2.8;pointer-events:none}
 .visual-muscle-chips{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:7px;margin:12px 0}
 .visual-muscle-chip{padding:9px 6px;border:1px solid #dbe2ee;border-radius:10px;background:#fff;color:#344054;font-size:13px;font-weight:700;min-width:0}
 .visual-muscle-chip.is-active{background:#fee2e2;border-color:#e6333b;color:#991b1b}
@@ -810,23 +810,50 @@ function renderVisualSearch(){
    // Separate mask IDs from those in the action detail model.
    svg.querySelectorAll('[id]').forEach(node=>node.id='guide-'+node.id);
    svg.querySelectorAll('[mask]').forEach(node=>node.setAttribute('mask',node.getAttribute('mask').replace('url(#','url(#guide-')));
+   const ns='http://www.w3.org/2000/svg';
+   // Diagram-only layout: shift the FRONT silhouette and its muscle masks right
+   // without moving the BACK or changing the detail view's original SVG.
+   const defs=svg.querySelector('defs');
+   const makeClip=(id,x,width)=>{const clip=document.createElementNS(ns,'clipPath');clip.id=id;clip.setAttribute('clipPathUnits','userSpaceOnUse');const box=document.createElementNS(ns,'rect');box.setAttribute('x',String(x));box.setAttribute('y','0');box.setAttribute('width',String(width));box.setAttribute('height','1024');clip.appendChild(box);defs.appendChild(clip);};
+   makeClip('guide-front-half',0,750);makeClip('guide-back-half',750,786);
+   const baseNodes=[...svg.children].filter(node=>node!==defs);
+   const frontShift=42;
+   const frontOuter=document.createElementNS(ns,'g');frontOuter.setAttribute('transform',`translate(${frontShift} 0)`);
+   const frontInner=document.createElementNS(ns,'g');frontInner.setAttribute('clip-path','url(#guide-front-half)');
+   const backGroup=document.createElementNS(ns,'g');backGroup.setAttribute('clip-path','url(#guide-back-half)');
+   baseNodes.forEach(node=>{const frontClone=node.cloneNode(true);frontInner.appendChild(frontClone);backGroup.appendChild(node);});
+   frontOuter.appendChild(frontInner);svg.append(frontOuter,backGroup);
    svg.querySelectorAll('[data-muscle]').forEach(node=>{node.classList.remove('primary','secondary');node.addEventListener('click',()=>selectVisualMuscle(node.dataset.muscle));});
-   const ns='http://www.w3.org/2000/svg';const layer=document.createElementNS(ns,'g');layer.setAttribute('class','guide-layer');
+   const layer=document.createElementNS(ns,'g');layer.setAttribute('class','guide-layer');
    VISUAL_GUIDES.forEach(([id,x,y,side,labelY])=>{
     const label=MUSCLES.find(m=>m.id===id);if(!label)return;
     // Start at the inner end of each label's guide, and end inside the verified muscle mask.
     // The elbow stays outside the body so the line does not slash across unrelated muscle groups.
-    const startX=side==='left'?238:1292;
-    const elbowX=side==='left'?Math.min(x-20,252):Math.max(x+20,1240);
+    const targetX=side==='left'?x+frontShift:x;
+    const startX=side==='left'?228:1320;
+    const elbowX=side==='left'?Math.min(targetX-20,268):Math.max(targetX+20,1230);
     const line=document.createElementNS(ns,'path');line.setAttribute('class','guide-line');
-    line.setAttribute('d',`M ${startX} ${labelY} L ${elbowX} ${labelY} L ${x} ${y}`);
+    line.setAttribute('d',`M ${startX} ${labelY} L ${elbowX} ${labelY} L ${targetX} ${y}`);
     layer.appendChild(line);
-    const dot=document.createElementNS(ns,'circle');dot.setAttribute('class','guide-dot');dot.setAttribute('cx',String(x));dot.setAttribute('cy',String(y));dot.setAttribute('r','5');layer.appendChild(dot);
+    const dot=document.createElementNS(ns,'circle');dot.setAttribute('class','guide-dot');dot.setAttribute('cx',String(targetX));dot.setAttribute('cy',String(y));dot.setAttribute('r','5.5');layer.appendChild(dot);
     const text=document.createElementNS(ns,'text');text.setAttribute('class','guide-label');text.setAttribute('data-guide-label',id);text.setAttribute('x',side==='left'?'20':'1510');text.setAttribute('y',String(labelY+9));text.setAttribute('text-anchor',side==='left'?'start':'end');text.textContent=label.label;
     text.setAttribute('role','button');text.setAttribute('tabindex','0');text.setAttribute('aria-label','查詢'+label.label+'動作');
     text.addEventListener('click',()=>selectVisualMuscle(id));text.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();selectVisualMuscle(id)}});layer.appendChild(text);
+    // Keep leader endpoint close to the actual rendered label, regardless of CJK width.
+    line.dataset.anchorSide=side;line.dataset.targetX=String(targetX);line.dataset.targetY=String(y);line.dataset.labelY=String(labelY);line.dataset.elbowX=String(elbowX);line.dataset.labelId=id;
    });
    svg.appendChild(layer);root.replaceChildren(svg);
+   const alignGuidesToText=()=>{
+    svg.querySelectorAll('.guide-line[data-label-id]').forEach(line=>{
+     const label=svg.querySelector(`[data-guide-label="${line.dataset.labelId}"]`);if(!label)return;
+     const bounds=label.getBBox();if(!bounds.width)return;
+     const left=line.dataset.anchorSide==='left';
+     const nearText=left?bounds.x+bounds.width+12:bounds.x-12;
+     const elbow=Number(line.dataset.elbowX),ly=Number(line.dataset.labelY);
+     line.setAttribute('d',`M ${nearText} ${ly} L ${elbow} ${ly} L ${line.dataset.targetX} ${line.dataset.targetY}`);
+    });
+   };
+   requestAnimationFrame(alignGuidesToText);
   }
  }
  if(svg){svg.querySelectorAll('[data-muscle]').forEach(n=>n.classList.toggle('visual-active',n.dataset.muscle===chosenVisualMuscle));svg.querySelectorAll('[data-guide-label]').forEach(n=>n.classList.toggle('is-active',n.dataset.guideLabel===chosenVisualMuscle));}
