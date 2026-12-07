@@ -423,11 +423,37 @@ body.cloud-guest .top-actions [data-import]{display:none!important}
   .history-add{grid-template-columns:minmax(0,1fr) 88px!important}
   .history-add select.history-add-rpe{width:100%!important}
 }
+
+/* v7: 18 肌群圖像導覽，保留原始模型與 Firebase 資料 */
+.muscle-mode-switch{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap}
+.muscle-mode-switch button[aria-pressed="true"]{background:#2563eb;color:white;border-color:#2563eb}
+#visualSearchPanel[hidden],#searchFilters[hidden]{display:none!important}
+.visual-search-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.visual-search-head h3{margin:0;font-size:17px}
+.visual-toggle{display:flex;align-items:center;gap:7px;font-size:13px;color:#344054;cursor:pointer}
+.visual-toggle input{accent-color:#2563eb;width:16px;height:16px}
+.visual-diagram{max-width:780px;margin:0 auto;background:white;border:1px solid #edf0f5;border-radius:12px;overflow:hidden}
+.visual-diagram svg{width:100%;height:auto;display:block}
+.visual-diagram .muscle{fill:transparent!important;stroke:none!important;pointer-events:visiblePainted!important;cursor:pointer}
+.visual-diagram .muscle.visual-active{fill:#e6333b!important}
+.visual-diagram .guide-line{stroke:#7091b7;stroke-width:3;fill:none;pointer-events:none}
+.visual-diagram .guide-label{font:700 29px 'Noto Sans TC',sans-serif;fill:#27436b;cursor:pointer;paint-order:stroke;stroke:#fff;stroke-width:5;stroke-linejoin:round}
+.visual-diagram .guide-label.is-active{fill:#d32932}
+.visual-diagram .guide-dot{fill:#fff;stroke:#7091b7;stroke-width:4;pointer-events:none}
+.visual-muscle-chips{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:7px;margin:12px 0}
+.visual-muscle-chip{padding:9px 6px;border:1px solid #dbe2ee;border-radius:10px;background:#fff;color:#344054;font-size:13px;font-weight:700;min-width:0}
+.visual-muscle-chip.is-active{background:#fee2e2;border-color:#e6333b;color:#991b1b}
+.visual-results-header{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin:16px 0 10px}
+.visual-results{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.visual-results button{text-align:left;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.visual-results-summary{font-size:13px;color:#64748b}
+@media(max-width:900px){.visual-muscle-chips{grid-template-columns:repeat(3,minmax(0,1fr))}.visual-results{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:550px){.visual-diagram .guide-label{font-size:32px}.visual-muscle-chips{grid-template-columns:repeat(3,minmax(0,1fr))}.visual-muscle-chip{font-size:12px}.visual-diagram{margin-inline:-5px}.visual-search-head h3{font-size:15px}}
 </style></head><body><div class="app"><header class="topbar"><div class="brand"><h1>肌力訓練動作庫</h1><p>訪客公用動作庫＋各帳號獨立動作與訓練紀錄</p></div><div class="top-actions"><button class="btn" data-export>匯出備份</button><button class="btn" data-import>匯入備份</button></div></header>
 <div class="cloudbar" id="cloudBar"><div><strong>☁ 雲端同步</strong> <span id="cloudUser" class="username"></span></div><span id="cloudStatus" class="status" role="status" aria-live="polite">正在確認設定…</span><div class="actions"><button type="button" class="btn small primary" id="googleLogin" hidden>使用 Google 登入</button><button type="button" class="btn small" id="publishCatalog" hidden>發布管理員動作庫</button><button type="button" class="btn small" id="googleLogout" hidden>登出</button><a id="cloudSetup" class="btn small" href="SETUP.md" hidden>Firebase 設定教學</a></div></div><div id="currentUserUid" class="cloud-uid"></div>
 <div id="cloudBusy" class="cloud-busy" hidden><div><div style="font-size:36px;margin-bottom:12px">☁</div><div id="cloudBusyText">正在讀取雲端紀錄…</div></div></div>
 <main>
-<section class="page active" data-page="search"><div class="search-stack"><div class="card filters" id="searchFilters"><div class="search-compact-bar"><div class="search-compact-title"><small>目前選擇的動作</small><strong id="selectedExerciseSummary">尚未選擇</strong></div><button type="button" class="btn small search-compact-toggle" id="expandSearch" aria-expanded="false" aria-controls="resultList">重新選擇 ▾</button></div><div class="filter-row"><div class="field"><div class="label">大部位</div><select class="select" id="largeFilter"></select></div><div class="field"><div class="label">細部位</div><select class="select" id="detailFilter"></select></div><div class="field"><div class="label">關鍵字搜尋</div><input class="input" id="keyword" placeholder="動作、肌群、說明皆可搜尋"></div></div><div class="result-strip"><div class="count" id="resultCount"></div><div class="result-list" id="resultList"></div></div></div><div id="detailPanel"></div></div></section>
+<section class="page active" data-page="search"><div class="search-stack"><div class="muscle-mode-switch" role="group" aria-label="動作查詢方式"><button type="button" class="btn small" id="modeText" aria-pressed="true">☷ 文字查找</button><button type="button" class="btn small" id="modeVisual" aria-pressed="false">◎ 肌群圖查找</button></div><div class="card" id="visualSearchPanel" hidden><div class="visual-search-head"><h3>點選人體肌群或名稱來找動作</h3><label class="visual-toggle"><input type="checkbox" id="visualIncludeSecondary">包含次要訓練肌群</label></div><div class="visual-diagram" id="visualMuscleDiagram" aria-label="前後人體 18 肌群選取圖"></div><div class="visual-muscle-chips" id="visualMuscleChips" aria-label="18 肌群名稱"></div><div class="visual-results-header"><strong id="visualChosenLabel">請選擇肌群</strong><span class="visual-results-summary" id="visualResultCount"></span></div><div class="visual-results" id="visualMuscleResults" aria-live="polite"></div></div><div class="card filters" id="searchFilters"><div class="search-compact-bar"><div class="search-compact-title"><small>目前選擇的動作</small><strong id="selectedExerciseSummary">尚未選擇</strong></div><button type="button" class="btn small search-compact-toggle" id="expandSearch" aria-expanded="false" aria-controls="resultList">重新選擇 ▾</button></div><div class="filter-row"><div class="field"><div class="label">大部位</div><select class="select" id="largeFilter"></select></div><div class="field"><div class="label">細部位</div><select class="select" id="detailFilter"></select></div><div class="field"><div class="label">關鍵字搜尋</div><input class="input" id="keyword" placeholder="動作、肌群、說明皆可搜尋"></div></div><div class="result-strip"><div class="count" id="resultCount"></div><div class="result-list" id="resultList"></div></div></div><div id="detailPanel"></div></div></section>
 <section class="page" data-page="add"><div id="formRoot"></div></section>
 <section class="page" data-page="history"><div class="card"><div class="exercise-head"><div><div class="crumb">依日期整理</div><h2>訓練紀錄總覽</h2></div></div><div class="history-toolbar" id="recordBulkToolbar"><span class="muted" id="selectedRecordCount">已選 0 筆</span><button class="btn small" id="selectAllRecords">全選</button><button class="btn small" id="clearSelectedRecords">取消選取</button><button class="btn small danger" id="deleteSelectedRecords">刪除已選紀錄</button><button class="btn small danger" id="deleteAllRecords">全部刪除訓練紀錄</button></div><div class="history-overview" id="historyOverview"></div></div></section>
 <section class="page" data-page="manage"><div class="card"><div class="exercise-head"><div><div class="crumb">雲端資料管理</div><h2>備份與還原</h2></div></div><div class="notice">管理員只修改訪客公用動作庫；其他登入者首次登入時取得一份獨立動作清單，之後管理員對公用動作的修改不會影響其私人資料。訓練紀錄只屬於各自帳號，未登入訪客無法查看。請定期匯出 JSON 備份。</div><p id="managerStats" style="line-height:1.7"></p><div class="toolbar"><button class="btn primary" data-export>匯出 JSON 備份</button><button class="btn" data-import>匯入 JSON 備份</button><button class="btn danger" id="resetData" hidden>還原 Excel 初始資料</button><button class="btn" id="restorePublicCatalog" hidden>全部動作還原成與公用動作庫相同</button></div></div></section>
@@ -743,8 +769,76 @@ async function openCatalogRestore(){
 async function submitCatalogRestore(){const info=window._restoreInfo;if(!info)return;const remove=document.querySelector('#removeCustomExercises').checked&&info.customCount>0;const msg=`確定要以目前公用動作庫還原自己的 ${info.publicCount} 個對應動作嗎？\n${remove?`將另外刪除 ${info.customCount} 個自行新增動作。`:'自行新增動作會保留。'}\n所有訓練紀錄及 RPE 都不會被修改。`;if(!confirm(msg))return;
  const btn=document.querySelector('#confirmCatalogRestore');btn.disabled=true;
  try{const result=await window.CloudTraining.restorePersonalFromPublic({removeCustom:remove});if(result?.ok){document.querySelector('#restoreCatalogDialog').close();showPage('search');toast('動作已還原；所有訓練紀錄保留');}else toast(result?.error||'動作還原失敗');}finally{btn.disabled=false;}}
+
+/* 額外的唯讀肌群索引。僅篩選當前帳號已載入的動作，不向 Firebase 寫資料。 */
+let muscleSearchMode='text', chosenVisualMuscle='';
+const VISUAL_GUIDES=[
+ ['neck',520,144,'left',80],['chest',505,280,'left',165],['biceps',368,350,'left',250],
+ ['forearms',325,495,'left',336],['abs',510,440,'left',424],['obliques',425,460,'left',515],
+ ['hip_flexors',485,565,'left',612],['quads',500,735,'left',735],
+ ['traps',1110,200,'right',90],['shoulders',1220,270,'right',175],['triceps',1210,340,'right',264],
+ ['lats',1090,375,'right',350],['lower_back',1110,505,'right',440],['glutes',1100,610,'right',532],
+ ['hip_abductors',1170,620,'right',620],['hip_adductors',1128,735,'right',710],
+ ['hamstrings',1100,752,'right',800],['calves',1110,875,'right',888]
+];
+function selectVisualMuscle(id){
+ if(!MUSCLES.some(m=>m.id===id))return;
+ chosenVisualMuscle=id;renderVisualSearch();
+}
+function renderVisualSearch(){
+ if(muscleSearchMode!=='visual')return;
+ const root=document.querySelector('#visualMuscleDiagram');if(!root)return;
+ let svg=root.querySelector('svg');
+ if(!svg){
+  const source=document.querySelector('#detailPanel .interactive-gray-model');
+  if(source){
+   svg=source.cloneNode(true);
+   svg.removeAttribute('class');svg.setAttribute('class','visual-body');
+   // Separate mask IDs from those in the action detail model.
+   svg.querySelectorAll('[id]').forEach(node=>node.id='guide-'+node.id);
+   svg.querySelectorAll('[mask]').forEach(node=>node.setAttribute('mask',node.getAttribute('mask').replace('url(#','url(#guide-')));
+   svg.querySelectorAll('[data-muscle]').forEach(node=>{node.classList.remove('primary','secondary');node.addEventListener('click',()=>selectVisualMuscle(node.dataset.muscle));});
+   const ns='http://www.w3.org/2000/svg';const layer=document.createElementNS(ns,'g');layer.setAttribute('class','guide-layer');
+   VISUAL_GUIDES.forEach(([id,x,y,side,labelY])=>{
+    const label=MUSCLES.find(m=>m.id===id);if(!label)return;
+    const endpoint=side==='left'?270:1280;
+    const line=document.createElementNS(ns,'path');line.setAttribute('class','guide-line');line.setAttribute('d',`M ${x} ${y} L ${side==='left'?330:1230} ${labelY} L ${endpoint} ${labelY}`);layer.appendChild(line);
+    const dot=document.createElementNS(ns,'circle');dot.setAttribute('class','guide-dot');dot.setAttribute('cx',String(x));dot.setAttribute('cy',String(y));dot.setAttribute('r','5');layer.appendChild(dot);
+    const text=document.createElementNS(ns,'text');text.setAttribute('class','guide-label');text.setAttribute('data-guide-label',id);text.setAttribute('x',side==='left'?'20':'1510');text.setAttribute('y',String(labelY+9));text.setAttribute('text-anchor',side==='left'?'start':'end');text.textContent=label.label;
+    text.setAttribute('role','button');text.setAttribute('tabindex','0');text.setAttribute('aria-label','查詢'+label.label+'動作');
+    text.addEventListener('click',()=>selectVisualMuscle(id));text.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();selectVisualMuscle(id)}});layer.appendChild(text);
+   });
+   svg.appendChild(layer);root.replaceChildren(svg);
+  }
+ }
+ if(svg){svg.querySelectorAll('[data-muscle]').forEach(n=>n.classList.toggle('visual-active',n.dataset.muscle===chosenVisualMuscle));svg.querySelectorAll('[data-guide-label]').forEach(n=>n.classList.toggle('is-active',n.dataset.guideLabel===chosenVisualMuscle));}
+ document.querySelector('#visualMuscleChips').innerHTML=MUSCLES.map(m=>`<button type="button" class="visual-muscle-chip ${chosenVisualMuscle===m.id?'is-active':''}" data-muscle-id="${m.id}" aria-pressed="${chosenVisualMuscle===m.id}">${esc(m.label)}</button>`).join('');
+ document.querySelectorAll('#visualMuscleChips button').forEach(b=>b.onclick=()=>selectVisualMuscle(b.dataset.muscleId));
+ const chosen=MUSCLES.find(m=>m.id===chosenVisualMuscle),also=document.querySelector('#visualIncludeSecondary').checked;
+ document.querySelector('#visualChosenLabel').textContent=chosen?'目前選擇：'+chosen.label:'請點擊圖上肌群或下方名稱';
+ const results=chosen?state.exercises.filter(e=>simplifyMuscleIds(e.primaryMuscles).includes(chosen.id)||(also&&simplifyMuscleIds(e.secondaryMuscles).includes(chosen.id))):[];
+ results.sort((a,b)=>Number(simplifyMuscleIds(b.primaryMuscles).includes(chosenVisualMuscle))-Number(simplifyMuscleIds(a.primaryMuscles).includes(chosenVisualMuscle))||a.name.localeCompare(b.name,'zh-Hant'));
+ document.querySelector('#visualResultCount').textContent=chosen?`找到 ${results.length} 個動作${also?'（主要＋次要）':'（主要）'}`:'';
+ document.querySelector('#visualMuscleResults').innerHTML=chosen?(results.length?results.map(e=>`<button type="button" class="btn small" title="${esc(e.name)}" data-visual-exercise="${esc(e.id)}">${esc(e.name)}</button>`).join(''):'<p class="muted">目前沒有符合的動作，可嘗試勾選「包含次要訓練肌群」。</p>'):'';
+ document.querySelectorAll('[data-visual-exercise]').forEach(b=>b.onclick=()=>{
+   state.selectedId=b.dataset.visualExercise;renderResults();renderDetail();
+   if(matchMedia('(max-width:700px)').matches){
+    // Return to detail without the full diagram pushing the content far below.
+    setSearchMode('text');collapseAfterChoosing();
+   }else requestAnimationFrame(()=>document.querySelector('#detailPanel')?.scrollIntoView({behavior:'smooth',block:'start'}));
+ });
+}
+function setSearchMode(mode){
+ muscleSearchMode=mode==='visual'?'visual':'text';
+ document.querySelector('#modeText').setAttribute('aria-pressed',String(muscleSearchMode==='text'));
+ document.querySelector('#modeVisual').setAttribute('aria-pressed',String(muscleSearchMode==='visual'));
+ document.querySelector('#visualSearchPanel').hidden=muscleSearchMode!=='visual';
+ document.querySelector('#searchFilters').hidden=muscleSearchMode==='visual';
+ if(muscleSearchMode==='visual')renderVisualSearch();
+}
+
 function showPage(page){if(page==='history' && window.CloudTraining?.configured && !window.CloudTraining?.hasUser){toast('登入 Google 才能查看私人訓練紀錄');page='search';}if(page==='add' && window.CloudTraining?.configured && !window.CloudTraining?.hasUser){toast('請先登入才能新增個人動作');page='search';}if(page==='manage' && window.CloudTraining?.configured && !window.CloudTraining?.hasUser){toast('請先登入 Google 才能備份自己的紀錄');page='search';}state.page=page;document.querySelectorAll('.page').forEach(p=>p.classList.toggle('active',p.dataset.page===page));document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('active',t.dataset.page===page));if(page==='add'&&!document.querySelector('#formRoot .card'))renderForm();if(page==='history')renderOverview();if(page==='manage')renderManager()}
-function renderAll(){syncFilters();renderResults();renderDetail();renderOverview();renderManager()}
+function renderAll(){syncFilters();renderResults();renderDetail();renderOverview();renderManager();renderVisualSearch()}
 window.StrengthApp={
   getExercises:()=>state.exercises,
   showSearch:()=>showPage('search'),
@@ -755,7 +849,7 @@ function download(filename,text,type='application/json'){const a=document.create
 function exportData(){download(`肌力訓練備份_${new Date().toISOString().slice(0,10)}.json`,JSON.stringify({version:1,exportedAt:new Date().toISOString(),exercises:state.exercises},null,2));toast('備份檔已匯出')}
 function importData(file){const r=new FileReader();r.onload=()=>{try{const data=JSON.parse(r.result);if(!data||!Array.isArray(data.exercises))throw Error('格式錯誤');state.exercises=migrateExercises(data.exercises);state.selectedId=state.exercises[0]?.id||null;save();renderAll();toast('備份資料已匯入')}catch(e){alert('無法匯入：檔案格式不正確')}};r.readAsText(file)}
 
-document.addEventListener('DOMContentLoaded',()=>{load();document.querySelector('#expandSearch').onclick=()=>{mobileSearchCollapsed=false;updateMobileSearchSummary();requestAnimationFrame(()=>document.querySelector('#searchFilters')?.scrollIntoView({behavior:'smooth',block:'start'}));};document.querySelector('#largeFilter').onchange=e=>{state.filters.large=e.target.value;state.filters.detail='';syncFilters();renderResults()};document.querySelector('#detailFilter').onchange=e=>{state.filters.detail=e.target.value;renderResults()};document.querySelector('#keyword').oninput=e=>{state.filters.q=e.target.value;renderResults()};document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>{if(t.dataset.page==='add')renderForm();showPage(t.dataset.page)});document.querySelectorAll('[data-export]').forEach(b=>b.onclick=exportData);document.querySelectorAll('[data-import]').forEach(b=>b.onclick=()=>document.querySelector('#importFile').click());document.querySelector('#importFile').onchange=e=>{if(e.target.files[0])importData(e.target.files[0]);e.target.value=''};document.querySelector('#resetData').onclick=()=>{if(window.CloudTraining?.configured)return toast('共用動作庫不可用 Excel 一鍵重設，避免恢復已刪除動作');if(confirm('這會用 Excel 原始資料取代目前紀錄；如果已登入且連線，這些變更也會同步到雲端。請先匯出 JSON 備份。確定嗎？')){state.exercises=migrateExercises(clone(INITIAL_DATA));state.selectedId=state.exercises[0]?.id||null;save();renderAll();toast('已還原 Excel 初始資料')}};document.querySelector('#recordEditForm').addEventListener('submit',event=>{event.preventDefault();saveRecordEditor();});
+document.addEventListener('DOMContentLoaded',()=>{load();document.querySelector('#modeText').onclick=()=>setSearchMode('text');document.querySelector('#modeVisual').onclick=()=>setSearchMode('visual');document.querySelector('#visualIncludeSecondary').onchange=renderVisualSearch;document.querySelector('#expandSearch').onclick=()=>{mobileSearchCollapsed=false;updateMobileSearchSummary();requestAnimationFrame(()=>document.querySelector('#searchFilters')?.scrollIntoView({behavior:'smooth',block:'start'}));};document.querySelector('#largeFilter').onchange=e=>{state.filters.large=e.target.value;state.filters.detail='';syncFilters();renderResults()};document.querySelector('#detailFilter').onchange=e=>{state.filters.detail=e.target.value;renderResults()};document.querySelector('#keyword').oninput=e=>{state.filters.q=e.target.value;renderResults()};document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>{if(t.dataset.page==='add')renderForm();showPage(t.dataset.page)});document.querySelectorAll('[data-export]').forEach(b=>b.onclick=exportData);document.querySelectorAll('[data-import]').forEach(b=>b.onclick=()=>document.querySelector('#importFile').click());document.querySelector('#importFile').onchange=e=>{if(e.target.files[0])importData(e.target.files[0]);e.target.value=''};document.querySelector('#resetData').onclick=()=>{if(window.CloudTraining?.configured)return toast('共用動作庫不可用 Excel 一鍵重設，避免恢復已刪除動作');if(confirm('這會用 Excel 原始資料取代目前紀錄；如果已登入且連線，這些變更也會同步到雲端。請先匯出 JSON 備份。確定嗎？')){state.exercises=migrateExercises(clone(INITIAL_DATA));state.selectedId=state.exercises[0]?.id||null;save();renderAll();toast('已還原 Excel 初始資料')}};document.querySelector('#recordEditForm').addEventListener('submit',event=>{event.preventDefault();saveRecordEditor();});
 document.querySelector('#cancelRecordEdit').onclick=()=>document.querySelector('#recordEditDialog').close();
 document.querySelector('#selectAllRecords').onclick=()=>{selectedRecordKeys=new Set(state.exercises.flatMap(e=>(e.history||[]).map(h=>recordKey(e.id,h.id))));renderOverview()};
 document.querySelector('#clearSelectedRecords').onclick=()=>{selectedRecordKeys.clear();renderOverview()};
