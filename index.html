@@ -775,24 +775,24 @@ let muscleSearchMode='text', chosenVisualMuscle='';
 // Coordinates are verified inside the corresponding PNG alpha masks (1536 × 1024 SVG viewBox).
 // id, target x, target y, label side, label baseline y
 const VISUAL_GUIDES=[
- ['shoulders',246,223,'left',192],
- ['chest',305,245,'left',262],
- ['biceps',236,305,'left',332],
- ['forearms',181,399,'left',405],
- ['abs',329,371,'left',478],
- ['obliques',391,362,'left',553],
- ['hip_flexors',380,501,'left',633],
- ['quads',310,612,'left',715],
- ['neck',1073,146,'right',123],
- ['traps',1072,206,'right',195],
- ['lats',1121,305,'right',279],
- ['triceps',1173,305,'right',360],
- ['lower_back',1074,389,'right',435],
- ['glutes',1105,479,'right',515],
- ['hip_abductors',1154,481,'right',591],
- ['hip_adductors',1085,570,'right',660],
- ['hamstrings',1141,628,'right',737],
- ['calves',1140,826,'right',854]
+ ['shoulders',246,223,'left',165],
+ ['chest',305,245,'left',230],
+ ['biceps',236,305,'left',295],
+ ['forearms',181,399,'left',425],
+ ['abs',329,371,'left',490],
+ ['obliques',391,362,'left',360],
+ ['hip_flexors',380,501,'left',555],
+ ['quads',310,612,'left',630],
+ ['neck',1073,146,'right',125],
+ ['traps',1072,206,'right',200],
+ ['lats',1121,305,'right',275],
+ ['triceps',1173,305,'right',350],
+ ['lower_back',1074,389,'right',425],
+ ['glutes',1105,479,'right',575],
+ ['hip_abductors',1154,481,'right',500],
+ ['hip_adductors',1085,570,'right',650],
+ ['hamstrings',1141,628,'right',725],
+ ['calves',1140,826,'right',840]
 ];
 function selectVisualMuscle(id){
  if(!MUSCLES.some(m=>m.id===id))return;
@@ -833,7 +833,7 @@ function renderVisualSearch(){
     const startX=side==='left'?228:1320;
     const elbowX=side==='left'?Math.min(targetX-20,268):Math.max(targetX+20,1230);
     const line=document.createElementNS(ns,'path');line.setAttribute('class','guide-line');
-    line.setAttribute('d',`M ${startX} ${labelY} L ${elbowX} ${labelY} L ${targetX} ${y}`);
+    line.setAttribute('d',`M ${startX} ${labelY} L ${targetX} ${y}`);
     layer.appendChild(line);
     const dot=document.createElementNS(ns,'circle');dot.setAttribute('class','guide-dot');dot.setAttribute('cx',String(targetX));dot.setAttribute('cy',String(y));dot.setAttribute('r','5.5');layer.appendChild(dot);
     const text=document.createElementNS(ns,'text');text.setAttribute('class','guide-label');text.setAttribute('data-guide-label',id);text.setAttribute('x',side==='left'?'20':'1510');text.setAttribute('y',String(labelY+9));text.setAttribute('text-anchor',side==='left'?'start':'end');text.textContent=label.label;
@@ -850,7 +850,10 @@ function renderVisualSearch(){
      const left=line.dataset.anchorSide==='left';
      const nearText=left?bounds.x+bounds.width+12:bounds.x-12;
      const elbow=Number(line.dataset.elbowX),ly=Number(line.dataset.labelY);
-     line.setAttribute('d',`M ${nearText} ${ly} L ${elbow} ${ly} L ${line.dataset.targetX} ${line.dataset.targetY}`);
+     const targetX=Number(line.dataset.targetX),targetY=Number(line.dataset.targetY);
+     // Each guide has its own short lead-in before a direct path to the muscle.
+     const stemX=nearText+(left?14:-14);
+     line.setAttribute('d',`M ${nearText} ${ly} L ${stemX} ${ly} L ${targetX} ${targetY}`);
     });
    };
    requestAnimationFrame(alignGuidesToText);
