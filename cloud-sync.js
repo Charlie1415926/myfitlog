@@ -30,7 +30,7 @@ function busy(show,notice='正在載入資料…'){
 function roleUI(){
  document.body.classList.toggle('cloud-guest',!user);
  document.body.classList.remove('cloud-viewer');
- if(login)login.hidden=!!user;if(logout)logout.hidden=!user;if(privateApiButton)privateApiButton.hidden=!user;
+ if(login)login.hidden=!!user;if(logout)logout.hidden=!user;if(privateApiButton)privateApiButton.hidden=!user;if(!user){const panel=$('#privateApiPreview');if(panel)panel.hidden=true;}
  if(cloudUser)cloudUser.textContent=!user?'訪客（只讀公用動作）':
    (user.displayName||user.email||'Google 使用者')+(isAdmin?' · 管理員（公用動作）':' · 獨立私人動作庫');
  const publish=$('#publishCatalog');if(publish)publish.hidden=!user||!isAdmin||catalogReady;
@@ -330,27 +330,63 @@ async function restorePersonalFromPublic({removeCustom=false}={}){
 }
 
 /* Read-only API test; Firebase ID token is never logged or displayed. */
+
+/* Test the authenticated read-only Worker without exposing ID tokens. */
 async function testMyFitLogPrivateApi(){
- const button=$('#testPrivateApi');
+ const button=$('#testPrivateApi'),panel=$('#privateApiPreview'),output=$('#privateApiPreviewContent');
  if(!sdk?.auth?.currentUser||!user){status('請先使用 Google 登入');return;}
  if(button)button.disabled=true;
- status('正在檢查私人 API 存取權限…');
+ if(panel)panel.hidden=false;
+ if(output)output.textContent='正在透過 Firebase 登入憑證測試私人紀錄…';
+ status('正在測試私人 API 紀錄預覽…');
  try{
   const token=await sdk.auth.currentUser.getIdToken();
-  const response=await fetch('https://myfitlog-api.charlie141592653.workers.dev/me/records-check',{
+  const endpoint='https://myfitlog-api.charlie141592653.workers.dev/me/records-preview';
+  const response=await fetch(endpoint,{
    method:'GET',headers:{Authorization:'Bearer '+token},cache:'no-store'
   });
   const data=await response.json().catch(()=>({}));
-  if(response.ok&&data.status==='authenticated'&&data.privateRecordsAccessible===true){
-   status(data.hasRecords?'私人 API 測試成功：可讀取自己的訓練紀錄':'私人 API 測試成功：驗證通過（目前沒有紀錄）');
-  }else{
-   status('私人 API 測試未通過：HTTP '+response.status+'／'+(data.error||data.status||'未知原因'));
+  if(!response.ok){
+   const msg='測試未通過：HTTP '+response.status+'／'+(data.error||data.status||'未知原因');
+   if(output)output.textContent=msg;
+   status(msg);
+   return;
   }
- }catch(e){status('私人 API 測試失敗：'+(e?.message||String(e)));}
- finally{if(button)button.disabled=false;}
+  if(data.status!=='authenticated'||!Array.isArray(data.preview)){
+   const msg='API 已回應，但資料格式不是預期的預覽格式。請確認 Worker 已部署 /me/records-preview。';
+   if(output)output.textContent=msg;
+   status(msg);
+   return;
+  }
+  // Output uses textContent only; no untrusted HTML or credentials are displayed.
+  const lines=['驗證成功：僅顯示 API 回傳的少量預覽資料。'];
+  let shown=0;
+  for(const item of data.preview.slice(0,3)){
+   const records=Array.isArray(item.records)?item.records.slice(0,3):[];
+   lines.push('動作 ID：'+String(item.exerciseId||'未提供')+'（此文件 '+Number(item.recordCount||0)+' 筆）');
+   for(const record of records){
+    const date=String(record.date||'日期未解析');
+    const content=String(record.content||'內容未解析').slice(0,150);
+    const rpe=(record.rpe===null||record.rpe===undefined||record.rpe==='')?'—':String(record.rpe);
+    lines.push('  '+date+'｜'+content+'｜RPE '+rpe);
+    shown++;
+   }
+  }
+  if(!shown)lines.push('未收到可預覽的歷史紀錄。這不代表所有訓練紀錄不存在：目前 Worker 只取第一份動作文件。');
+  lines.push('提示：這是驗證資料格式的測試功能，不是完整紀錄查詢。');
+  if(output)output.textContent=lines.join('\n');
+  status('私人 API 回傳成功：預覽 '+shown+' 筆紀錄');
+ }catch(e){
+  const msg='私人 API 測試失敗（可能是 CORS 或連線問題）：'+(e?.name||'Error');
+  if(output)output.textContent=msg;
+  status(msg);
+ }finally{if(button)button.disabled=false;}
 }
+
 const privateApiButton=$('#testPrivateApi');
 if(privateApiButton)privateApiButton.onclick=testMyFitLogPrivateApi;
+const closePrivateApiPreview=$('#closePrivateApiPreview');
+if(closePrivateApiPreview)closePrivateApiPreview.onclick=()=>{$('#privateApiPreview').hidden=true;};
 
 window.CloudTraining={onLocalSave,flushNow:flush,syncExerciseFromPublic,inspectPublicRestore,restorePersonalFromPublic,
  get hasUser(){return !!user;},get isAdmin(){return isAdmin;},get configured(){return configured;},
