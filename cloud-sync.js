@@ -337,50 +337,41 @@ async function testMyFitLogPrivateApi(){
  if(!sdk?.auth?.currentUser||!user){status('請先使用 Google 登入');return;}
  if(button)button.disabled=true;
  if(panel)panel.hidden=false;
- if(output)output.textContent='正在透過 Firebase 登入憑證測試私人紀錄…';
- status('正在測試私人 API 紀錄預覽…');
+ if(output)output.textContent='正在透過私人 API 讀取近 30 天紀錄…';
  try{
-  const token=await sdk.auth.currentUser.getIdToken();
-  const endpoint='https://myfitlog-api.charlie141592653.workers.dev/me/records-preview';
-  const response=await fetch(endpoint,{
-   method:'GET',headers:{Authorization:'Bearer '+token},cache:'no-store'
-  });
-  const data=await response.json().catch(()=>({}));
-  if(!response.ok){
-   const msg='測試未通過：HTTP '+response.status+'／'+(data.error||data.status||'未知原因');
-   if(output)output.textContent=msg;
-   status(msg);
-   return;
+  const today=new Date(),start=new Date(today.getFullYear(),today.getMonth(),today.getDate()-29);
+  const ymd=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
+  const from=ymd(start),to=ymd(today),token=await sdk.auth.currentUser.getIdToken();
+  const items=[],seen=new Set();let next='',pages=0,complete=false;
+  while(pages<20){
+   const uri=new URL('https://myfitlog-api.charlie141592653.workers.dev/me/records');
+   uri.searchParams.set('from',from);uri.searchParams.set('to',to);uri.searchParams.set('pageSize','50');
+   if(next)uri.searchParams.set('pageToken',next);
+   const response=await fetch(uri.toString(),{headers:{Authorization:'Bearer '+token},cache:'no-store'});
+   const data=await response.json().catch(()=>({}));
+   if(!response.ok)throw new Error('HTTP '+response.status+'：'+(data.error||data.status||'未知錯誤'));
+   if(data.status!=='authenticated'||!Array.isArray(data.records))throw new Error('Worker 的 /me/records 回傳格式不符');
+   items.push(...data.records);pages++;
+   next=typeof data.nextPageToken==='string'?data.nextPageToken:'';
+   if(!next){complete=true;break;}
+   if(seen.has(next))throw new Error('Firestore 分頁標記重複');
+   seen.add(next);
+   if(output)output.textContent='正在讀取第 '+pages+' 頁…目前 '+items.length+' 筆';
   }
-  if(data.status!=='authenticated'||!Array.isArray(data.preview)){
-   const msg='API 已回應，但資料格式不是預期的預覽格式。請確認 Worker 已部署 /me/records-preview。';
-   if(output)output.textContent=msg;
-   status(msg);
-   return;
+  const names=new Map((window.StrengthApp?.getExercises?.()||[]).map(x=>[String(x.id),String(x.name||x.id)]));
+  items.sort((a,b)=>String(b.date||'').localeCompare(String(a.date||''))||Number(a.sequence??0)-Number(b.sequence??0));
+  const lines=['查詢日期：'+from+' ～ '+to,'找到 '+items.length+' 筆紀錄；已讀取 '+pages+' 頁。'+(complete?'':'尚未讀完所有資料（20 頁上限）。')];
+  for(const item of items.slice(0,30)){
+   const name=names.get(String(item.exerciseId))||String(item.exerciseId||'未知動作');
+   const rpe=item.rpe===null||item.rpe===undefined||item.rpe===''?'—':String(item.rpe);
+   lines.push(String(item.date||'')+'｜'+name+'｜'+String(item.content||'').slice(0,160)+'｜RPE '+rpe);
   }
-  // Output uses textContent only; no untrusted HTML or credentials are displayed.
-  const lines=['驗證成功：僅顯示 API 回傳的少量預覽資料。'];
-  let shown=0;
-  for(const item of data.preview.slice(0,3)){
-   const records=Array.isArray(item.records)?item.records.slice(0,3):[];
-   lines.push('動作 ID：'+String(item.exerciseId||'未提供')+'（此文件 '+Number(item.recordCount||0)+' 筆）');
-   for(const record of records){
-    const date=String(record.date||'日期未解析');
-    const content=String(record.content||'內容未解析').slice(0,150);
-    const rpe=(record.rpe===null||record.rpe===undefined||record.rpe==='')?'—':String(record.rpe);
-    lines.push('  '+date+'｜'+content+'｜RPE '+rpe);
-    shown++;
-   }
-  }
-  if(!shown)lines.push('未收到可預覽的歷史紀錄。這不代表所有訓練紀錄不存在：目前 Worker 只取第一份動作文件。');
-  lines.push('提示：這是驗證資料格式的測試功能，不是完整紀錄查詢。');
+  if(items.length>30)lines.push('只顯示前 30 筆；實際找到 '+items.length+' 筆。');
+  if(!items.length)lines.push('查詢期間沒有紀錄。');
   if(output)output.textContent=lines.join('\n');
-  status('私人 API 回傳成功：預覽 '+shown+' 筆紀錄');
- }catch(e){
-  const msg='私人 API 測試失敗（可能是 CORS 或連線問題）：'+(e?.name||'Error');
-  if(output)output.textContent=msg;
-  status(msg);
- }finally{if(button)button.disabled=false;}
+  status('私人 API 查詢'+(complete?'成功':'部分完成')+'：近 30 天 '+items.length+' 筆紀錄');
+ }catch(e){const msg='私人 API 查詢失敗：'+(e?.message||'連線或授權錯誤');if(output)output.textContent=msg;status(msg);}
+ finally{if(button)button.disabled=false;}
 }
 
 const privateApiButton=$('#testPrivateApi');
