@@ -30,7 +30,7 @@ function busy(show,notice='正在載入資料…'){
 function roleUI(){
  document.body.classList.toggle('cloud-guest',!user);
  document.body.classList.remove('cloud-viewer');
- if(login)login.hidden=!!user;if(logout)logout.hidden=!user;
+ if(login)login.hidden=!!user;if(logout)logout.hidden=!user;if(privateApiButton)privateApiButton.hidden=!user;
  if(cloudUser)cloudUser.textContent=!user?'訪客（只讀公用動作）':
    (user.displayName||user.email||'Google 使用者')+(isAdmin?' · 管理員（公用動作）':' · 獨立私人動作庫');
  const publish=$('#publishCatalog');if(publish)publish.hidden=!user||!isAdmin||catalogReady;
@@ -328,6 +328,30 @@ async function restorePersonalFromPublic({removeCustom=false}={}){
   return await writePersonalMutations(changes);
  }catch(e){const message=errorText(e);status('還原私人動作失敗：'+message);return {ok:false,error:message};}
 }
+
+/* Read-only API test; Firebase ID token is never logged or displayed. */
+async function testMyFitLogPrivateApi(){
+ const button=$('#testPrivateApi');
+ if(!sdk?.auth?.currentUser||!user){status('請先使用 Google 登入');return;}
+ if(button)button.disabled=true;
+ status('正在檢查私人 API 存取權限…');
+ try{
+  const token=await sdk.auth.currentUser.getIdToken();
+  const response=await fetch('https://myfitlog-api.charlie141592653.workers.dev/me/records-check',{
+   method:'GET',headers:{Authorization:'Bearer '+token},cache:'no-store'
+  });
+  const data=await response.json().catch(()=>({}));
+  if(response.ok&&data.status==='authenticated'&&data.privateRecordsAccessible===true){
+   status(data.hasRecords?'私人 API 測試成功：可讀取自己的訓練紀錄':'私人 API 測試成功：驗證通過（目前沒有紀錄）');
+  }else{
+   status('私人 API 測試未通過：HTTP '+response.status+'／'+(data.error||data.status||'未知原因'));
+  }
+ }catch(e){status('私人 API 測試失敗：'+(e?.message||String(e)));}
+ finally{if(button)button.disabled=false;}
+}
+const privateApiButton=$('#testPrivateApi');
+if(privateApiButton)privateApiButton.onclick=testMyFitLogPrivateApi;
+
 window.CloudTraining={onLocalSave,flushNow:flush,syncExerciseFromPublic,inspectPublicRestore,restorePersonalFromPublic,
  get hasUser(){return !!user;},get isAdmin(){return isAdmin;},get configured(){return configured;},
  get ready(){return isReady();},get recovery(){return Boolean(user&&isAdmin&&!catalogReady&&recovery.size);}
