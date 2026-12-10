@@ -30,7 +30,7 @@ function busy(show,notice='正在載入資料…'){
 function roleUI(){
  document.body.classList.toggle('cloud-guest',!user);
  document.body.classList.remove('cloud-viewer');
- if(login)login.hidden=!!user;if(logout)logout.hidden=!user;if(privateApiButton)privateApiButton.hidden=!user;if(!user){const panel=$('#privateApiPreview');if(panel)panel.hidden=true;}
+ if(login)login.hidden=!!user;if(logout)logout.hidden=!user;
  if(cloudUser)cloudUser.textContent=!user?'訪客（只讀公用動作）':
    (user.displayName||user.email||'Google 使用者')+(isAdmin?' · 管理員（公用動作）':' · 獨立私人動作庫');
  const publish=$('#publishCatalog');if(publish)publish.hidden=!user||!isAdmin||catalogReady;
@@ -328,56 +328,6 @@ async function restorePersonalFromPublic({removeCustom=false}={}){
   return await writePersonalMutations(changes);
  }catch(e){const message=errorText(e);status('還原私人動作失敗：'+message);return {ok:false,error:message};}
 }
-
-/* Read-only API test; Firebase ID token is never logged or displayed. */
-
-/* Test the authenticated read-only Worker without exposing ID tokens. */
-async function testMyFitLogPrivateApi(){
- const button=$('#testPrivateApi'),panel=$('#privateApiPreview'),output=$('#privateApiPreviewContent');
- if(!sdk?.auth?.currentUser||!user){status('請先使用 Google 登入');return;}
- if(button)button.disabled=true;
- if(panel)panel.hidden=false;
- if(output)output.textContent='正在透過私人 API 讀取近 30 天紀錄…';
- try{
-  const today=new Date(),start=new Date(today.getFullYear(),today.getMonth(),today.getDate()-29);
-  const ymd=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
-  const from=ymd(start),to=ymd(today),token=await sdk.auth.currentUser.getIdToken();
-  const items=[],seen=new Set();let next='',pages=0,complete=false;
-  while(pages<20){
-   const uri=new URL('https://myfitlog-api.charlie141592653.workers.dev/me/records');
-   uri.searchParams.set('from',from);uri.searchParams.set('to',to);uri.searchParams.set('pageSize','50');
-   if(next)uri.searchParams.set('pageToken',next);
-   const response=await fetch(uri.toString(),{headers:{Authorization:'Bearer '+token},cache:'no-store'});
-   const data=await response.json().catch(()=>({}));
-   if(!response.ok)throw new Error('HTTP '+response.status+'：'+(data.error||data.status||'未知錯誤'));
-   if(data.status!=='authenticated'||!Array.isArray(data.records))throw new Error('Worker 的 /me/records 回傳格式不符');
-   items.push(...data.records);pages++;
-   next=typeof data.nextPageToken==='string'?data.nextPageToken:'';
-   if(!next){complete=true;break;}
-   if(seen.has(next))throw new Error('Firestore 分頁標記重複');
-   seen.add(next);
-   if(output)output.textContent='正在讀取第 '+pages+' 頁…目前 '+items.length+' 筆';
-  }
-  const names=new Map((window.StrengthApp?.getExercises?.()||[]).map(x=>[String(x.id),String(x.name||x.id)]));
-  items.sort((a,b)=>String(b.date||'').localeCompare(String(a.date||''))||Number(a.sequence??0)-Number(b.sequence??0));
-  const lines=['查詢日期：'+from+' ～ '+to,'找到 '+items.length+' 筆紀錄；已讀取 '+pages+' 頁。'+(complete?'':'尚未讀完所有資料（20 頁上限）。')];
-  for(const item of items.slice(0,30)){
-   const name=names.get(String(item.exerciseId))||String(item.exerciseId||'未知動作');
-   const rpe=item.rpe===null||item.rpe===undefined||item.rpe===''?'—':String(item.rpe);
-   lines.push(String(item.date||'')+'｜'+name+'｜'+String(item.content||'').slice(0,160)+'｜RPE '+rpe);
-  }
-  if(items.length>30)lines.push('只顯示前 30 筆；實際找到 '+items.length+' 筆。');
-  if(!items.length)lines.push('查詢期間沒有紀錄。');
-  if(output)output.textContent=lines.join('\n');
-  status('私人 API 查詢'+(complete?'成功':'部分完成')+'：近 30 天 '+items.length+' 筆紀錄');
- }catch(e){const msg='私人 API 查詢失敗：'+(e?.message||'連線或授權錯誤');if(output)output.textContent=msg;status(msg);}
- finally{if(button)button.disabled=false;}
-}
-
-const privateApiButton=$('#testPrivateApi');
-if(privateApiButton)privateApiButton.onclick=testMyFitLogPrivateApi;
-const closePrivateApiPreview=$('#closePrivateApiPreview');
-if(closePrivateApiPreview)closePrivateApiPreview.onclick=()=>{$('#privateApiPreview').hidden=true;};
 
 window.CloudTraining={onLocalSave,flushNow:flush,syncExerciseFromPublic,inspectPublicRestore,restorePersonalFromPublic,
  get hasUser(){return !!user;},get isAdmin(){return isAdmin;},get configured(){return configured;},
