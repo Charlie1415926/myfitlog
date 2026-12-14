@@ -498,7 +498,7 @@ body.cloud-guest .top-actions [data-import]{display:none!important}
  .history-add.qh-numeric .qh-time-input::-webkit-date-and-time-value{min-height:0;margin:0;text-align:center;line-height:normal}
  .history-add.qh-numeric .history-add-submit{padding:6px!important;font-size:14px}
 }
-</style></head><body><div class="app"><header class="topbar"><div class="brand"><h1>肌力訓練動作庫</h1><p>訪客公用動作庫＋各帳號獨立動作與訓練紀錄</p></div><div class="top-actions"><button class="btn" data-export>匯出備份</button><button class="btn" data-import>匯入備份</button></div></header>
+</style><style>.qh-scrub-overlay,.qh-scrub-overlay *{-webkit-user-select:none!important;user-select:none!important;-webkit-touch-callout:none!important}.qh-scrub-overlay{-webkit-tap-highlight-color:transparent}.qh-v2 .qh-cell input{-webkit-touch-callout:none}.qh-mobile-time{display:none}@media(max-width:600px){.history-add.qh-numeric .qh-time-label{border:1px solid #cbd5e1;border-radius:12px;background:#fff;box-sizing:border-box}.history-add.qh-numeric .qh-mobile-time{display:flex;align-items:center;position:absolute;inset:0;padding:0 9px;font-size:14px;font-weight:600;font-family:inherit;color:#172033;letter-spacing:0;white-space:nowrap;pointer-events:none}.history-add.qh-numeric .qh-time-input{position:absolute;inset:0;opacity:0;width:100%!important;height:40px!important;margin:0!important;padding:0!important;z-index:1;cursor:pointer}.history-add.qh-numeric .qh-time-label:focus-within{outline:2px solid #93b4fc;outline-offset:1px}}</style></head><body><div class="app"><header class="topbar"><div class="brand"><h1>肌力訓練動作庫</h1></div><div class="top-actions"><button class="btn" data-export>匯出備份</button><button class="btn" data-import>匯入備份</button></div></header>
 <div class="cloudbar" id="cloudBar"><div><strong>☁ 雲端同步</strong> <span id="cloudUser" class="username"></span></div><span id="cloudStatus" class="status" role="status" aria-live="polite">正在確認設定…</span><div class="actions"><button type="button" class="btn small primary" id="googleLogin" hidden>使用 Google 登入</button><button type="button" class="btn small" id="publishCatalog" hidden>發布管理員動作庫</button><button type="button" class="btn small" id="googleLogout" hidden>登出</button><a id="cloudSetup" class="btn small" href="SETUP.md" hidden>Firebase 設定教學</a></div></div><div id="currentUserUid" class="cloud-uid"></div><div id="cloudBusy" class="cloud-busy" hidden><div><div style="font-size:36px;margin-bottom:12px">☁</div><div id="cloudBusyText">正在讀取雲端紀錄…</div></div></div>
 <main>
 <section class="page active" data-page="search"><div class="search-stack"><div class="card filters unified-search" id="searchFilters">
@@ -656,20 +656,20 @@ function parseQuickRecord(h){
 function bindQuickScrub(input,key,step,refresh){
  // A short tap retains the native numeric keyboard. A stationary hold opens
  // a dedicated touch surface, so iOS need not arbitrate scrolling inside an input.
- let timer=null,origin=null,overlay=null,active=false,base=0,offset=0,lastY=0;
+ let timer=null,origin=null,overlay=null,active=false,base=0,offset=0,lastY=0,moved=false;
  const clear=()=>{clearTimeout(timer);timer=null;};
- function close(){clear();if(overlay){overlay.remove();overlay=null;}active=false;origin=null;}
+ function close(){clear();if(overlay){overlay.remove();overlay=null;}if(active)window.getSelection()?.removeAllRanges();active=false;origin=null;}
  function change(n){let value=Math.round((base+n*step)*1000)/1000;if(key!=='kg')value=Math.max(1,value);input.value=String(value);if(overlay)overlay.querySelector('.qh-scrub-value').textContent=input.value;refresh();}
- function open(y){if(active)return;active=true;base=Number(input.value)||0;offset=0;lastY=y;input.blur();
+ function open(y){if(active)return;active=true;base=Number(input.value)||0;offset=0;lastY=y;input.blur();window.getSelection()?.removeAllRanges();
   overlay=document.createElement('div');overlay.className='qh-scrub-overlay';
   const card=document.createElement('div');card.className='qh-scrub-card';card.innerHTML='<div class="qh-scrub-caption">向上增加 · 向下減少</div><div class="qh-scrub-value"></div><div class="qh-scrub-caption">放開手指完成</div>';overlay.append(card);document.body.append(overlay);card.querySelector('.qh-scrub-value').textContent=input.value||'0';
   overlay.addEventListener('touchstart',e=>{e.preventDefault();lastY=e.touches[0].clientY;offset=0;base=Number(input.value)||0;},{passive:false});
   overlay.addEventListener('touchmove',e=>{e.preventDefault();change(Math.trunc((lastY-e.touches[0].clientY)/12));},{passive:false});
   overlay.addEventListener('touchend',close);overlay.addEventListener('touchcancel',close);overlay.addEventListener('click',close);
  }
- input.addEventListener('touchstart',e=>{if(e.touches.length!==1)return;close();origin={x:e.touches[0].clientX,y:e.touches[0].clientY};timer=setTimeout(()=>{if(origin)open(origin.y);},420);},{passive:true});
- input.addEventListener('touchmove',e=>{if(!origin)return;const t=e.touches[0];if(active){e.preventDefault();change(Math.trunc((origin.y-t.clientY)/12));}else if(Math.abs(t.clientY-origin.y)>9||Math.abs(t.clientX-origin.x)>9)clear();},{passive:false});
- input.addEventListener('touchend',e=>{if(active){e.preventDefault();close();}else{clear();origin=null;}},{passive:false});
+ input.addEventListener('touchstart',e=>{if(e.touches.length!==1)return; if(document.activeElement===input)return; e.preventDefault();close();moved=false;origin={x:e.touches[0].clientX,y:e.touches[0].clientY};timer=setTimeout(()=>{if(origin&&!moved)open(origin.y);},420);},{passive:false});
+ input.addEventListener('touchmove',e=>{if(!origin)return;const t=e.touches[0];if(active){e.preventDefault();change(Math.trunc((origin.y-t.clientY)/12));}else if(Math.abs(t.clientY-origin.y)>9||Math.abs(t.clientX-origin.x)>9){moved=true;clear();}},{passive:false});
+ input.addEventListener('touchend',e=>{if(active){e.preventDefault();close();}else{const tap=origin&&!moved;clear();origin=null;if(tap){e.preventDefault();input.focus();}}},{passive:false});
  input.addEventListener('touchcancel',close);
  input.addEventListener('contextmenu',e=>{if(origin||active)e.preventDefault();});
  input.title='點一下手動輸入；手機長按後上下滑動調整';
@@ -746,7 +746,7 @@ function createUnifiedEditor(record){
  editor.addEventListener('paste',ev=>{ev.preventDefault();if(activeSlot())putText(ev.clipboardData.getData('text/plain'));});
  editor.addEventListener('cut',ev=>{if(!activeSlot())ev.preventDefault();});editor.addEventListener('drop',ev=>ev.preventDefault());
  function result(v){const notes=slots.map(read),numeric=quickValid(v);let content='';if(numeric){v.blocks.forEach((b,i)=>{content+=(notes[i]||'')+quickContent({...v,blocks:[b]});});content+=notes[v.blocks.length]||'';}else content=notes.join('');return {content:content.trim(),notesInline:true,notesBetween:numeric?notes:[content],noteBefore:notes[0]||'',noteAfter:notes.at(-1)||'',...(numeric?{workout:quickPayload(v)}:{})};}
- rebuild([''],[]);box.append(title,editor);const hint=document.createElement('div');hint.className='qh-unified-hint';hint.textContent='灰底數值由上方數字框更新，可直接在數值左右輸入註解，按 Enter 自行換行。';box.append(hint);
+ rebuild([''],[]);box.append(title,editor);
  return {box,sync,result,restore};
 }
 function quickDraftValid(v){return !v.blocks.length||quickValid(v)||(v.blocks.length===1&&v.blocks[0].kg===''&&v.blocks[0].reps==='12'&&v.blocks[0].sets==='3');}
@@ -755,7 +755,7 @@ function bindQuickHistory(e,prior){
  const unified=createUnifiedEditor(null);
  const prevRecord=prior[0],previous=prevRecord?(parseQuickRecord(prevRecord)||{side:'normal',unit:'reps',blocks:[]}):null;
  const widget=createQuickWidget({previous,onChange:unified.sync,onReuse:()=>{unified.restore(prevRecord,widget.value());rpe.value=rpeValue(prevRecord);}});
- const time=document.createElement('input');time.type='time';time.className='input qh-time-input';time.value=recordTime();time.setAttribute('aria-label','訓練時間');const timeLabel=document.createElement('label');timeLabel.className='qh-time-label';timeLabel.append(time);area.querySelector('.history-date-wrap').after(timeLabel);area.before(widget.panel,unified.box);area.classList.add('qh-numeric');submit.textContent='儲存為一筆紀錄';
+ const time=document.createElement('input');time.type='time';time.className='input qh-time-input';time.value=recordTime();time.setAttribute('aria-label','訓練時間');const timeLabel=document.createElement('label');timeLabel.className='qh-time-label';const timeDisplay=document.createElement('span');timeDisplay.className='qh-mobile-time';timeDisplay.setAttribute('aria-hidden','true');const updateTimeDisplay=()=>{const [h,m]=time.value.split(':');timeDisplay.textContent=h===undefined||m===undefined?'':`${Number(h)<12?'上午':'下午'}${Number(h)%12||12}:${m}`;};time.addEventListener('input',updateTimeDisplay);time.addEventListener('change',updateTimeDisplay);updateTimeDisplay();timeLabel.append(timeDisplay,time);area.querySelector('.history-date-wrap').after(timeLabel);area.before(widget.panel,unified.box);area.classList.add('qh-numeric');submit.textContent='儲存為一筆紀錄';
  rpe.options[0].textContent='總 RPE';rpe.setAttribute('aria-label','總 RPE（1～10，可留空）');
  submit.onclick=()=>{if(window.CloudTraining?.configured&&(!window.CloudTraining?.hasUser||!window.CloudTraining?.ready))return toast('請先登入並等待雲端同步');const date=document.querySelector('#histDate').value,v=widget.value(),rating=rpe.value.trim();if(!date||!quickDraftValid(v)||!rpeValid(rating))return toast('請填日期、有效重量、正整數次數與組數；總 RPE 限 1～10');const data=unified.result(v);if(!data.content)return toast('請輸入訓練數值或文字');e.history=e.history||[];e.history.push({id:uid('hist'),date,time:time.value||recordTime(),createdAt:new Date().toISOString(),...data,...(rating===''?{}:{rpe:Number(rating)})});save();renderDetail();toast('已新增一筆紀錄，等待雲端確認');};
 }
