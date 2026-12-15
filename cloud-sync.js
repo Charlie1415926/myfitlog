@@ -43,6 +43,7 @@ function refresh(){
    (isAdmin?(catalogReady?merged(shared,pendingShared):recovery):merged(personal,pendingPersonal));
  const items=[...source].map(([id,e])=>({...copy(e),id,history:user&&recordsLoaded?effectiveRecord(id):[]}));
  window.StrengthApp.replaceExercises(items);
+ updateAuditFixButton();
  if(!user)window.StrengthApp.showSearch();
 }
 function errorText(e){
@@ -329,6 +330,147 @@ async function restorePersonalFromPublic({removeCustom=false}={}){
  }catch(e){const message=errorText(e);status('還原私人動作失敗：'+message);return {ok:false,error:message};}
 }
 
+
+// One-time, explicitly confirmed administrator correction. Catalog fields only.
+const auditedMuscleFixes=[
+  {
+    "id": "excel-31",
+    "name": "坐姿滑輪下拉",
+    "patch": {
+      "large": "上肢",
+      "detail": "背部／拉",
+      "primary": "背闊肌、大圓肌",
+      "secondary": "肱二頭肌、肱肌、中下斜方肌、菱形肌、後三角肌",
+      "primaryMuscles": [
+        "lats"
+      ],
+      "secondaryMuscles": [
+        "biceps",
+        "traps",
+        "shoulders",
+        "forearms"
+      ],
+      "warmup": "肩關節環繞 10 下／側 × 1–2 組\n肩胛下沉與後收練習 10 下\n輕重量滑輪下拉 12–15 下 × 1–2 組"
+    }
+  },
+  {
+    "id": "excel-56",
+    "name": "雙手持啞鈴弓箭步行走",
+    "patch": {
+      "primary": "股四頭肌、臀大肌",
+      "secondary": "腿後肌群、內收肌群、臀中肌、腹直肌、腹橫肌、小腿肌群、骨盆及足踝穩定",
+      "primaryMuscles": [
+        "quads",
+        "glutes"
+      ],
+      "secondaryMuscles": [
+        "hamstrings",
+        "hip_adductors",
+        "hip_abductors",
+        "abs",
+        "calves"
+      ]
+    }
+  },
+  {
+    "id": "excel-61",
+    "name": "單手中三角啞鈴側平舉",
+    "patch": {
+      "primaryMuscles": [
+        "shoulders"
+      ],
+      "secondaryMuscles": [
+        "traps"
+      ]
+    }
+  },
+  {
+    "id": "excel-64",
+    "name": "Cable 中立握下拉",
+    "patch": {
+      "primaryMuscles": [
+        "lats"
+      ]
+    }
+  },
+  {
+    "id": "excel-83",
+    "name": "高位背下拉訓練機",
+    "patch": {
+      "primaryMuscles": [
+        "lats"
+      ]
+    }
+  },
+  {
+    "id": "excel-58",
+    "name": "龜背划船",
+    "patch": {
+      "primaryMuscles": [
+        "traps",
+        "lats"
+      ]
+    }
+  },
+  {
+    "id": "excel-60",
+    "name": "Cable 單手划船",
+    "patch": {
+      "primaryMuscles": [
+        "traps",
+        "lats"
+      ]
+    }
+  },
+  {
+    "id": "excel-73",
+    "name": "上斜椅啞鈴划船",
+    "patch": {
+      "primaryMuscles": [
+        "traps",
+        "lats"
+      ]
+    }
+  }
+];
+const auditFixButton=document.createElement('button');
+auditFixButton.type='button';auditFixButton.className='btn';auditFixButton.textContent='修正 8 項肌群分類';auditFixButton.hidden=true;
+$('#managerStats')?.parentElement?.querySelector('.toolbar')?.append(auditFixButton);
+function updateAuditFixButton(){auditFixButton.hidden=!(isAdmin&&isReady());}
+auditFixButton.onclick=async()=>{
+ if(!isAdmin||!isReady()||!sdk||auditFixButton.disabled)return;
+ auditFixButton.disabled=true;
+ const g=generation,uid=user.uid;
+ try{
+  if(writing||pendingShared.size||pendingPersonal.size||pendingRecords.size)throw Error('有尚未同步的資料，請先完成同步再試。');
+  const changes=[];
+  for(const f of auditedMuscleFixes){
+   const ref=sdk.doc(sdk.db,'catalog','exercises','items',f.id);
+   const snap=await sdk.getDocFromServer(ref);
+   if(!snap.exists()||snap.data().name!==f.name)throw Error('動作名稱或 ID 已變更：'+f.name+'，已取消全部修正');
+   const data=snap.data(),before={},patch={};
+   for(const [k,v] of Object.entries(f.patch)){
+    if(!same(data[k],v)){before[k]=data[k]??null;patch[k]=v;}
+   }
+   if(Object.keys(patch).length)changes.push({ref,name:f.name,before,patch});
+  }
+  if(!changes.length){alert('8 項肌群分類皆已符合修正設定。');return;}
+  const labels={large:'大分類',detail:'細分類',primary:'主要肌群文字',secondary:'次要肌群文字',primaryMuscles:'主要肌群標籤',secondaryMuscles:'次要肌群標籤',warmup:'熱身'};
+  const summary=changes.map(c=>c.name+'\n'+Object.keys(c.patch).map(k=>labels[k]+'：'+JSON.stringify(c.before[k])+' → '+JSON.stringify(c.patch[k])).join('\n')).join('\n\n');
+  if(!confirm('確定修正以下 '+changes.length+' 項共用動作？\n僅更新指定欄位，所有歷史紀錄及會員私人庫不變。\n\n'+summary))return;
+  if(g!==generation||user?.uid!==uid||!isAdmin||!isReady()||writing||pendingShared.size||pendingPersonal.size||pendingRecords.size)throw Error('帳號或同步狀態已變更，請重試。');
+  await sdk.runTransaction(sdk.db,async tx=>{
+   const snapshots=await Promise.all(changes.map(c=>tx.get(c.ref)));
+   if(g!==generation||user?.uid!==uid||!isAdmin)throw Error('帳號已變更');
+   snapshots.forEach((snap,i)=>{const c=changes[i];if(!snap.exists()||snap.data().name!==c.name||Object.keys(c.patch).some(k=>!same(snap.data()[k]??null,c.before[k])))throw Error('資料已被其他操作修改：'+c.name+'，請重試');});
+   changes.forEach(c=>tx.update(c.ref,c.patch));
+  });
+  status('Firestore 已確認修正 '+changes.length+' 項共用動作分類，歷史紀錄未修改');
+  alert('已成功修正 '+changes.length+' 項動作。歷史紀錄及其他會員私人庫未修改。');
+ }catch(e){const message=errorText(e);status('分類修正失敗：'+message);alert(message);}
+ finally{auditFixButton.disabled=false;updateAuditFixButton();}
+};
+
 window.CloudTraining={onLocalSave,flushNow:flush,syncExerciseFromPublic,inspectPublicRestore,restorePersonalFromPublic,
  get hasUser(){return !!user;},get isAdmin(){return isAdmin;},get configured(){return configured;},
  get ready(){return isReady();},get recovery(){return Boolean(user&&isAdmin&&!catalogReady&&recovery.size);}
@@ -339,13 +481,13 @@ else{
  try{
   const v='12.19.0';
   const [{initializeApp},{getAuth,GoogleAuthProvider,signInWithPopup,signOut,onAuthStateChanged},
-   {getFirestore,doc,collection,getDocsFromServer,getDocFromServer,onSnapshot,writeBatch,setDoc}]=await Promise.all([
+   {getFirestore,doc,collection,getDocsFromServer,getDocFromServer,onSnapshot,writeBatch,setDoc,runTransaction}]=await Promise.all([
    import(`https://www.gstatic.com/firebasejs/${v}/firebase-app.js`),
    import(`https://www.gstatic.com/firebasejs/${v}/firebase-auth.js`),
    import(`https://www.gstatic.com/firebasejs/${v}/firebase-firestore.js`)
   ]);
   const app=initializeApp(cfg),auth=getAuth(app),db=getFirestore(app);
-  sdk={db,auth,doc,collection,getDocsFromServer,getDocFromServer,onSnapshot,writeBatch,setDoc};
+  sdk={db,auth,doc,collection,getDocsFromServer,getDocFromServer,onSnapshot,writeBatch,setDoc,runTransaction};
   login.onclick=async()=>{try{status('正在選擇 Google 帳號…');const provider=new GoogleAuthProvider();provider.setCustomParameters({prompt:'select_account'});await signInWithPopup(auth,provider);}catch(e){status('登入失敗：'+errorText(e));}};
   logout.onclick=async()=>{logout.disabled=true;try{
    while(writing)await new Promise(r=>setTimeout(r,100));
