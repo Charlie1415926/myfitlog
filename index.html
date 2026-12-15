@@ -585,7 +585,14 @@ html[data-theme=dark] :is(.result.active,.checkchip:has(input:checked),.equipmen
 html[data-theme=dark] :is(.btn.danger,.qh-delete){background:rgba(57,23,28,.83);color:var(--danger);border-color:#633039}
 html[data-theme=dark] .tabs{background:rgba(19,19,22,.85);backdrop-filter:blur(12px)}
 html[data-theme=dark] :is(dialog,#recordEditDialog,.qh-scrub-card){background:rgba(21,24,29,.93);backdrop-filter:blur(10px)}
-</style></head><body><div class="app"><header class="topbar"><div class="brand"><h1>肌力訓練動作庫</h1></div><div class="top-actions"><button class="btn" data-export>匯出備份</button><button class="btn" data-import>匯入備份</button></div></header>
+</style><style id="muscle-glass-final">
+/* Remove the opaque black pixels of the inverted PNG itself.
+   Black becomes transparent; grayscale details become white with proportional alpha.
+   Only the base image is filtered, never the colored muscle masks. */
+html[data-theme=dark] .muscle-base-image{filter:url(#muscle-dark-alpha);mix-blend-mode:normal}
+html[data-theme=dark] :is(.model-wrap.new-model,.gray-static-model,.visual-diagram){background:transparent!important;border-color:rgba(156,104,76,.35)}
+html[data-theme=dark] :is(.interactive-gray-model,.visual-body){background:transparent!important}
+</style></head><body><svg aria-hidden="true" width="0" height="0" style="position:absolute;pointer-events:none" xmlns="http://www.w3.org/2000/svg"><defs><filter id="muscle-dark-alpha" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  -0.3189 -1.0728 -0.1083 0 1.25"/></filter></defs></svg><div class="app"><header class="topbar"><div class="brand"><h1>肌力訓練動作庫</h1></div><div class="top-actions"><button class="btn" data-export>匯出備份</button><button class="btn" data-import>匯入備份</button></div></header>
 <div class="cloudbar" id="cloudBar"><div><strong>☁ 雲端同步</strong> <span id="cloudUser" class="username"></span></div><span id="cloudStatus" class="status" role="status" aria-live="polite">正在確認設定…</span><div class="actions"><button type="button" class="btn small primary" id="googleLogin" hidden>使用 Google 登入</button><button type="button" class="btn small" id="publishCatalog" hidden>發布管理員動作庫</button><button type="button" class="btn small" id="googleLogout" hidden>登出</button><a id="cloudSetup" class="btn small" href="SETUP.md" hidden>Firebase 設定教學</a></div></div><div id="currentUserUid" class="cloud-uid"></div><div id="cloudBusy" class="cloud-busy" hidden><div><div style="font-size:36px;margin-bottom:12px">☁</div><div id="cloudBusyText">正在讀取雲端紀錄…</div></div></div>
 <main>
 <section class="page active" data-page="search"><div class="search-stack"><div class="card filters unified-search" id="searchFilters">
