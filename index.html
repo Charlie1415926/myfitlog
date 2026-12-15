@@ -698,7 +698,7 @@ html.record-drag-active *{-webkit-user-select:none!important;user-select:none!im
 html[data-theme] .record-drag-ghost{position:fixed!important;z-index:2147483000!important;box-sizing:border-box;margin:0!important;pointer-events:none!important;opacity:1!important;transform-origin:center;border:1px solid var(--lamp-color)!important;box-shadow:0 18px 38px #0006,0 0 18px var(--glass-spill),inset 0 1px 0 var(--glass-top)!important;will-change:transform;cursor:grabbing}
 html[data-theme=dark] .record-drag-ghost{background:linear-gradient(145deg,#342419,#19191f)!important;color:var(--ink)}
 html[data-theme=light] .record-drag-ghost{background:linear-gradient(145deg,#fff,#e1dcff)!important;color:var(--ink)}
-</style></head><body><svg aria-hidden="true" width="0" height="0" style="position:absolute;pointer-events:none" xmlns="http://www.w3.org/2000/svg"><defs><filter id="muscle-light-alpha" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="0 0 0 0 0.12  0 0 0 0 0.14  0 0 0 0 0.22  -0.3189 -1.0728 -0.1083 0 1.25"/></filter><filter id="lava-neon-palette" color-interpolation-filters="sRGB"><feComponentTransfer><feFuncR type="table" tableValues="0.025 0.075 0.20 0.43 0.77 1 1"/><feFuncG type="table" tableValues="0.025 0.033 0.045 0.09 0.19 0.40 0.69"/><feFuncB type="table" tableValues="0.032 0.035 0.04 0.035 0.025 0.035 0.20"/></feComponentTransfer></filter><filter id="muscle-dark-alpha" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  -0.3189 -1.0728 -0.1083 0 1.25"/></filter></defs></svg><div class="app"><header class="topbar"><div class="brand"><h1>肌力訓練動作庫</h1></div><div class="top-actions"><button class="btn" data-export>匯出備份</button><button class="btn" data-import>匯入備份</button></div></header>
+</style><style id="qh-confirm-and-empty-drop">#historyOverview .record-drag-placeholder{border:0!important;background:transparent!important;box-shadow:none!important;outline:none!important}html[data-theme] .qh-v2 .qh-confirm{color:#16834d;border-color:#49ae7c;background:#e5f7ed}html[data-theme=dark] .qh-v2 .qh-confirm{color:#69e8a6;border-color:#39835e;background:#193b2b}.qh-v2 .qh-confirm{font-weight:800}</style></head><body><svg aria-hidden="true" width="0" height="0" style="position:absolute;pointer-events:none" xmlns="http://www.w3.org/2000/svg"><defs><filter id="muscle-light-alpha" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="0 0 0 0 0.12  0 0 0 0 0.14  0 0 0 0 0.22  -0.3189 -1.0728 -0.1083 0 1.25"/></filter><filter id="lava-neon-palette" color-interpolation-filters="sRGB"><feComponentTransfer><feFuncR type="table" tableValues="0.025 0.075 0.20 0.43 0.77 1 1"/><feFuncG type="table" tableValues="0.025 0.033 0.045 0.09 0.19 0.40 0.69"/><feFuncB type="table" tableValues="0.032 0.035 0.04 0.035 0.025 0.035 0.20"/></feComponentTransfer></filter><filter id="muscle-dark-alpha" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  -0.3189 -1.0728 -0.1083 0 1.25"/></filter></defs></svg><div class="app"><header class="topbar"><div class="brand"><h1>肌力訓練動作庫</h1></div><div class="top-actions"><button class="btn" data-export>匯出備份</button><button class="btn" data-import>匯入備份</button></div></header>
 <div class="cloudbar" id="cloudBar"><div><strong>☁ 雲端同步</strong> <span id="cloudUser" class="username"></span></div><span id="cloudStatus" class="status" role="status" aria-live="polite">正在確認設定…</span><div class="actions"><button type="button" class="btn small primary" id="googleLogin" hidden>使用 Google 登入</button><button type="button" class="btn small" id="publishCatalog" hidden>發布管理員動作庫</button><button type="button" class="btn small" id="googleLogout" hidden>登出</button><a id="cloudSetup" class="btn small" href="SETUP.md" hidden>Firebase 設定教學</a></div></div><div id="currentUserUid" class="cloud-uid"></div><div id="cloudBusy" class="cloud-busy" hidden><div><div style="font-size:36px;margin-bottom:12px">☁</div><div id="cloudBusyText">正在讀取雲端紀錄…</div></div></div>
 <main>
 <section class="page active" data-page="search"><div class="search-stack"><div class="card filters unified-search" id="searchFilters">
@@ -839,9 +839,9 @@ function renderDetail(){const e=getSelected(),p=document.querySelector('#detailP
 
 let quickHistoryMode='quick';
 let editQuickWidget=null;
-function quickValid(v){return v.blocks.length>0&&v.blocks.every(b=>b.kg!==''&&Number.isFinite(Number(b.kg))&&Number.isSafeInteger(Number(b.reps))&&Number(b.reps)>0&&Number.isSafeInteger(Number(b.sets))&&Number(b.sets)>0);}
+function quickValid(v){return v.blocks.length>0&&v.blocks.every(b=>Number.isFinite(Number(b.kg))&&Number.isSafeInteger(Number(b.reps))&&Number(b.reps)>0&&Number.isSafeInteger(Number(b.sets))&&Number(b.sets)>0);}
 function quickPayload(v){return {side:v.side,unit:v.unit,blocks:v.blocks.map(b=>({weightKg:Number(b.kg),reps:Number(b.reps),sets:Number(b.sets)}))};}
-function quickContent(v){return v.blocks.map(b=>Number(b.kg)+' kg × '+Number(b.reps)+(v.unit==='seconds'?' 秒':' 下')+(v.side==='single'?'/側':'')+' × '+Number(b.sets)+' 組').join('\n');}
+function quickContent(v){return v.blocks.map(b=>(Number(b.kg)?Number(b.kg)+' kg × ':'')+Number(b.reps)+(v.unit==='seconds'?' 秒':' 下')+(v.side==='single'?'/側':'')+' × '+Number(b.sets)+' 組').join('\n');}
 function parseQuickRecord(h){
  if(!h)return null;
  const structured=h.workout;
@@ -851,7 +851,7 @@ function parseQuickRecord(h){
  }
  const lines=String(h.content||'').trim().split(/[\n、；;]+/).filter(x=>x.trim());
  let side,unit;const blocks=[];
- for(const line of lines){const m=line.trim().match(/^([+\-−]?\d+(?:\.\d+)?)\s*(?:kg|公斤)\s*[×xX*＊]\s*(\d+)\s*(下|次|秒)(\s*[/／]\s*側)?\s*[×xX*＊]\s*(\d+)\s*組$/i);if(!m)return null;const a=m[4]?'single':'normal',u=m[3]==='秒'?'seconds':'reps';if(side&&side!==a||unit&&unit!==u)return null;side=a;unit=u;blocks.push({kg:m[1].replace('−','-'),reps:m[2],sets:m[5]});}
+ for(const line of lines){const m=line.trim().match(/^(?:([+\-−]?\d+(?:\.\d+)?)\s*(?:kg|公斤)\s*[×xX*＊]\s*)?(\d+)\s*(下|次|秒)(\s*[/／]\s*側)?\s*[×xX*＊]\s*(\d+)\s*組$/i);if(!m)return null;const a=m[4]?'single':'normal',u=m[3]==='秒'?'seconds':'reps';if(side&&side!==a||unit&&unit!==u)return null;side=a;unit=u;blocks.push({kg:(m[1]||'').replace('−','-'),reps:m[2],sets:m[5]});}
  const v={side:side||'normal',unit:unit||'reps',blocks};return quickValid(v)?v:null;
 }
 
@@ -881,26 +881,31 @@ function createQuickWidget({initial,previous,onReuse,onChange}={}){
  const panel=document.createElement('div');panel.className='quick-history qh-v2';
  panel.innerHTML='<div class="qh-options"><label>動作方式<select class="select qh-side"><option value="normal">一般／雙側</option><option value="single">單側各做</option></select></label><label>紀錄單位<select class="select qh-unit"><option value="reps">次數</option><option value="seconds">秒數</option></select></label></div><div class="qh-rows"></div><div class="qh-actions"><button type="button" class="btn small qh-add">＋ 新增一組</button><button type="button" class="btn small qh-last">↻ 帶入上次紀錄</button></div>';
  const rows=panel.querySelector('.qh-rows'),side=panel.querySelector('.qh-side'),unit=panel.querySelector('.qh-unit'),reuse=panel.querySelector('.qh-last');
- const value=()=>({side:side.value,unit:unit.value,blocks:Array.from(rows.querySelectorAll('.qh-row')).map(row=>({...Object.fromEntries(Array.from(row.querySelectorAll('input')).map(i=>[i.dataset.field,i.value])),blockId:row.dataset.blockId}))});
+ const readRow=row=>({...Object.fromEntries(Array.from(row.querySelectorAll('input')).map(i=>[i.dataset.field,i.value])),blockId:row.dataset.blockId});
+ const value=()=>({side:side.value,unit:unit.value,blocks:[...rows.querySelectorAll('.qh-row[data-confirmed="true"]')].map(readRow),pending:[...rows.querySelectorAll('.qh-row[data-confirmed="false"]')].map(row=>({...readRow(row),dirty:row.dataset.dirty==='true'}))});
+ const validRow=row=>quickValid({blocks:[readRow(row)]});
+ function confirmRow(row){if(!validRow(row)){toast('請填入有效次數與組數；重量可留空');return false;}row.dataset.confirmed='true';row.dataset.dirty='false';return true;}
  function refresh(){
-  const v=value(),factor=v.side==='single'?2:1;let sets=0,reps=0,volume=0,assist=0;
-  v.blocks.forEach((b,i)=>{const k=Number(b.kg)||0,n=(Number(b.reps)||0)*(Number(b.sets)||0)*factor;sets+=Number(b.sets)||0;reps+=n;volume+=Math.max(0,k)*n;assist+=Math.max(0,-k)*n;const row=rows.children[i];row.querySelector('.qh-unit-label').textContent=v.unit==='seconds'?'秒數':'次數';row.querySelector('.qh-assist').textContent=b.kg!==''&&k<0?'輔助減重 '+Math.abs(k)+' kg':'';row.querySelector('.qh-delete').disabled=false;});
-  onChange?.(v);
+  for(const row of rows.children){const b=readRow(row),k=Number(b.kg)||0,confirmed=row.dataset.confirmed==='true';
+   row.querySelector('.qh-unit-label').textContent=unit.value==='seconds'?'秒數':'次數';row.querySelector('.qh-assist').textContent=k<0?'輔助減重 '+Math.abs(k)+' kg':'';
+   const action=row.querySelector('.qh-delete');action.textContent=confirmed?'×':'✓';action.classList.toggle('danger',confirmed);action.classList.toggle('qh-confirm',!confirmed);action.title=confirmed?'移除這組':'確認這組';action.setAttribute('aria-label',action.title);
+  }onChange?.(value());
  }
- function append(b={kg:'',reps:'12',sets:'3'}){
-  const row=document.createElement('div');row.className='qh-row';row.dataset.blockId=uid('block');
+ function append(b={kg:'',reps:'12',sets:'3'},confirmed=false){
+  const row=document.createElement('div');row.className='qh-row';row.dataset.blockId=uid('block');row.dataset.confirmed=String(confirmed);row.dataset.dirty='false';
   for(const [key,label,step] of [['kg','重量 kg',0.5],['reps','次數',1],['sets','組數',1]]){
    const cell=document.createElement('div');cell.className='qh-cell';const lab=document.createElement('label'),caption=document.createElement('span');caption.textContent=label;if(key==='reps')caption.className='qh-unit-label';lab.append(caption);
    const input=document.createElement('input');input.className='input';input.type='number';if(key!=='kg'){input.inputMode='numeric';input.min='1';}input.step=key==='kg'?'0.5':'1';input.dataset.field=key;input.value=b[key]??'';lab.append(input);cell.append(lab);
-   bindQuickScrub(input,key,step,refresh);
-   input.addEventListener('input',refresh);row.append(cell);
+   const changed=()=>{row.dataset.confirmed='false';row.dataset.dirty='true';refresh();};
+   bindQuickScrub(input,key,step,changed);
+   input.addEventListener('input',changed);row.append(cell);
   }
-  const del=document.createElement('button');del.type='button';del.className='btn small danger qh-delete';del.textContent='×';del.setAttribute('aria-label','移除這組');del.title='移除這組';del.onclick=()=>{row.remove();refresh();};row.append(del);
+  const del=document.createElement('button');del.type='button';del.className='btn small danger qh-delete';del.textContent='×';del.setAttribute('aria-label','移除這組');del.title='移除這組';del.onclick=()=>{if(row.dataset.confirmed==='true'){row.remove();if(!rows.children.length)append();}else if(!confirmRow(row))return;refresh();};row.append(del);
   const note=document.createElement('div');note.className='qh-assist';row.append(note);rows.append(row);refresh();
  }
- function load(v){side.value=v?.side||'normal';unit.value=v?.unit||'reps';rows.replaceChildren();(v?.blocks??[{kg:'',reps:'12',sets:'3'}]).forEach(append);refresh();}
- side.onchange=unit.onchange=refresh;
- panel.querySelector('.qh-add').onclick=()=>append(value().blocks.at(-1));
+ function load(v){side.value=v?.side||'normal';unit.value=v?.unit||'reps';rows.replaceChildren();if(v?.blocks?.length)v.blocks.forEach(b=>append(b,true));else append();refresh();}
+ side.onchange=unit.onchange=()=>{for(const row of rows.children)if(row.dataset.confirmed==='true'){row.dataset.confirmed='false';row.dataset.dirty='true';}refresh();};
+ panel.querySelector('.qh-add').onclick=()=>{const drafts=[...rows.children].filter(row=>row.dataset.confirmed==='false');if(drafts.some(row=>!validRow(row)))return toast('請先填寫有效次數與組數');drafts.forEach(confirmRow);const last=rows.lastElementChild;append(last?readRow(last):undefined);refresh();};
  reuse.hidden=!onReuse;reuse.disabled=!previous;reuse.title=previous?'帶入最近一筆完整紀錄':'最近一筆不是可辨識的數字紀錄';
  reuse.onclick=()=>{if(previous&&confirm('以上次完整紀錄取代目前數值與註解？')){load(previous);onReuse?.();}};
  load(initial);return {panel,value,load};
@@ -951,7 +956,7 @@ function createUnifiedEditor(record){
  rebuild([''],[]);box.append(title,editor);
  return {box,sync,result,restore};
 }
-function quickDraftValid(v){return !v.blocks.length||quickValid(v)||(v.blocks.length===1&&v.blocks[0].kg===''&&v.blocks[0].reps==='12'&&v.blocks[0].sets==='3');}
+function quickDraftValid(v){return !(v.pending||[]).some(b=>b.dirty)&&(!v.blocks.length||quickValid(v));}
 
 function openWorkoutTimePicker(value,onConfirm){
  const dlg=document.createElement('dialog');dlg.className='qh-time-dialog';
@@ -999,7 +1004,7 @@ function bindQuickHistory(e,prior){
  const widget=createQuickWidget({previous,onChange:unified.sync,onReuse:()=>{unified.restore(prevRecord,widget.value());rpe.value=rpeValue(prevRecord);}});
  const time=document.createElement('input');time.type='time';time.className='input qh-time-input';time.value=recordTime();time.setAttribute('aria-label','訓練時間');const timeLabel=document.createElement('label');timeLabel.className='qh-time-label';const timeDisplay=document.createElement('span');timeDisplay.className='qh-mobile-time';timeDisplay.setAttribute('aria-hidden','true');const updateTimeDisplay=()=>{const [h,m]=time.value.split(':');timeDisplay.textContent=h===undefined||m===undefined?'選擇時間':`${Number(h)<12?'上午':'下午'}${Number(h)%12||12}:${m}`;};bindNativeReset(time,recordTime,updateTimeDisplay);updateTimeDisplay();timeLabel.append(timeDisplay,time);area.querySelector('.history-date-wrap').after(timeLabel);area.before(widget.panel,unified.box);area.classList.add('qh-numeric');submit.textContent='儲存為一筆紀錄';
  rpe.options[0].textContent='總 RPE';rpe.setAttribute('aria-label','總 RPE（1～10，可留空）');
- submit.onclick=()=>{if(window.CloudTraining?.configured&&(!window.CloudTraining?.hasUser||!window.CloudTraining?.ready))return toast('請先登入並等待雲端同步');const date=document.querySelector('#histDate').value,v=widget.value(),rating=rpe.value.trim();if(!date||!quickDraftValid(v)||!rpeValid(rating))return toast('請填日期、有效重量、正整數次數與組數；總 RPE 限 1～10');const data=unified.result(v);if(!data.content)return toast('請輸入訓練數值或文字');e.history=e.history||[];e.history.push({id:uid('hist'),date,time:time.value||recordTime(),createdAt:new Date().toISOString(),...data,...(rating===''?{}:{rpe:Number(rating)})});save();renderDetail();toast('已新增一筆紀錄，等待雲端確認');};
+ submit.onclick=()=>{if(window.CloudTraining?.configured&&(!window.CloudTraining?.hasUser||!window.CloudTraining?.ready))return toast('請先登入並等待雲端同步');const date=document.querySelector('#histDate').value,v=widget.value(),rating=rpe.value.trim();if(!date||!quickDraftValid(v)||!rpeValid(rating))return toast('請確認所有已修改的組別（✓），並填日期；總 RPE 限 1～10');const data=unified.result(v);if(!data.content)return toast('請輸入訓練數值或文字');e.history=e.history||[];e.history.push({id:uid('hist'),date,time:time.value||recordTime(),createdAt:new Date().toISOString(),...data,...(rating===''?{}:{rpe:Number(rating)})});save();renderDetail();toast('已新增一筆紀錄，等待雲端確認');};
 }
 function setupQuickRecordEditor(record){
  const text=document.querySelector('#recordEditContent'),label=text.closest('label');document.querySelector('#recordEditQuickHost')?.remove();
@@ -1123,7 +1128,7 @@ function recordKey(eid,hid){return JSON.stringify([String(eid),String(hid)])}
 function findRecord(eid,hid){const exercise=state.exercises.find(e=>String(e.id)===String(eid));return {exercise,record:(exercise?.history||[]).find(h=>String(h.id)===String(hid))}}
 function updateRecordSelectionToolbar(){const count=selectedRecordKeys.size;const n=document.querySelector('#selectedRecordCount');if(n)n.textContent=`已選 ${count} 筆`;const button=document.querySelector('#deleteSelectedRecords');if(button)button.disabled=!count;}
 function showRecordEditor(eid,hid){if(!window.CloudTraining?.hasUser||!window.CloudTraining?.ready)return toast('請先登入並等待雲端同步');const {exercise,record}=findRecord(eid,hid);if(!exercise||!record)return toast('找不到該筆紀錄');currentRecordEdit={eid,hid};document.querySelector('#recordEditDate').value=record.date||'';document.querySelector('#recordEditTime').value=record.time||'';document.querySelector('#recordEditContent').value=record.content||'';document.querySelector('#recordEditRpe').value=rpeValue(record);setupQuickRecordEditor(record);const dlg=document.querySelector('#recordEditDialog');lockRecordScroll();try{dlg.showModal();document.querySelector('#recordEditHeading').focus({preventScroll:true});dlg.scrollTop=0;}catch(error){unlockRecordScroll();throw error;}}
-function saveRecordEditor(){if(!currentRecordEdit||!editQuickWidget)return false;const {exercise,record}=findRecord(currentRecordEdit.eid,currentRecordEdit.hid);if(!exercise||!record)return false;const date=document.querySelector('#recordEditDate').value,rpe=document.querySelector('#recordEditRpe').value.trim(),v=editQuickWidget.value();if(!quickDraftValid(v)){toast('請填寫有效重量、次數與組數');return false;}const data=editQuickWidget.result(v);if(!date||!data.content||!rpeValid(rpe)){toast('請填日期、訓練內容，總 RPE 限 1～10 或留空');return false;}if(record.date!==date)delete record.sequence;record.date=date;const time=document.querySelector('#recordEditTime').value;if(time)record.time=time;else delete record.time;delete record.workout;delete record.weightKg;delete record.reps;delete record.sets;Object.assign(record,data);if(rpe==='')delete record.rpe;else record.rpe=Number(rpe);save();document.querySelector('#recordEditDialog').close();currentRecordEdit=null;editQuickWidget=null;renderDetail();renderOverview();toast('已送出紀錄修改，等待雲端確認');return true;}
+function saveRecordEditor(){if(!currentRecordEdit||!editQuickWidget)return false;const {exercise,record}=findRecord(currentRecordEdit.eid,currentRecordEdit.hid);if(!exercise||!record)return false;const date=document.querySelector('#recordEditDate').value,rpe=document.querySelector('#recordEditRpe').value.trim(),v=editQuickWidget.value();if(!quickDraftValid(v)){toast('請先按勾勾確認已修改的組別');return false;}const data=editQuickWidget.result(v);if(!date||!data.content||!rpeValid(rpe)){toast('請填日期、訓練內容，總 RPE 限 1～10 或留空');return false;}if(record.date!==date)delete record.sequence;record.date=date;const time=document.querySelector('#recordEditTime').value;if(time)record.time=time;else delete record.time;delete record.workout;delete record.weightKg;delete record.reps;delete record.sets;Object.assign(record,data);if(rpe==='')delete record.rpe;else record.rpe=Number(rpe);save();document.querySelector('#recordEditDialog').close();currentRecordEdit=null;editQuickWidget=null;renderDetail();renderOverview();toast('已送出紀錄修改，等待雲端確認');return true;}
 function removeRecords(keys){let deleted=0;const perExercise=new Map();for(const value of keys){const [eid,hid]=JSON.parse(value);if(!perExercise.has(eid))perExercise.set(eid,new Set());perExercise.get(eid).add(hid);}for(const e of state.exercises){const ids=perExercise.get(String(e.id));if(!ids)continue;const before=(e.history||[]).length;e.history=(e.history||[]).filter(h=>!ids.has(String(h.id)));deleted+=before-e.history.length;}if(deleted){save();selectedRecordKeys.clear();renderAll();}return deleted;}
 function openExerciseFromRecord(eid,hid){
  const e=state.exercises.find(item=>String(item.id)===String(eid));
@@ -1165,7 +1170,7 @@ function enableRecordDragging(root){
  const key=row=>recordKey(row.dataset.eid,row.dataset.hid);
  const rows=parent=>[...parent.children].filter(n=>n.classList.contains('history-day-entry')&&!n.classList.contains('record-drag-placeholder'));
  const allowed=()=>!window.CloudTraining?.configured||(window.CloudTraining?.hasUser&&window.CloudTraining?.ready);
- function renumber(parent){[...parent.children].forEach((n,i)=>{const label=n.querySelector('.record-position');if(label)label.textContent=String(i+1).padStart(2,'0')+'.';if(n.classList.contains('record-drag-placeholder'))n.textContent='放置於第 '+(i+1)+' 筆';});}
+ function renumber(parent){[...parent.children].forEach((n,i)=>{const label=n.querySelector('.record-position');if(label)label.textContent=String(i+1).padStart(2,'0')+'.';if(n.classList.contains('record-drag-placeholder'))n.setAttribute('aria-hidden','true');});}
  function finish(commit=false){
   const d=drag;if(!d)return;drag=null;clearTimeout(d.timer);cancelAnimationFrame(d.frame);
   if(d.active){
