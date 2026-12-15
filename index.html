@@ -896,7 +896,7 @@ function createQuickWidget({initial,previous,onReuse,onChange}={}){
   for(const [key,label,step] of [['kg','重量 kg',0.5],['reps','次數',1],['sets','組數',1]]){
    const cell=document.createElement('div');cell.className='qh-cell';const lab=document.createElement('label'),caption=document.createElement('span');caption.textContent=label;if(key==='reps')caption.className='qh-unit-label';lab.append(caption);
    const input=document.createElement('input');input.className='input';input.type='number';if(key!=='kg'){input.inputMode='numeric';input.min='1';}input.step=key==='kg'?'0.5':'1';input.dataset.field=key;input.value=b[key]??'';lab.append(input);cell.append(lab);
-   const changed=()=>{row.dataset.confirmed='false';row.dataset.dirty='true';refresh();};
+   const changed=()=>{if(row.dataset.confirmed!=='true')row.dataset.dirty='true';refresh();};
    bindQuickScrub(input,key,step,changed);
    input.addEventListener('input',changed);row.append(cell);
   }
@@ -904,7 +904,7 @@ function createQuickWidget({initial,previous,onReuse,onChange}={}){
   const note=document.createElement('div');note.className='qh-assist';row.append(note);rows.append(row);refresh();
  }
  function load(v){side.value=v?.side||'normal';unit.value=v?.unit||'reps';rows.replaceChildren();if(v?.blocks?.length)v.blocks.forEach(b=>append(b,true));else append();refresh();}
- side.onchange=unit.onchange=()=>{for(const row of rows.children)if(row.dataset.confirmed==='true'){row.dataset.confirmed='false';row.dataset.dirty='true';}refresh();};
+ side.onchange=unit.onchange=refresh;
  panel.querySelector('.qh-add').onclick=()=>{const drafts=[...rows.children].filter(row=>row.dataset.confirmed==='false');if(drafts.some(row=>!validRow(row)))return toast('請先填寫有效次數與組數');drafts.forEach(confirmRow);const last=rows.lastElementChild;append(last?readRow(last):undefined);refresh();};
  reuse.hidden=!onReuse;reuse.disabled=!previous;reuse.title=previous?'帶入最近一筆完整紀錄':'最近一筆不是可辨識的數字紀錄';
  reuse.onclick=()=>{if(previous&&confirm('以上次完整紀錄取代目前數值與註解？')){load(previous);onReuse?.();}};
