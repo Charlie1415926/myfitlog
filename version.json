@@ -1,0 +1,4 @@
+---
+layout: null
+---
+{"version":"{% if site.github.build_revision %}{{ site.github.build_revision }}{% else %}{{ site.time | date: "%s" }}{% endif %}"}
