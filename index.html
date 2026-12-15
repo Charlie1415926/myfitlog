@@ -1452,4 +1452,54 @@ document.querySelector('#restorePublicCatalog').onclick=openCatalogRestore;
 document.querySelector('#cancelCatalogRestore').onclick=()=>document.querySelector('#restoreCatalogDialog').close();
 document.querySelector('#confirmCatalogRestore').onclick=submitCatalogRestore;
 renderAll()});
-</script><script type="module" src="cloud-sync.js"></script></body></html>
+</script><script type="module" src="cloud-sync.js"></script><script id="myfitlog-update-check">
+(function(){
+  'use strict';
+  // Capture static code before DOMContentLoaded renders the app.
+  const signature = doc => JSON.stringify(Array.from(doc.querySelectorAll('script:not([src]),style'), el => [el.tagName,el.textContent]));
+  const loadedSignature = signature(document);
+  const url = new URL('index.html', document.baseURI);
+  const assetUrl = new URL('cloud-sync.js', document.baseURI);
+  let initialHtml = null, initialAsset = null, lastCheck = 0, busy = false, available = false;
+  function showUpdate(){
+    available = true;
+    if(document.getElementById('myfitlog-update-notice')) return;
+    const notice = document.createElement('aside');
+    notice.id = 'myfitlog-update-notice';
+    notice.setAttribute('role','status');
+    notice.style.cssText='position:fixed;top:calc(env(safe-area-inset-top, 0px) + 12px);left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100vw - 24px);z-index:10000;background:var(--card,#fff);color:var(--ink,#172033);border:1px solid var(--line,#ddd);border-radius:14px;padding:12px;box-shadow:0 8px 28px #0003;display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:14px';
+    const label = document.createElement('span');label.textContent='MyFitLog 有新版本';
+    const reload = document.createElement('button');reload.type='button';reload.className='btn primary';reload.textContent='立即更新';
+    reload.onclick=()=>{
+      if(!confirm('請確認訓練紀錄已儲存並同步完成。重新載入會清除尚未儲存的輸入，確定更新？')) return;
+      const next = new URL(location.href);next.searchParams.set('_update',Date.now().toString());location.replace(next.href);
+    };
+    const later = document.createElement('button');later.type='button';later.className='btn';later.textContent='稍後';later.onclick=()=>notice.remove();
+    notice.append(label,reload,later);document.body.append(notice);
+  }
+  async function read(target){
+    const request = new URL(target);request.searchParams.set('_check',Date.now().toString());
+    const response = await fetch(request.href,{cache:'no-store',credentials:'same-origin'});
+    if(!response.ok) throw new Error('Update check unavailable');
+    return response.text();
+  }
+  async function check(){
+    if(busy || document.visibilityState==='hidden' || Date.now()-lastCheck<60000) return;
+    lastCheck=Date.now();busy=true;
+    try{
+      const html=await read(url);
+      const remote=new DOMParser().parseFromString(html,'text/html');
+      if(!remote.querySelector('#myfitlog-update-check') || signature(remote)!==loadedSignature || (initialHtml!==null && html!==initialHtml)) showUpdate();
+      if(initialHtml===null) initialHtml=html;
+      try{
+        const asset=await read(assetUrl);
+        if(initialAsset!==null && asset!==initialAsset) showUpdate();
+        if(initialAsset===null) initialAsset=asset;
+      }catch(_){}
+    }catch(_){/* Offline or deployment errors must not interrupt training. */}
+    finally{busy=false;}
+  }
+  function start(){check();setInterval(check,15*60*1000);document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){if(available)showUpdate();check();}});window.addEventListener('pageshow',check);window.addEventListener('online',check);}
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});else start();
+})();
+</script></body></html>
