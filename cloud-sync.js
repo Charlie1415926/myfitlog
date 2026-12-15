@@ -34,7 +34,7 @@ function roleUI(){
  if(cloudUser)cloudUser.textContent=!user?'訪客（只讀公用動作）':
    (user.displayName||user.email||'Google 使用者')+(isAdmin?' · 管理員（公用動作）':' · 獨立私人動作庫');
  const publish=$('#publishCatalog');if(publish)publish.hidden=!user||!isAdmin||catalogReady;
- const note=$('#currentUserUid');if(note)note.textContent=user&&!isAdmin?'私人動作及訓練紀錄獨立儲存；管理員更新公用動作不會修改你的動作。':'';
+ const note=$('#currentUserUid');if(note){note.textContent='';note.hidden=true;}
 }
 function merged(base,pending){const out=new Map(base);for(const [id,v] of pending){if(v===null)out.delete(id);else out.set(id,v);}return out;}
 function effectiveRecord(id){if(pendingRecords.has(id))return copy(pendingRecords.get(id)||[]);return copy(records.get(id)||[]);}
