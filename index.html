@@ -686,6 +686,18 @@ html[data-theme=dark] .card{background:linear-gradient(132deg,rgba(255,255,255,.
 html[data-theme=dark] body::before{background:#dedfff url("./assets/aurora-glass.webp") center center/cover no-repeat;filter:grayscale(1) invert(1) contrast(1.28) url(#lava-neon-palette)}
 html[data-theme] .preview-dark{background:#10090a;isolation:isolate}
 html[data-theme] .preview-dark::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:#dedfff url("./assets/aurora-glass.webp") center center/cover no-repeat;filter:grayscale(1) invert(1) contrast(1.28) url(#lava-neon-palette)}
+</style><style id="record-lift-sort">
+#historyOverview .history-day-entry,#historyOverview .history-day-entry *,.record-drag-ghost,.record-drag-ghost *{-webkit-user-select:none!important;user-select:none!important;-webkit-touch-callout:none!important}
+#historyOverview .history-day-entry{touch-action:pan-y}
+#historyOverview .record-drag-handle{touch-action:none}
+html.record-drag-active,html.record-drag-active body{cursor:grabbing;overscroll-behavior:none}
+html.record-drag-active *{-webkit-user-select:none!important;user-select:none!important}
+#historyOverview .record-drag-origin{display:none!important}
+#historyOverview .record-drag-placeholder{box-sizing:border-box;display:grid;place-items:center;min-height:48px;border:2px dashed var(--brand);border-radius:14px;background:var(--soft);color:var(--brand2);font-weight:700;box-shadow:inset 0 0 16px var(--glass-spill);pointer-events:none}
+#historyOverview .record-drag-placeholder.drop-invalid{opacity:.45}
+html[data-theme] .record-drag-ghost{position:fixed!important;z-index:2147483000!important;box-sizing:border-box;margin:0!important;pointer-events:none!important;opacity:1!important;transform-origin:center;border:1px solid var(--lamp-color)!important;box-shadow:0 18px 38px #0006,0 0 18px var(--glass-spill),inset 0 1px 0 var(--glass-top)!important;will-change:transform;cursor:grabbing}
+html[data-theme=dark] .record-drag-ghost{background:linear-gradient(145deg,#342419,#19191f)!important;color:var(--ink)}
+html[data-theme=light] .record-drag-ghost{background:linear-gradient(145deg,#fff,#e1dcff)!important;color:var(--ink)}
 </style></head><body><svg aria-hidden="true" width="0" height="0" style="position:absolute;pointer-events:none" xmlns="http://www.w3.org/2000/svg"><defs><filter id="muscle-light-alpha" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="0 0 0 0 0.12  0 0 0 0 0.14  0 0 0 0 0.22  -0.3189 -1.0728 -0.1083 0 1.25"/></filter><filter id="lava-neon-palette" color-interpolation-filters="sRGB"><feComponentTransfer><feFuncR type="table" tableValues="0.025 0.075 0.20 0.43 0.77 1 1"/><feFuncG type="table" tableValues="0.025 0.033 0.045 0.09 0.19 0.40 0.69"/><feFuncB type="table" tableValues="0.032 0.035 0.04 0.035 0.025 0.035 0.20"/></feComponentTransfer></filter><filter id="muscle-dark-alpha" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  -0.3189 -1.0728 -0.1083 0 1.25"/></filter></defs></svg><div class="app"><header class="topbar"><div class="brand"><h1>肌力訓練動作庫</h1></div><div class="top-actions"><button class="btn" data-export>匯出備份</button><button class="btn" data-import>匯入備份</button></div></header>
 <div class="cloudbar" id="cloudBar"><div><strong>☁ 雲端同步</strong> <span id="cloudUser" class="username"></span></div><span id="cloudStatus" class="status" role="status" aria-live="polite">正在確認設定…</span><div class="actions"><button type="button" class="btn small primary" id="googleLogin" hidden>使用 Google 登入</button><button type="button" class="btn small" id="publishCatalog" hidden>發布管理員動作庫</button><button type="button" class="btn small" id="googleLogout" hidden>登出</button><a id="cloudSetup" class="btn small" href="SETUP.md" hidden>Firebase 設定教學</a></div></div><div id="currentUserUid" class="cloud-uid"></div><div id="cloudBusy" class="cloud-busy" hidden><div><div style="font-size:36px;margin-bottom:12px">☁</div><div id="cloudBusyText">正在讀取雲端紀錄…</div></div></div>
 <main>
@@ -1147,51 +1159,93 @@ function persistRecordOrder(date,fromKey,toKey,after){
  list.forEach(({record},i)=>record.sequence=i);
  save();renderOverview();toast('當日訓練順序已更新，等待雲端確認');return true;
 }
+let cancelOverviewDrag=null;
 function enableRecordDragging(root){
- let drag=null;
- const clear=()=>{root.querySelectorAll('.is-dragging,.drop-before,.drop-after').forEach(n=>n.classList.remove('is-dragging','drop-before','drop-after'));drag=null;};
- root.querySelectorAll('.record-drag-handle').forEach(handle=>{
-  handle.addEventListener('pointerdown',event=>{
-   if(event.button!==0||!window.CloudTraining?.hasUser||!window.CloudTraining?.ready)return;
-   const row=handle.closest('.history-day-entry');if(!row)return;
-   drag={pointerId:event.pointerId,handle,row,from:recordKey(row.dataset.eid,row.dataset.hid),date:row.closest('.history-day-card').dataset.date,target:null,after:false,startX:event.clientX,startY:event.clientY,active:false};
-   handle.setPointerCapture(event.pointerId);event.preventDefault();
+ let drag=null, suppressUntil=0;
+ const key=row=>recordKey(row.dataset.eid,row.dataset.hid);
+ const rows=parent=>[...parent.children].filter(n=>n.classList.contains('history-day-entry')&&!n.classList.contains('record-drag-placeholder'));
+ const allowed=()=>!window.CloudTraining?.configured||(window.CloudTraining?.hasUser&&window.CloudTraining?.ready);
+ function renumber(parent){[...parent.children].forEach((n,i)=>{const label=n.querySelector('.record-position');if(label)label.textContent=String(i+1).padStart(2,'0')+'.';if(n.classList.contains('record-drag-placeholder'))n.textContent='放置於第 '+(i+1)+' 筆';});}
+ function finish(commit=false){
+  const d=drag;if(!d)return;drag=null;clearTimeout(d.timer);cancelAnimationFrame(d.frame);
+  if(d.active){
+   suppressUntil=Date.now()+650;
+   const before=d.placeholder.nextElementSibling,after=d.placeholder.previousElementSibling;
+   const target=before||after,insertAfter=!before;
+   d.ghost.remove();d.placeholder.remove();d.row.classList.remove('record-drag-origin');
+   d.parent.insertBefore(d.row,d.originalNext&&d.originalNext.parentNode===d.parent?d.originalNext:null);
+   renumber(d.parent);document.documentElement.classList.remove('record-drag-active');
+   if(commit&&target&&target!==d.row&&target.classList.contains('history-day-entry'))persistRecordOrder(d.date,d.from,key(target),insertAfter);
+  }
+  try{if(d.capture?.hasPointerCapture(d.id))d.capture.releasePointerCapture(d.id);}catch{}
+ }
+ cancelOverviewDrag=()=>finish(false);
+ function position(){
+  const d=drag;if(!d?.active)return;
+  d.ghost.style.transform='translate3d('+(d.x-d.startX)+'px,'+(d.y-d.startY)+'px,0) scale(1.025)';
+  const bounds=d.parent.getBoundingClientRect();
+  if(d.x<bounds.left-45||d.x>bounds.right+45||d.y<bounds.top-55||d.y>bounds.bottom+55){d.valid=false;d.placeholder.classList.add('drop-invalid');return;}
+  d.valid=true;d.placeholder.classList.remove('drop-invalid');
+  const others=rows(d.parent).filter(n=>n!==d.row);
+  const next=others.find(n=>{const r=n.getBoundingClientRect();return d.y<r.top+r.height/2;});
+  const currentNext=d.placeholder.nextElementSibling;
+  if((next||null)!==currentNext){
+   const prevRects=new Map(others.map(n=>[n,n.getBoundingClientRect().top]));
+   d.parent.insertBefore(d.placeholder,next||null);
+   if(!matchMedia('(prefers-reduced-motion: reduce)').matches)others.forEach(n=>{const delta=prevRects.get(n)-n.getBoundingClientRect().top;if(Math.abs(delta)>1&&n.animate)n.animate([{transform:'translateY('+delta+'px)'},{transform:'translateY(0)'}],{duration:145,easing:'ease-out'});});
+   renumber(d.parent);
+  }
+ }
+ function tick(){if(!drag?.active)return;const d=drag;let dy=0;const h=window.visualViewport?.height||window.innerHeight;if(d.y<85)dy=-Math.min(18,(85-d.y)*.22);else if(d.y>h-115)dy=Math.min(18,(d.y-h+115)*.22);if(dy){window.scrollBy(0,dy);position();}d.frame=requestAnimationFrame(tick);}
+ function activate(){
+  const d=drag;if(!d||d.active||!d.row.isConnected)return;
+  d.active=true;window.getSelection()?.removeAllRanges();document.documentElement.classList.add('record-drag-active');
+  const rect=d.row.getBoundingClientRect(),ghost=d.row.cloneNode(true);ghost.classList.add('record-drag-ghost');ghost.setAttribute('aria-hidden','true');ghost.inert=true;ghost.removeAttribute('title');
+  Object.assign(ghost.style,{left:rect.left+'px',top:rect.top+'px',width:rect.width+'px',height:rect.height+'px'});
+  d.ghost=ghost;document.body.append(ghost);
+  const ph=document.createElement('div');ph.className='record-drag-placeholder';ph.style.height=rect.height+'px';d.placeholder=ph;d.parent.insertBefore(ph,d.row);d.row.classList.add('record-drag-origin');d.valid=true;renumber(d.parent);position();d.frame=requestAnimationFrame(tick);
+  if(d.type==='touch'&&navigator.vibrate)navigator.vibrate(15);
+ }
+ root.querySelectorAll('.history-day-entry').forEach(row=>{
+  const handle=row.querySelector('.record-drag-handle');
+  row.addEventListener('contextmenu',e=>{e.preventDefault();});
+  row.addEventListener('selectstart',e=>e.preventDefault());
+  row.addEventListener('dragstart',e=>e.preventDefault());
+  row.addEventListener('pointerdown',e=>{
+   if(!allowed()||drag||e.button!==0||!e.isPrimary)return;
+   if(e.target.closest('button,input,label,a,select,textarea')&&!e.target.closest('.record-drag-handle'))return;
+   const parent=row.parentElement; if(rows(parent).length<2)return;
+   const fromHandle=!!e.target.closest('.record-drag-handle');
+   drag={id:e.pointerId,type:e.pointerType,row,parent,date:row.closest('.history-day-card').dataset.date,from:key(row),originalNext:row.nextElementSibling,startX:e.clientX,startY:e.clientY,x:e.clientX,y:e.clientY,active:false,capture:row,fromHandle};
+   // Touch scrolling remains available outside the handle until a deliberate hold.
+   if(fromHandle||e.pointerType==='mouse'){try{row.setPointerCapture(e.pointerId);}catch{}e.preventDefault();}
+   drag.timer=setTimeout(activate,e.pointerType==='mouse'?180:320);
   });
-  handle.addEventListener('pointermove',event=>{
-   if(!drag||drag.handle!==handle||drag.pointerId!==event.pointerId)return;
-   if(!drag.active&&Math.hypot(event.clientX-drag.startX,event.clientY-drag.startY)<5)return;
-   drag.active=true;drag.row.classList.add('is-dragging');
-   root.querySelectorAll('.drop-before,.drop-after').forEach(n=>n.classList.remove('drop-before','drop-after'));
-   const at=document.elementFromPoint(event.clientX,event.clientY)?.closest('.history-day-entry');
-   if(!at||at===drag.row||at.closest('.history-day-card')?.dataset.date!==drag.date){drag.target=null;return;}
-   drag.target=at;drag.after=event.clientY>at.getBoundingClientRect().top+at.getBoundingClientRect().height/2;
-   at.classList.add(drag.after?'drop-after':'drop-before');
-   // 觸控拖曳接近視窗上下方時自動捲動。
-   if(event.clientY<90)window.scrollBy(0,-14);else if(event.clientY>window.innerHeight-100)window.scrollBy(0,14);
-  });
-  handle.addEventListener('pointerup',event=>{
-   if(!drag||drag.pointerId!==event.pointerId)return;
-   const moved=drag.active,target=drag.target,from=drag.from,date=drag.date,after=drag.after;
-   clear();if(moved&&target)persistRecordOrder(date,from,recordKey(target.dataset.eid,target.dataset.hid),after);
-  });
-  handle.addEventListener('pointercancel',clear);
-  handle.addEventListener('keydown',event=>{
-   if(!['ArrowUp','ArrowDown'].includes(event.key))return;
-   if(!window.CloudTraining?.ready)return;
-   const row=handle.closest('.history-day-entry'),siblings=[...row.parentElement.querySelectorAll('.history-day-entry')];
-   const i=siblings.indexOf(row),j=i+(event.key==='ArrowUp'?-1:1);
-   if(j<0||j>=siblings.length)return;event.preventDefault();
-   const target=siblings[j],date=row.closest('.history-day-card').dataset.date;
-   const from=recordKey(row.dataset.eid,row.dataset.hid),to=recordKey(target.dataset.eid,target.dataset.hid);
-   if(persistRecordOrder(date,from,to,event.key==='ArrowDown')){
-    const next=[...root.querySelectorAll('.history-day-card')].find(d=>d.dataset.date===date);
-    const focus=[...next.querySelectorAll('.history-day-entry')].find(n=>recordKey(n.dataset.eid,n.dataset.hid)===from);
-    focus?.querySelector('.record-drag-handle')?.focus();
-   }
+  handle?.addEventListener('keydown',e=>{
+   if(!['ArrowUp','ArrowDown'].includes(e.key)||!allowed())return;
+   const siblings=rows(row.parentElement),i=siblings.indexOf(row),j=i+(e.key==='ArrowUp'?-1:1);if(j<0||j>=siblings.length)return;e.preventDefault();
+   const date=row.closest('.history-day-card').dataset.date,from=key(row);
+   if(persistRecordOrder(date,from,key(siblings[j]),e.key==='ArrowDown'))[...root.querySelectorAll('.history-day-entry')].find(n=>key(n)===from)?.querySelector('.record-drag-handle')?.focus();
   });
  });
+ // Listeners live on the persistent overview root and are replaced on rerender.
+ root.onpointermove=e=>{
+  const d=drag;if(!d||d.id!==e.pointerId)return;d.x=e.clientX;d.y=e.clientY;
+  if(!d.active){const distance=Math.hypot(d.x-d.startX,d.y-d.startY);if(distance>8){if(d.fromHandle||d.type==='mouse')activate();else finish(false);}return;}
+  e.preventDefault();position();
+ };
+ root.onpointerup=e=>{if(drag?.id===e.pointerId)finish(drag.active&&drag.valid);};
+ root.onpointercancel=e=>{if(drag?.id===e.pointerId)finish(false);};
+ root.onlostpointercapture=e=>{if(drag?.id===e.pointerId)finish(false);};
+ root.onclickCaptureGuard?.abort();const guard=new AbortController();root.onclickCaptureGuard=guard;
+ root.addEventListener('click',e=>{if(Date.now()<suppressUntil||drag?.active){e.preventDefault();e.stopImmediatePropagation();}},{capture:true,signal:guard.signal});
+ // On iOS, prevent native panning only after a hold has grabbed the card.
+ root.addEventListener('touchmove',e=>{if(drag?.active&&e.cancelable)e.preventDefault();},{passive:false,signal:guard.signal});
+ window.addEventListener('blur',()=>finish(false),{signal:guard.signal});
+ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&drag){e.preventDefault();finish(false);}},{signal:guard.signal});
 }
 function renderOverview(){
+ cancelOverviewDrag?.();
  const byDate=new Map();
  state.exercises.forEach(e=>(e.history||[]).forEach(h=>{const date=h.date||'未標日期';if(!byDate.has(date))byDate.set(date,[]);byDate.get(date).push({exercise:e,record:h})}));
  const dates=[...byDate.keys()].sort((a,b)=>b.localeCompare(a));
