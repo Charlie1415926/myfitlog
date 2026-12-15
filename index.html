@@ -570,6 +570,21 @@ html[data-theme=dark] .tabs{background:#131316f7;border-color:#60402d;box-shadow
 html[data-theme=dark] .tabs .tab.active{background:linear-gradient(155deg,#5b301b,#281914);color:#ffb04e;box-shadow:inset 0 -2px 0 #ff7900,0 0 16px #ff790036}
 html[data-theme=dark] .crumb{color:#ffb04e}
 @media(max-width:600px){html[data-theme=dark] body::before{background:linear-gradient(120deg,#08090be8 15%,#08090b80 55%,transparent),repeating-linear-gradient(150deg,transparent 0 44px,#ff9b271d 45px,transparent 49px 89px),radial-gradient(ellipse at 100% 96%,#ffc33b 0%,#f86200 17%,#78190d 43%,transparent 76%),linear-gradient(155deg,#08090b 20%,#360e0d 65%,#b92c08 100%)}}
+</style><style id="lava-glass-surfaces">
+html[data-theme=dark] .card{background:linear-gradient(145deg,rgba(24,25,29,.74),rgba(14,15,18,.66));border-color:#9c684c80;backdrop-filter:blur(3px)}
+html[data-theme=dark] :is(.cloudbar,.editor-preview,.history-day-card,.section,.history-item,.history-card,.video-editor,.muscle-text-box){background:rgba(15,16,20,.58);border-color:#9c684c55}
+html[data-theme=dark] :is(.quick-history,.history-day-entry,.checkchip,.equipment-chip,.video-placeholder){background:rgba(27,29,33,.57);border-color:#9c684c55}
+html[data-theme=dark] :is(.input,.select,.textarea,.rpe-input,.qh-unified,.history-add.qh-numeric .history-date-wrap,.history-add.qh-numeric .qh-time-label){background:rgba(9,11,14,.76)}
+html[data-theme=dark] :is(.btn,.result){background:linear-gradient(180deg,rgba(38,43,50,.78),rgba(21,24,29,.72))}
+html[data-theme=dark] :is(.model-wrap.new-model,.gray-static-model,.visual-diagram){background:transparent!important}
+html[data-theme=dark] .model-section{background:rgba(12,13,16,.38)}
+html[data-theme=dark] :is(.interactive-gray-model,.visual-body){background:transparent}
+html[data-theme=dark] .muscle-base-image{mix-blend-mode:screen}
+html[data-theme=dark] :is(.btn.primary,.cloudbar .btn.primary){background:linear-gradient(155deg,#ffc05a,#ff7900 55%,#ef510b);color:#201008}
+html[data-theme=dark] :is(.result.active,.checkchip:has(input:checked),.equipment-chip:has(input:checked),.history-day-entry:has(.record-check:checked),.history-item.record-highlight,.history-day-entry.is-dragging,.qh-add){background:rgba(75,39,18,.8);color:var(--brand2);border-color:#a85a20}
+html[data-theme=dark] :is(.btn.danger,.qh-delete){background:rgba(57,23,28,.83);color:var(--danger);border-color:#633039}
+html[data-theme=dark] .tabs{background:rgba(19,19,22,.85);backdrop-filter:blur(12px)}
+html[data-theme=dark] :is(dialog,#recordEditDialog,.qh-scrub-card){background:rgba(21,24,29,.93);backdrop-filter:blur(10px)}
 </style></head><body><div class="app"><header class="topbar"><div class="brand"><h1>肌力訓練動作庫</h1></div><div class="top-actions"><button class="btn" data-export>匯出備份</button><button class="btn" data-import>匯入備份</button></div></header>
 <div class="cloudbar" id="cloudBar"><div><strong>☁ 雲端同步</strong> <span id="cloudUser" class="username"></span></div><span id="cloudStatus" class="status" role="status" aria-live="polite">正在確認設定…</span><div class="actions"><button type="button" class="btn small primary" id="googleLogin" hidden>使用 Google 登入</button><button type="button" class="btn small" id="publishCatalog" hidden>發布管理員動作庫</button><button type="button" class="btn small" id="googleLogout" hidden>登出</button><a id="cloudSetup" class="btn small" href="SETUP.md" hidden>Firebase 設定教學</a></div></div><div id="currentUserUid" class="cloud-uid"></div><div id="cloudBusy" class="cloud-busy" hidden><div><div style="font-size:36px;margin-bottom:12px">☁</div><div id="cloudBusyText">正在讀取雲端紀錄…</div></div></div>
 <main>
