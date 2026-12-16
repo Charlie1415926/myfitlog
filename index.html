@@ -844,11 +844,21 @@ const repdbThumbs={"fedb-Barbell_Ab_Rollout":"images/flat/barbell-ab-rollout-sta
 let officialThumbnailIds=new Set();
 fetch('./assets/exercise-ai/manifest.json').then(r=>r.ok?r.json():[]).then(ids=>{if(Array.isArray(ids)){officialThumbnailIds=new Set(ids.filter(x=>typeof x==='string'&&/^[A-Za-z0-9_-]{1,180}$/.test(x)));window.StrengthApp?.refreshThumbnails?.();}}).catch(()=>{});
 function systemGallery(e){
- const id=encodeURIComponent(e.id),base='./assets/exercise-ai/'+id;
  const images=[];
- if(officialThumbnailIds.has(e.id+'-start'))images.push({id:'system:start',url:base+'-start.webp',label:'起始姿勢'});
- if(officialThumbnailIds.has(e.id+'-end'))images.push({id:'system:end',url:base+'-end.webp',label:'結束姿勢'});
- if(!images.length&&officialThumbnailIds.has(e.id))images.push({id:'system:combined',url:base+'.webp',label:'動作示意'});
+ function latest(stem){
+  let best=officialThumbnailIds.has(stem)?stem:'',version=0;
+  for(const candidate of officialThumbnailIds){
+   if(!candidate.startsWith(stem+'-v'))continue;
+   const suffix=candidate.slice(stem.length+2);
+   if(!/^[1-9][0-9]{0,5}$/.test(suffix))continue;
+   const n=Number(suffix);if(n>version){best=candidate;version=n;}
+  }
+  return best?'./assets/exercise-ai/'+encodeURIComponent(best)+'.webp':'';
+ }
+ const start=latest(e.id+'-start'),end=latest(e.id+'-end');
+ if(start)images.push({id:'system:start',url:start,label:'起始姿勢'});
+ if(end)images.push({id:'system:end',url:end,label:'結束姿勢'});
+ if(!images.length){const combined=latest(e.id);if(combined)images.push({id:'system:combined',url:combined,label:'動作示意'});}
  return images;
 }
 function galleryFor(e){
