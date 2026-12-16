@@ -1340,7 +1340,7 @@ function renderVisualSearch(){
    const makeClip=(id,x,width)=>{const clip=document.createElementNS(ns,'clipPath');clip.id=id;clip.setAttribute('clipPathUnits','userSpaceOnUse');const box=document.createElementNS(ns,'rect');box.setAttribute('x',String(x));box.setAttribute('y','0');box.setAttribute('width',String(width));box.setAttribute('height','1024');clip.appendChild(box);defs.appendChild(clip);};
    makeClip('guide-front-half',0,750);makeClip('guide-back-half',750,786);
    const baseNodes=[...svg.children].filter(node=>node!==defs);
-   const frontShift=76;
+   const frontShift=124;
    const backShift=-48;
    const frontOuter=document.createElementNS(ns,'g');frontOuter.setAttribute('transform',`translate(${frontShift} 0)`);
    const frontInner=document.createElementNS(ns,'g');frontInner.setAttribute('clip-path','url(#guide-front-half)');
