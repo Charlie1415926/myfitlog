@@ -38,6 +38,14 @@ function safeThumbnail(value){
  try{const u=new URL(value);return u.protocol==='https:'&&!u.username&&!u.password?u.href:'';}catch{return '';}
 }
 let thumbnailError='';
+const galleryLimit=5;
+function normalizeGallery(data){
+ const old=safeThumbnail(data?.image);
+ const images=Array.isArray(data?.images)?data.images.slice(0,galleryLimit).map(x=>({id:String(x?.id||''),url:safeThumbnail(x?.url)})).filter(x=>/^[A-Za-z0-9_-]{1,80}$/.test(x.id)&&x.url):old?[{id:'legacy',url:old}]:[];
+ const unique=[...new Map(images.map(x=>[x.id,x])).values()];
+ const cover=typeof data?.cover==='string'?data.cover:old?'personal:legacy':'';
+ return {images:unique,cover:cover.length<=100?cover:''};
+}
 function thumbnailListener(){
  const uid=user.uid,g=generation;
  const collection=sdk.collection(sdk.db,'users',uid,'settings');
@@ -45,30 +53,44 @@ function thumbnailListener(){
  const repaint=()=>window.StrengthApp?.refreshThumbnails?.();
  const apply=snap=>{
   if(!active())return;
-  thumbnailOverrides=new Map(snap.docs.filter(d=>d.id.startsWith(thumbnailPrefix)).map(d=>[d.id.slice(thumbnailPrefix.length),safeThumbnail(d.data().image)]).filter(([,v])=>v));
+  thumbnailOverrides=new Map(snap.docs.filter(d=>d.id.startsWith(thumbnailPrefix)).map(d=>[d.id.slice(thumbnailPrefix.length),normalizeGallery(d.data())]));
   thumbnailReady=true;thumbnailError='';repaint();
  };
- const fail=e=>{if(!active())return;thumbnailError=e?.code==='permission-denied'?'Firestore 權限不足':(e?.message||'圖片同步失敗');repaint();console.warn('Private thumbnail settings unavailable',e);};
+ const fail=e=>{if(!active())return;thumbnailError=e?.code==='permission-denied'?'Firestore 權限不足':(e?.message||'圖片同步失敗');repaint();};
  const unsub=sdk.onSnapshot(collection,{includeMetadataChanges:true},snap=>{
   if(!active()||snap.metadata.fromCache||snap.metadata.hasPendingWrites)return;
   apply(snap);
  },fail);
  unsubs.push(unsub);
- sdk.getDocsFromServer(collection).then(apply).catch(fail);
+ sdk.getDocsFromServer(collection).then(snap=>{if(active()&&!thumbnailReady)apply(snap);}).catch(e=>{if(!thumbnailReady)fail(e);});
 }
-async function saveThumbnail(id,value){
+async function mutateGallery(id,operation){
  if(!user||!sdk||!thumbnailReady||!validThumbnailId(id))throw Error('請先登入並確認個人圖片同步權限');
- const uid=user.uid,g=generation;
- const ref=sdk.doc(sdk.db,'users',uid,'settings',thumbnailPrefix+id);
- const batch=sdk.writeBatch(sdk.db);
- if(value===null)batch.delete(ref);
- else{const image=safeThumbnail(value);if(!image)throw Error('圖片格式不支援或超過容量限制');batch.set(ref,{image});}
- await batch.commit();
- if(g!==generation||user?.uid!==uid)throw Error('帳號已變更，請重新登入確認');
- if(value===null)thumbnailOverrides.delete(id);else thumbnailOverrides.set(id,safeThumbnail(value));
- window.StrengthApp?.refreshThumbnails?.();
+ const uid=user.uid,g=generation,ref=sdk.doc(sdk.db,'users',uid,'settings',thumbnailPrefix+id);
+ const next=await sdk.runTransaction(sdk.db,async tx=>{
+  if(g!==generation||user?.uid!==uid)throw Error('帳號已變更');
+  const snap=await tx.get(ref),v=normalizeGallery(snap.data());
+  if(operation.type==='add'){
+   if(v.images.length>=galleryLimit)throw Error('每個動作最多 5 張個人圖片');
+   const url=safeThumbnail(operation.url);if(!url)throw Error('圖片格式不支援或超過容量限制');
+   v.images.push({id:operation.id,url});
+  }else if(operation.type==='delete'){
+   v.images=v.images.filter(x=>x.id!==operation.id);
+   if(v.cover==='personal:'+operation.id)v.cover='';
+  }else if(operation.type==='cover'){
+   const cover=String(operation.cover||'');
+   if(cover.startsWith('personal:')&&!v.images.some(x=>'personal:'+x.id===cover))throw Error('圖片已不存在');
+   if(cover&&!/^(personal:[A-Za-z0-9_-]{1,80}|system:[A-Za-z0-9_-]{1,80})$/.test(cover))throw Error('封面格式錯誤');
+   v.cover=cover;
+  }else if(operation.type==='move'){
+   const i=v.images.findIndex(x=>x.id===operation.id),j=i+operation.delta;
+   if(i>=0&&j>=0&&j<v.images.length)[v.images[i],v.images[j]]=[v.images[j],v.images[i]];
+  }else throw Error('未知操作');
+  tx.set(ref,v);return v;
+ });
+ if(g!==generation||user?.uid!==uid)throw Error('帳號已變更');
+ thumbnailOverrides.set(id,next);window.StrengthApp?.refreshThumbnails?.();
 }
-
 function roleUI(){
  document.body.classList.toggle('cloud-guest',!user);
  document.body.classList.remove('cloud-viewer');
@@ -400,7 +422,7 @@ async function importBaseCatalog(rows,progress=()=>{}){
  }finally{writing=false;if(pendingShared.size||pendingPersonal.size||pendingRecords.size){clearTimeout(timer);timer=setTimeout(flush,250);}}
 }
 
-window.CloudTraining={get thumbnailError(){return thumbnailError;},get thumbnailReady(){return !!user&&thumbnailReady;},getThumbnail:id=>user?thumbnailOverrides.get(id)||'':'',saveThumbnail,importBaseCatalog,onLocalSave,flushNow:flush,syncExerciseFromPublic,inspectPublicRestore,restorePersonalFromPublic,
+window.CloudTraining={get thumbnailError(){return thumbnailError;},get thumbnailReady(){return !!user&&thumbnailReady;},getGallery:id=>user?copy(thumbnailOverrides.get(id)||{images:[],cover:''}):{images:[],cover:''},mutateGallery,importBaseCatalog,onLocalSave,flushNow:flush,syncExerciseFromPublic,inspectPublicRestore,restorePersonalFromPublic,
  get hasUser(){return !!user;},get isAdmin(){return isAdmin;},get configured(){return configured;},
  get ready(){return isReady();},get recovery(){return Boolean(user&&isAdmin&&!catalogReady&&recovery.size);}
 };
