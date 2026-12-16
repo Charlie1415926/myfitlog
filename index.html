@@ -879,7 +879,7 @@ function renderThumbnailEditor(e,p){
  const sources=thumbnailSources(e);
  if(sources.length){const img=document.createElement('img');img.alt=e.name;img.style.cssText='display:block;width:min(100%,400px);max-height:230px;object-fit:contain;background:#fff;border-radius:8px;margin-bottom:8px';img.referrerPolicy='no-referrer';img.dataset.remaining=JSON.stringify(sources.slice(1));img.onerror=()=>thumbnailFailed(img);img.src=sources[0];wrap.append(img);}
  const cloud=window.CloudTraining;if(!cloud?.hasUser){head.after(wrap);if(!sources.length)wrap.hidden=true;return;}
- const note=document.createElement('div');note.className='muted';note.textContent=cloud.thumbnailReady?t('僅自己可見，跨裝置同步','Private and synced across devices'):t('個人圖片同步尚未就緒','Private image sync not ready');wrap.append(note);
+ const note=document.createElement('div');note.className='muted';note.textContent=cloud.thumbnailReady?t('僅自己可見，跨裝置同步','Private and synced across devices'):(cloud.thumbnailError?t('個人圖片同步失敗：','Private image sync failed: ')+cloud.thumbnailError:t('正在讀取個人圖片設定…','Loading private image settings…'));wrap.append(note);
  const bar=document.createElement('div');bar.className='toolbar';wrap.append(bar);
  const file=document.createElement('input');file.type='file';file.accept='image/*';file.hidden=true;wrap.append(file);
  const session=cloud;const id=e.id;
@@ -1521,7 +1521,7 @@ document.querySelector('#restorePublicCatalog').onclick=openCatalogRestore;
 document.querySelector('#cancelCatalogRestore').onclick=()=>document.querySelector('#restoreCatalogDialog').close();
 document.querySelector('#confirmCatalogRestore').onclick=submitCatalogRestore;
 renderAll()});
-</script><script type="module" src="cloud-sync-fedb-v1.js"></script><script id="myfitlog-update-check">
+</script><script type="module" src="cloud-sync-fedb-v1.js?v=20261216-thumb2"></script><script id="myfitlog-update-check">
 (function(){
 'use strict';
 const current=document.querySelector('meta[name="myfitlog-version"]').content;
