@@ -1,10 +1,15 @@
 name: Import approved exercise images
 on:
+  push:
+    branches: [main]
+    paths:
+      - 'image-import/*.zip'
+      - '.github/workflows/import-exercise-images.yml'
   workflow_dispatch:
     inputs:
       batch:
         description: "ZIP filename in image-import/ (e.g. myfitlog-ai-batch01.zip)"
-        required: true
+        required: false
         type: string
 permissions:
   contents: write
@@ -17,6 +22,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: main
       - name: Validate and import approved WebP images
         env:
           BATCH: ${{ inputs.batch }}
@@ -24,30 +31,29 @@ jobs:
           python3 - <<'PY'
           import os, re, pathlib, zipfile, json
           name = os.environ['BATCH']
-          if not re.fullmatch(r'[A-Za-z0-9_-]+\.zip', name):
+          if name and not re.fullmatch(r'[A-Za-z0-9_-]+\.zip', name):
               raise SystemExit('Invalid batch name')
-          source = pathlib.Path('image-import') / name
+          sources = [pathlib.Path('image-import') / name] if name else sorted(pathlib.Path('image-import').glob('*.zip'))
           dest = pathlib.Path('assets/exercise-ai')
           pending = {}
-          with zipfile.ZipFile(source) as z:
-              for entry in z.infolist():
-                  path = entry.filename
-                  match = re.fullmatch(r'assets/exercise-ai/([A-Za-z0-9_-]+\.webp)', path)
-                  if not match:
-                      continue
-                  if entry.file_size > 500_000 or entry.file_size < 16:
-                      raise SystemExit('Invalid image size: ' + path)
-                  data = z.read(entry)
-                  if data[:4] != b'RIFF' or data[8:12] != b'WEBP':
-                      raise SystemExit('Invalid WebP: ' + path)
-                  filename = match.group(1)
-                  if filename in pending:
-                      raise SystemExit('Duplicate: ' + filename)
-                  if (dest / filename).exists() and (dest / filename).read_bytes() != data:
-                      raise SystemExit('Existing image differs: ' + filename)
-                  pending[filename] = data
-                  if len(pending) > 100:
-                      raise SystemExit('Maximum 100 images per batch')
+          for source in sources:
+              with zipfile.ZipFile(source) as z:
+                  for entry in z.infolist():
+                      path = entry.filename
+                      match = re.fullmatch(r'assets/exercise-ai/([A-Za-z0-9_-]+\.webp)', path)
+                      if not match:
+                          continue
+                      if entry.file_size > 500_000 or entry.file_size < 16:
+                          raise SystemExit('Invalid image size: ' + path)
+                      data = z.read(entry)
+                      if data[:4] != b'RIFF' or data[8:12] != b'WEBP':
+                          raise SystemExit('Invalid WebP: ' + path)
+                      filename = match.group(1)
+                      if filename in pending and pending[filename] != data:
+                          raise SystemExit('Conflicting duplicate: ' + filename)
+                      if (dest / filename).exists() and (dest / filename).read_bytes() != data:
+                          raise SystemExit('Existing image differs: ' + filename)
+                      pending[filename] = data
           if not pending:
               raise SystemExit('No approved images found')
           dest.mkdir(parents=True, exist_ok=True)
@@ -64,4 +70,5 @@ jobs:
           git add -- assets/exercise-ai
           if git diff --cached --quiet; then exit 0; fi
           git commit -m "Import approved MyFitLog exercise images"
+          git pull --rebase origin main
           git push origin HEAD:main
