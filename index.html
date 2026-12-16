@@ -843,7 +843,20 @@ const exerciseThumbs={"fedb-Ab_Crunch_Machine":"images/machine-abdominal-crunch/
 const repdbThumbs={"fedb-Barbell_Ab_Rollout":"images/flat/barbell-ab-rollout-start.webp","fedb-Barbell_Deadlift":"images/flat/deadlift-start.webp","fedb-Barbell_Rear_Delt_Row":"images/flat/barbell-rear-delt-row-start.webp","fedb-Bench_Dips":"images/flat/bench-dips-start.webp","fedb-Bent-Arm_Barbell_Pullover":"images/flat/bent-arm-barbell-pullover-start.webp","fedb-Bent_Over_Barbell_Row":"images/flat/barbell-row-start.webp","fedb-Burpees":"images/flat/burpees-main.webp","fedb-Cable_Chest_Press":"images/flat/cable-chest-press-start.webp","fedb-Cable_Wrist_Curl":"images/flat/cable-wrist-curl-start.webp","fedb-Cat_Stretch":"images/flat/cat-stretch-main.webp","fedb-Clean":"images/flat/clean-start.webp","fedb-Clean_and_Jerk":"images/flat/clean-and-jerk-start.webp","fedb-Cocoons":"images/flat/cocoons-start.webp","fedb-Cross-Body_Crunch":"images/flat/cross-body-crunch-start.webp","fedb-Crunches":"images/flat/crunches-start.webp","fedb-Decline_Barbell_Bench_Press":"images/flat/decline-bench-press-barbell-start.webp","fedb-Decline_Crunch":"images/flat/decline-crunch-start.webp","fedb-Deficit_Deadlift":"images/flat/deficit-deadlift-start.webp","fedb-Double_Kettlebell_Jerk":"images/flat/double-kettlebell-jerk-start.webp","fedb-Double_Kettlebell_Push_Press":"images/flat/double-kettlebell-push-press-start.webp","fedb-Drag_Curl":"images/flat/drag-curl-start.webp","fedb-Floor_Press":"images/flat/floor-press-start.webp","fedb-Flutter_Kicks":"images/flat/flutter-kicks-start.webp","fedb-Glute_Kickback":"images/flat/glute-kickback-start.webp","fedb-Goblet_Squat":"images/flat/goblet-squat-start.webp","fedb-Good_Morning":"images/flat/good-morning-start.webp","fedb-Handstand_Push-Ups":"images/flat/handstand-push-ups-start.webp","fedb-Hang_Snatch":"images/flat/hang-snatch-start.webp","fedb-Hanging_Pike":"images/flat/hanging-pike-start.webp","fedb-Jumping_Jacks":"images/flat/jumping-jacks-start.webp","fedb-Kettlebell_Halo":"images/flat/kettlebell-halo-start.webp","fedb-Kettlebell_Pistol_Squat":"images/flat/kettlebell-pistol-squat-start.webp","fedb-Kettlebell_Sumo_High_Pull":"images/flat/kettlebell-sumo-high-pull-start.webp","fedb-Machine_Bicep_Curl":"images/flat/machine-bicep-curl-start.webp","fedb-Mountain_Climbers":"images/flat/mountain-climbers-start.webp","fedb-Muscle_Snatch":"images/flat/muscle-snatch-start.webp","fedb-One-Arm_Kettlebell_Floor_Press":"images/flat/one-arm-kettlebell-floor-press-start.webp","fedb-One-Arm_Kettlebell_Push_Press":"images/flat/one-arm-kettlebell-push-press-start.webp","fedb-One-Arm_Kettlebell_Row":"images/flat/one-arm-kettlebell-row-start.webp","fedb-One_Arm_Dumbbell_Preacher_Curl":"images/flat/one-arm-dumbbell-preacher-curl-start.webp","fedb-One_Arm_Lat_Pulldown":"images/flat/one-arm-lat-pulldown-start.webp","fedb-Plyo_Push-up":"images/flat/plyo-push-up-start.webp","fedb-Seated_Calf_Raise":"images/flat/seated-calf-raise-start.webp","fedb-Smith_Machine_Incline_Bench_Press":"images/flat/smith-machine-incline-bench-press-start.webp","fedb-Smith_Machine_Upright_Row":"images/flat/smith-machine-upright-row-start.webp","fedb-Split_Jerk":"images/flat/split-jerk-start.webp","fedb-Worlds_Greatest_Stretch":"images/flat/worlds-greatest-stretch-start.webp"};
 let officialThumbnailIds=new Set();
 fetch('./assets/exercise-ai/manifest.json').then(r=>r.ok?r.json():[]).then(ids=>{if(Array.isArray(ids)){officialThumbnailIds=new Set(ids.filter(x=>typeof x==='string'&&/^[A-Za-z0-9_-]{1,180}$/.test(x)));window.StrengthApp?.refreshThumbnails?.();}}).catch(()=>{});
-function thumbnailSources(e){const p=exerciseThumbs[e.id];const repdb=repdbThumbs[e.id];const thirdParty=p?'https://raw.githubusercontent.com/hitmanrepo/open-exercise-illustrations/2786aefa4b36a08faeca8114e0d1eb0af3ef6732/'+p:repdb?'https://raw.githubusercontent.com/RepDB/exercise-dataset/240f80216db18050f19d9cd8402ca126476d2b96/'+repdb:'';return [...new Set([window.CloudTraining?.getThumbnail?.(e.id),officialThumbnailIds.has(e.id)?'./assets/exercise-ai/'+encodeURIComponent(e.id)+'.webp':'',thirdParty].filter(Boolean))];}
+function systemGallery(e){
+ const p=exerciseThumbs[e.id];const repdb=repdbThumbs[e.id];const thirdParty=p?'https://raw.githubusercontent.com/hitmanrepo/open-exercise-illustrations/2786aefa4b36a08faeca8114e0d1eb0af3ef6732/'+p:repdb?'https://raw.githubusercontent.com/RepDB/exercise-dataset/240f80216db18050f19d9cd8402ca126476d2b96/'+repdb:'';
+ const id=encodeURIComponent(e.id),base='./assets/exercise-ai/'+id;
+ if(officialThumbnailIds.has(e.id+'-start')&&officialThumbnailIds.has(e.id+'-end'))return [{id:'system:start',url:base+'-start.webp',label:'起始姿勢'},{id:'system:end',url:base+'-end.webp',label:'結束姿勢'},...(thirdParty?[{id:'system:thirdparty',url:thirdParty,label:'第三方圖片',fallback:true}]:[])];
+ if(officialThumbnailIds.has(e.id))return [{id:'system:combined',url:base+'.webp',label:'動作示意'},...(thirdParty?[{id:'system:thirdparty',url:thirdParty,label:'第三方圖片',fallback:true}]:[])];
+ return thirdParty?[{id:'system:thirdparty',url:thirdParty,label:'第三方圖片'}]:[];
+}
+function galleryFor(e){
+ const personal=window.CloudTraining?.getGallery?.(e.id)||{images:[],cover:''};
+ const system=systemGallery(e),images=[...system,...personal.images.map(x=>({id:'personal:'+x.id,url:x.url,label:'個人圖片',private:true}))];
+ const cover=images.find(x=>x.id===personal.cover)||system[0]||images[0];
+ return {images,cover,personal};
+}
+function thumbnailSources(e){const g=galleryFor(e);return [...new Set([g.cover?.url,...g.images.map(x=>x.url)].filter(Boolean))];}
 function thumbnailFailed(img){let rest;try{rest=JSON.parse(img.dataset.remaining||'[]')}catch{rest=[]}if(rest.length){img.dataset.remaining=JSON.stringify(rest.slice(1));img.src=rest[0];}else img.remove();}
 function exerciseThumb(e){const sources=thumbnailSources(e),url=sources[0];const equipment=equipmentsOf(e)[0]||'其他';const icons={'啞鈴':'M3 9v6m3-8v10m12-10v10m3-8v6M6 12h12','槓鈴':'M2 8v8m4-10v12m12-12v12m4-10v8M6 12h12','壺鈴':'M8 9V6a4 4 0 0 1 8 0v3M7 9h10l3 10H4z','Cable':'M4 3h16v18M4 3v18m8-18v10l-3 3m3-3 3 3','器械':'M4 4h16v16H4zM8 8h8v5H8zM8 17h8','徒手':'M12 4a2 2 0 1 0 0 .01M5 10l7-2 7 2M12 8v6l-5 6m5-6 5 6','彈力帶':'M5 8c-6 8 8 12 7 4S26 8 19 5','藥球':'M12 3a9 9 0 1 0 0 18 9 9 0 1 0 0-18M4 12h16','抗力球':'M12 3a9 9 0 1 0 0 18 9 9 0 1 0 0-18M4 12h16','滾筒':'M4 7h16v10H4zM8 7v10m4-10v10m4-10v10'};const fallback='<svg class="thumb-fallback" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+(icons[equipment]||icons['啞鈴'])+'"/></svg>';return '<span class="exercise-thumb">'+fallback+(url?'<img loading="lazy" decoding="async" referrerpolicy="no-referrer" alt="" src="'+esc(url)+'" data-remaining="'+esc(JSON.stringify(sources.slice(1)))+'" onerror="thumbnailFailed(this)">':'')+'</span>';}
 function renderResults(){const list=filtered();if(state.selectedId&&!list.some(x=>x.id===state.selectedId)){state.selectedId=null;renderDetail();}document.querySelector('#resultCount').textContent=`找到 ${list.length} 個動作`;const resultList=document.querySelector('#resultList');const previousScroll=resultList.scrollTop;resultList.innerHTML=list.length?list.map(x=>`<button class="result ${x.id===state.selectedId?'active':''}" data-id="${esc(x.id)}" title="${esc(x.name)}" aria-label="${esc(x.name)}">${exerciseThumb(x)}<div class="result-name">${esc(x.name)}</div>${x.externalSource?.provider==='Free Exercise DB'?'<span class="fedb-source" aria-label="Free Exercise DB">DB</span>':''}</button>`).join(''):'<div class="empty">沒有符合條件的動作</div>';resultList.scrollTop=previousScroll;document.querySelectorAll('.result').forEach(b=>b.onclick=()=>{state.selectedId=b.dataset.id;renderResults();renderDetail();collapseAfterChoosing()});updateMobileSearchSummary()}
@@ -871,26 +884,48 @@ async function compressPrivateThumbnail(file){
  throw Error('圖片無法壓縮至 100 KB 左右，請選擇較小圖片');
  }finally{URL.revokeObjectURL(objectUrl);}
 }
+const galleryPreview=new Map();
 function renderThumbnailEditor(e,p){
  const head=p.querySelector('.exercise-head');if(!head)return;
  const wrap=document.createElement('div');wrap.className='section';wrap.style.margin='12px 0';
- const en=document.documentElement.lang==='en',t=(zh,eng)=>en?eng:zh;
- const title=document.createElement('h3');title.textContent=t('動作縮圖','Exercise thumbnail');wrap.append(title);
- const sources=thumbnailSources(e);
- if(sources.length){const img=document.createElement('img');img.alt=e.name;img.style.cssText='display:block;width:min(100%,400px);max-height:230px;object-fit:contain;background:#fff;border-radius:8px;margin-bottom:8px';img.referrerPolicy='no-referrer';img.dataset.remaining=JSON.stringify(sources.slice(1));img.onerror=()=>thumbnailFailed(img);img.src=sources[0];wrap.append(img);}
- const cloud=window.CloudTraining;if(!cloud?.hasUser){head.after(wrap);if(!sources.length)wrap.hidden=true;return;}
- const note=document.createElement('div');note.className='muted';note.textContent=cloud.thumbnailReady?t('僅自己可見，跨裝置同步','Private and synced across devices'):(cloud.thumbnailError?t('個人圖片同步失敗：','Private image sync failed: ')+cloud.thumbnailError:t('正在讀取個人圖片設定…','Loading private image settings…'));wrap.append(note);
- const bar=document.createElement('div');bar.className='toolbar';wrap.append(bar);
- const file=document.createElement('input');file.type='file';file.accept='image/*';file.hidden=true;wrap.append(file);
- const session=cloud;const id=e.id;
- const report=message=>{note.textContent=message;};
- async function save(value){try{await session.saveThumbnail(id,value);}catch(err){report(err.message||String(err));}}
- function button(label,fn){const b=document.createElement('button');b.type='button';b.className='btn small';b.textContent=label;b.disabled=!cloud.thumbnailReady;b.onclick=fn;bar.append(b);}
- button(t('更換圖片','Upload image'),()=>file.click());
- file.onchange=async()=>{try{const value=await compressPrivateThumbnail(file.files[0]);if(!wrap.isConnected)throw Error('畫面已變更，請重新選擇圖片');await save(value);}catch(err){report(err.message||String(err));}finally{file.value='';}};
- button(t('圖片網址','Image URL'),()=>{const v=prompt(t('貼上 HTTPS 圖片網址','Enter HTTPS image URL'));if(v!==null)save(v.trim());});
- button(t('恢復預設','Reset image'),()=>{if(confirm(t('恢復系統預設縮圖？','Restore default image?')))save(null);});
- head.after(wrap);
+ const en=document.documentElement.lang==='en',t=(zh,eng)=>en?eng:zh,cloud=window.CloudTraining;
+ const g=galleryFor(e),items=g.images.filter(x=>!x.fallback||x.id===g.cover?.id);
+ let selected=items.find(x=>x.id===galleryPreview.get(e.id))||g.cover||items[0];
+ const title=document.createElement('h3');title.textContent=t('動作圖片','Exercise images');wrap.append(title);
+ const note=document.createElement('div');note.className='muted';
+ const bar=document.createElement('div');bar.className='toolbar';
+ const preview=document.createElement('img');preview.alt=e.name;preview.referrerPolicy='no-referrer';preview.style.cssText='display:block;width:min(100%,500px);max-height:340px;object-fit:contain;background:#fff;border-radius:8px;margin-bottom:8px';
+ const strip=document.createElement('div');strip.style.cssText='display:flex;gap:8px;overflow-x:auto;padding:4px 0 8px';
+ const actions=document.createElement('div');actions.className='toolbar';
+ const file=document.createElement('input');file.type='file';file.accept='image/*';file.hidden=true;
+ const ready=!!cloud?.thumbnailReady;
+ let busy=false;
+ function button(parent,label,fn,disabled=false){const b=document.createElement('button');b.type='button';b.className='btn small';b.textContent=label;b.disabled=disabled;b.onclick=fn;parent.append(b);return b;}
+ async function save(op){if(busy)return;busy=true;try{await cloud.mutateGallery(e.id,op);}catch(err){note.textContent=err.message||String(err);}finally{busy=false;}}
+ function paint(){
+  preview.hidden=!selected; if(selected){preview.src=selected.url;preview.onerror=()=>{note.textContent=t('圖片無法載入','Image unavailable');};}else preview.removeAttribute('src');
+  strip.replaceChildren();actions.replaceChildren();
+  for(const item of items){
+   const b=button(strip,'',()=>{selected=item;galleryPreview.set(e.id,item.id);paint();});
+   b.style.cssText='flex:0 0 88px;padding:4px;display:grid;gap:3px;white-space:normal;'+(item.id===selected?.id?'outline:2px solid currentColor;':'');
+   const img=document.createElement('img');img.src=item.url;img.loading='lazy';img.referrerPolicy='no-referrer';img.alt=item.label;img.style.cssText='width:78px;height:62px;object-fit:contain;background:white;border-radius:4px';b.append(img);
+   const label=document.createElement('span');label.textContent=(item.id===g.cover?.id?'★ ':'')+item.label;b.append(label);
+  }
+  if(cloud?.hasUser&&selected){
+   button(actions,t('設為封面','Set cover'),()=>save({type:'cover',cover:selected.id}),!ready||selected.id===g.cover?.id);
+   if(selected.private){const id=selected.id.slice(9);button(actions,'←',()=>save({type:'move',id,delta:-1}),!ready);button(actions,'→',()=>save({type:'move',id,delta:1}),!ready);button(actions,t('刪除個人圖片','Delete personal image'),()=>{if(confirm(t('刪除這張個人圖片？','Delete this image?')))save({type:'delete',id});},!ready);}
+  }
+ }
+ wrap.append(preview,strip,actions,note,bar,file);
+ if(cloud?.hasUser){
+  note.textContent=ready?t('個人圖片 '+g.personal.images.length+'/5 · 僅自己可見','Private images '+g.personal.images.length+'/5'):cloud.thumbnailError||t('正在讀取個人圖片設定…','Loading private images…');
+  const add=url=>save({type:'add',id:crypto.randomUUID(),url});
+  button(bar,t('新增圖片','Add image'),()=>file.click(),!ready||g.personal.images.length>=5);
+  file.onchange=async()=>{try{if(!file.files[0])return;const url=await compressPrivateThumbnail(file.files[0]);if(!wrap.isConnected)throw Error('畫面已變更，請重新選擇');await add(url);}catch(err){note.textContent=err.message;}finally{file.value='';}};
+  button(bar,t('圖片網址','Image URL'),()=>{const v=prompt(t('貼上 HTTPS 圖片網址','Enter HTTPS image URL'));if(v?.trim())add(v.trim());},!ready||g.personal.images.length>=5);
+  button(bar,t('恢復預設封面','Reset cover'),()=>save({type:'cover',cover:''}),!ready||!g.personal.cover);
+ }
+ paint();head.after(wrap);if(!cloud?.hasUser&&!items.length)wrap.hidden=true;
 }
 
 function renderDetail(){const e=getSelected(),p=document.querySelector('#detailPanel');if(!e){p.replaceChildren();p.hidden=true;return}p.hidden=false;const hist=[...(e.history||[])].sort(compareHistory);p.innerHTML=`<div class="card"><div class="exercise-head"><div><div class="crumb">${esc(muscleLabels(simplifyMuscleIds(e.primaryMuscles)).join("、")||e.detail||"未設定肌群")}</div><h2>${esc(e.name)}</h2><div class="muted">器材：${esc(equipmentsOf(e).join("、"))}</div></div><div class="toolbar" style="justify-content:flex-end"><button class="btn small" id="editExercise">編輯資料</button>${window.CloudTraining?.configured && window.CloudTraining?.hasUser && !window.CloudTraining?.isAdmin ? '<button class="btn small" id="syncPublicExercise">同步公用動作庫</button><span id="syncPublicResult" role="status" aria-live="polite"></span>' : ''}</div></div><div class="detail-grid"><div class="detail-main"><div class="section"><h3>主要訓練部位</h3><div class="badges">${(e.primary||'未設定').split(/[、,，]/).filter(Boolean).map(x=>`<span class="badge primary">${esc(x.trim())}</span>`).join('')}</div><h3 style="margin-top:16px">次要訓練部位</h3><div class="badges">${(e.secondary||'未設定').split(/[、,，]/).filter(Boolean).map(x=>`<span class="badge secondary">${esc(x.trim())}</span>`).join('')}</div></div><div class="section description-section"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><h3>動作說明</h3><button class="btn small" id="toggleDesc">編輯</button></div><div id="descRead" class="pre">${fedbDescription(e)}</div><div id="descEdit" style="display:none"><textarea class="textarea" id="descArea">${esc(e.description||'')}</textarea><div class="toolbar" style="margin-top:8px"><button class="btn primary small" id="saveDesc">儲存說明</button><button class="btn small" id="cancelDesc">取消</button></div></div></div></div><div class="detail-side"><div class="section model-section"><h3>肌群模型</h3>
@@ -1521,7 +1556,7 @@ document.querySelector('#restorePublicCatalog').onclick=openCatalogRestore;
 document.querySelector('#cancelCatalogRestore').onclick=()=>document.querySelector('#restoreCatalogDialog').close();
 document.querySelector('#confirmCatalogRestore').onclick=submitCatalogRestore;
 renderAll()});
-</script><script type="module" src="cloud-sync-fedb-v1.js?v=20261216-thumb2"></script><script id="myfitlog-update-check">
+</script><script type="module" src="cloud-sync-fedb-v1.js?v=20261216-gallery1"></script><script id="myfitlog-update-check">
 (function(){
 'use strict';
 const current=document.querySelector('meta[name="myfitlog-version"]').content;
