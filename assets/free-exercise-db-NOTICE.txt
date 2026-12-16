@@ -1,0 +1,5 @@
+Source: https://github.com/yuhonas/free-exercise-db
+JSON text data: Unlicense (https://unlicense.org/).
+Source blob: c7b723cd769e69f58e680a82ddb4ec970ade34eb
+Adapted from https://github.com/wrkout/exercises.json
+All images fields removed; no source images or GIFs included.
