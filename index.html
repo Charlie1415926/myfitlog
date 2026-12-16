@@ -844,11 +844,12 @@ const repdbThumbs={"fedb-Barbell_Ab_Rollout":"images/flat/barbell-ab-rollout-sta
 let officialThumbnailIds=new Set();
 fetch('./assets/exercise-ai/manifest.json').then(r=>r.ok?r.json():[]).then(ids=>{if(Array.isArray(ids)){officialThumbnailIds=new Set(ids.filter(x=>typeof x==='string'&&/^[A-Za-z0-9_-]{1,180}$/.test(x)));window.StrengthApp?.refreshThumbnails?.();}}).catch(()=>{});
 function systemGallery(e){
- const p=exerciseThumbs[e.id];const repdb=repdbThumbs[e.id];const thirdParty=p?'https://raw.githubusercontent.com/hitmanrepo/open-exercise-illustrations/2786aefa4b36a08faeca8114e0d1eb0af3ef6732/'+p:repdb?'https://raw.githubusercontent.com/RepDB/exercise-dataset/240f80216db18050f19d9cd8402ca126476d2b96/'+repdb:'';
  const id=encodeURIComponent(e.id),base='./assets/exercise-ai/'+id;
- if(officialThumbnailIds.has(e.id+'-start')&&officialThumbnailIds.has(e.id+'-end'))return [{id:'system:start',url:base+'-start.webp',label:'起始姿勢'},{id:'system:end',url:base+'-end.webp',label:'結束姿勢'},...(thirdParty?[{id:'system:thirdparty',url:thirdParty,label:'第三方圖片',fallback:true}]:[])];
- if(officialThumbnailIds.has(e.id))return [{id:'system:combined',url:base+'.webp',label:'動作示意'},...(thirdParty?[{id:'system:thirdparty',url:thirdParty,label:'第三方圖片',fallback:true}]:[])];
- return thirdParty?[{id:'system:thirdparty',url:thirdParty,label:'第三方圖片'}]:[];
+ const images=[];
+ if(officialThumbnailIds.has(e.id+'-start'))images.push({id:'system:start',url:base+'-start.webp',label:'起始姿勢'});
+ if(officialThumbnailIds.has(e.id+'-end'))images.push({id:'system:end',url:base+'-end.webp',label:'結束姿勢'});
+ if(!images.length&&officialThumbnailIds.has(e.id))images.push({id:'system:combined',url:base+'.webp',label:'動作示意'});
+ return images;
 }
 function galleryFor(e){
  const personal=window.CloudTraining?.getGallery?.(e.id)||{images:[],cover:''};
