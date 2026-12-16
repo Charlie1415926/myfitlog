@@ -1341,11 +1341,13 @@ function renderVisualSearch(){
    makeClip('guide-front-half',0,750);makeClip('guide-back-half',750,786);
    const baseNodes=[...svg.children].filter(node=>node!==defs);
    const frontShift=76;
+   const backShift=-48;
    const frontOuter=document.createElementNS(ns,'g');frontOuter.setAttribute('transform',`translate(${frontShift} 0)`);
    const frontInner=document.createElementNS(ns,'g');frontInner.setAttribute('clip-path','url(#guide-front-half)');
+   const backOuter=document.createElementNS(ns,'g');backOuter.setAttribute('transform',`translate(${backShift} 0)`);
    const backGroup=document.createElementNS(ns,'g');backGroup.setAttribute('clip-path','url(#guide-back-half)');
    baseNodes.forEach(node=>{const frontClone=node.cloneNode(true);frontInner.appendChild(frontClone);backGroup.appendChild(node);});
-   frontOuter.appendChild(frontInner);svg.append(frontOuter,backGroup);
+   frontOuter.appendChild(frontInner);backOuter.appendChild(backGroup);svg.append(frontOuter,backOuter);
    svg.querySelectorAll('[data-muscle]').forEach(node=>{
     node.classList.remove('primary','secondary');
     // Full-size masked rectangles are NOT valid click targets: the last one (calves)
@@ -1383,7 +1385,7 @@ function renderVisualSearch(){
     const local=point.matrixTransform(transform.inverse());
     if(local.y<0||local.y>=1024)return;
     // The front figure alone is translated; the back figure is unchanged.
-    const sourceX=local.x<800?local.x-frontShift:local.x;
+    const sourceX=local.x<800?local.x-frontShift:local.x-backShift;
     const px=Math.floor(sourceX),py=Math.floor(local.y);
     if(px<0||px>=1536)return;
     // Last-drawn regions take precedence if any mask pixels overlap.
@@ -1404,7 +1406,7 @@ function renderVisualSearch(){
     const label=MUSCLES.find(m=>m.id===id);if(!label)return;
     // Start at the inner end of each label's guide, and end inside the verified muscle mask.
     // The elbow stays outside the body so the line does not slash across unrelated muscle groups.
-    const targetX=side==='left'?x+frontShift:x;
+    const targetX=side==='left'?x+frontShift:x+backShift;
     const startX=side==='left'?228:1320;
     const elbowX=side==='left'?Math.min(targetX-20,268):Math.max(targetX+20,1230);
     const line=document.createElementNS(ns,'path');line.setAttribute('class','guide-line');
