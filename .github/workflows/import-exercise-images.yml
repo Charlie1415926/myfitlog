@@ -22,7 +22,7 @@ jobs:
           BATCH: ${{ inputs.batch }}
         run: |
           python3 - <<'PY'
-          import os, re, pathlib, zipfile
+          import os, re, pathlib, zipfile, json
           name = os.environ['BATCH']
           if not re.fullmatch(r'[A-Za-z0-9_-]+\.zip', name):
               raise SystemExit('Invalid batch name')
@@ -53,6 +53,8 @@ jobs:
           dest.mkdir(parents=True, exist_ok=True)
           for filename, data in pending.items():
               (dest / filename).write_bytes(data)
+          ids = sorted(p.stem for p in dest.glob('*.webp') if re.fullmatch(r'[A-Za-z0-9_-]+', p.stem))
+          (dest / 'manifest.json').write_text(json.dumps(ids, ensure_ascii=True) + '\n', encoding='utf-8')
           print('Validated images:', len(pending))
           PY
       - name: Commit image assets
