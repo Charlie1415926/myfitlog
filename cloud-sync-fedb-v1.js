@@ -37,14 +37,24 @@ function safeThumbnail(value){
  if(/^data:image\/webp;base64,[A-Za-z0-9+/]+={0,2}$/.test(value))return value;
  try{const u=new URL(value);return u.protocol==='https:'&&!u.username&&!u.password?u.href:'';}catch{return '';}
 }
+let thumbnailError='';
 function thumbnailListener(){
  const uid=user.uid,g=generation;
- const unsub=sdk.onSnapshot(sdk.collection(sdk.db,'users',uid,'settings'),{includeMetadataChanges:true},snap=>{
-  if(g!==generation||user?.uid!==uid||snap.metadata.fromCache||snap.metadata.hasPendingWrites)return;
+ const collection=sdk.collection(sdk.db,'users',uid,'settings');
+ const active=()=>g===generation&&user?.uid===uid;
+ const repaint=()=>window.StrengthApp?.refreshThumbnails?.();
+ const apply=snap=>{
+  if(!active())return;
   thumbnailOverrides=new Map(snap.docs.filter(d=>d.id.startsWith(thumbnailPrefix)).map(d=>[d.id.slice(thumbnailPrefix.length),safeThumbnail(d.data().image)]).filter(([,v])=>v));
-  thumbnailReady=true;window.StrengthApp?.refreshThumbnails?.();
- },e=>{if(g!==generation)return;thumbnailReady=false;thumbnailOverrides.clear();window.StrengthApp?.refreshThumbnails?.();console.warn('Private thumbnail settings unavailable',e);});
+  thumbnailReady=true;thumbnailError='';repaint();
+ };
+ const fail=e=>{if(!active())return;thumbnailError=e?.code==='permission-denied'?'Firestore 權限不足':(e?.message||'圖片同步失敗');repaint();console.warn('Private thumbnail settings unavailable',e);};
+ const unsub=sdk.onSnapshot(collection,{includeMetadataChanges:true},snap=>{
+  if(!active()||snap.metadata.fromCache||snap.metadata.hasPendingWrites)return;
+  apply(snap);
+ },fail);
  unsubs.push(unsub);
+ sdk.getDocsFromServer(collection).then(apply).catch(fail);
 }
 async function saveThumbnail(id,value){
  if(!user||!sdk||!thumbnailReady||!validThumbnailId(id))throw Error('請先登入並確認個人圖片同步權限');
@@ -182,7 +192,7 @@ async function legacyAdminPreview(u,g){
  if(recovery.size){refresh();status(`管理員舊版救援：讀取 ${recovery.size} 個動作。請先匯出備份再發布共用庫。`);}
 }
 async function loadSession(u){
- stopListeners();thumbnailOverrides.clear();thumbnailReady=false;user=u;isAdmin=Boolean(u&&u.emailVerified===true&&u.providerData?.some(p=>p.providerId==='google.com')&&String(u.email||'').trim().toLowerCase()===adminEmail);
+ stopListeners();thumbnailOverrides.clear();thumbnailReady=false;thumbnailError='';user=u;isAdmin=Boolean(u&&u.emailVerified===true&&u.providerData?.some(p=>p.providerId==='google.com')&&String(u.email||'').trim().toLowerCase()===adminEmail);
  catalogReady=false;publicLoaded=false;personalLoaded=false;recordsLoaded=false;
  shared=new Map();personal=new Map();records=new Map();recovery=new Map();
  pendingShared.clear();pendingPersonal.clear();pendingRecords.clear();writing=false;lastError=null;
@@ -390,7 +400,7 @@ async function importBaseCatalog(rows,progress=()=>{}){
  }finally{writing=false;if(pendingShared.size||pendingPersonal.size||pendingRecords.size){clearTimeout(timer);timer=setTimeout(flush,250);}}
 }
 
-window.CloudTraining={get thumbnailReady(){return !!user&&thumbnailReady;},getThumbnail:id=>user?thumbnailOverrides.get(id)||'':'',saveThumbnail,importBaseCatalog,onLocalSave,flushNow:flush,syncExerciseFromPublic,inspectPublicRestore,restorePersonalFromPublic,
+window.CloudTraining={get thumbnailError(){return thumbnailError;},get thumbnailReady(){return !!user&&thumbnailReady;},getThumbnail:id=>user?thumbnailOverrides.get(id)||'':'',saveThumbnail,importBaseCatalog,onLocalSave,flushNow:flush,syncExerciseFromPublic,inspectPublicRestore,restorePersonalFromPublic,
  get hasUser(){return !!user;},get isAdmin(){return isAdmin;},get configured(){return configured;},
  get ready(){return isReady();},get recovery(){return Boolean(user&&isAdmin&&!catalogReady&&recovery.size);}
 };
