@@ -1,0 +1,9 @@
+{
+  "schema": 1,
+  "publicCatalog": "assets/fedb-app-catalog.json",
+  "count": 887,
+  "includeExistingCustomExercises": false,
+  "releaseModeNotEnabled": true,
+  "license": "Unlicense",
+  "source": "https://github.com/yuhonas/free-exercise-db"
+}
