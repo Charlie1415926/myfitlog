@@ -37,6 +37,7 @@ jobs:
           dest = pathlib.Path('assets/exercise-ai')
           pending = {}
           for source in sources:
+              count = 0
               with zipfile.ZipFile(source) as z:
                   for entry in z.infolist():
                       path = entry.filename
@@ -54,6 +55,12 @@ jobs:
                       if (dest / filename).exists() and (dest / filename).read_bytes() != data:
                           raise SystemExit('Existing image differs: ' + filename)
                       pending[filename] = data
+                      count += 1
+              if not count:
+                  raise SystemExit('No approved images in: ' + str(source))
+          if not sources:
+              print('No ZIP files to import')
+              raise SystemExit(0)
           if not pending:
               raise SystemExit('No approved images found')
           dest.mkdir(parents=True, exist_ok=True)
@@ -61,13 +68,19 @@ jobs:
               (dest / filename).write_bytes(data)
           ids = sorted(p.stem for p in dest.glob('*.webp') if re.fullmatch(r'[A-Za-z0-9_-]+', p.stem))
           (dest / 'manifest.json').write_text(json.dumps(ids, ensure_ascii=True) + '\n', encoding='utf-8')
-          print('Validated images:', len(pending))
+          for filename, data in pending.items():
+              if (dest / filename).read_bytes() != data:
+                  raise SystemExit('Verification failed: ' + filename)
+          for source in sources:
+              source.unlink()
+          print('Validated images:', len(pending), 'ZIP files cleaned:', len(sources))
           PY
       - name: Commit image assets
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -- assets/exercise-ai
+          git add -A -- image-import
+          if [ -d assets/exercise-ai ]; then git add -A -- assets/exercise-ai; fi
           if git diff --cached --quiet; then exit 0; fi
           git commit -m "Import approved MyFitLog exercise images"
           git pull --rebase origin main
