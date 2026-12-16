@@ -27,6 +27,38 @@ function busy(show,notice='正在載入資料…'){
   if(!cloudBusy)return;cloudBusy.hidden=!show;
   if(show){const el=$('#cloudBusyText');if(el)el.textContent=notice;}
 }
+
+/* Private thumbnail overrides: isolated from both catalogs and workout records. */
+let thumbnailOverrides=new Map(),thumbnailReady=false;
+const thumbnailPrefix='exercise-thumbnail-';
+const validThumbnailId=id=>typeof id==='string'&&/^[A-Za-z0-9_-]{1,180}$/.test(id);
+function safeThumbnail(value){
+ if(typeof value!=='string'||value.length>140000)return '';
+ if(/^data:image\/webp;base64,[A-Za-z0-9+/]+={0,2}$/.test(value))return value;
+ try{const u=new URL(value);return u.protocol==='https:'&&!u.username&&!u.password?u.href:'';}catch{return '';}
+}
+function thumbnailListener(){
+ const uid=user.uid,g=generation;
+ const unsub=sdk.onSnapshot(sdk.collection(sdk.db,'users',uid,'settings'),{includeMetadataChanges:true},snap=>{
+  if(g!==generation||user?.uid!==uid||snap.metadata.fromCache||snap.metadata.hasPendingWrites)return;
+  thumbnailOverrides=new Map(snap.docs.filter(d=>d.id.startsWith(thumbnailPrefix)).map(d=>[d.id.slice(thumbnailPrefix.length),safeThumbnail(d.data().image)]).filter(([,v])=>v));
+  thumbnailReady=true;window.StrengthApp?.refreshThumbnails?.();
+ },e=>{if(g!==generation)return;thumbnailReady=false;thumbnailOverrides.clear();window.StrengthApp?.refreshThumbnails?.();console.warn('Private thumbnail settings unavailable',e);});
+ unsubs.push(unsub);
+}
+async function saveThumbnail(id,value){
+ if(!user||!sdk||!thumbnailReady||!validThumbnailId(id))throw Error('請先登入並確認個人圖片同步權限');
+ const uid=user.uid,g=generation;
+ const ref=sdk.doc(sdk.db,'users',uid,'settings',thumbnailPrefix+id);
+ const batch=sdk.writeBatch(sdk.db);
+ if(value===null)batch.delete(ref);
+ else{const image=safeThumbnail(value);if(!image)throw Error('圖片格式不支援或超過容量限制');batch.set(ref,{image});}
+ await batch.commit();
+ if(g!==generation||user?.uid!==uid)throw Error('帳號已變更，請重新登入確認');
+ if(value===null)thumbnailOverrides.delete(id);else thumbnailOverrides.set(id,safeThumbnail(value));
+ window.StrengthApp?.refreshThumbnails?.();
+}
+
 function roleUI(){
  document.body.classList.toggle('cloud-guest',!user);
  document.body.classList.remove('cloud-viewer');
@@ -150,12 +182,13 @@ async function legacyAdminPreview(u,g){
  if(recovery.size){refresh();status(`管理員舊版救援：讀取 ${recovery.size} 個動作。請先匯出備份再發布共用庫。`);}
 }
 async function loadSession(u){
- stopListeners();user=u;isAdmin=Boolean(u&&u.emailVerified===true&&u.providerData?.some(p=>p.providerId==='google.com')&&String(u.email||'').trim().toLowerCase()===adminEmail);
+ stopListeners();thumbnailOverrides.clear();thumbnailReady=false;user=u;isAdmin=Boolean(u&&u.emailVerified===true&&u.providerData?.some(p=>p.providerId==='google.com')&&String(u.email||'').trim().toLowerCase()===adminEmail);
  catalogReady=false;publicLoaded=false;personalLoaded=false;recordsLoaded=false;
  shared=new Map();personal=new Map();records=new Map();recovery=new Map();
  pendingShared.clear();pendingPersonal.clear();pendingRecords.clear();writing=false;lastError=null;
  roleUI();refresh();busy(true,'正在載入資料與確認帳號…');
  const g=generation;
+ if(u)thumbnailListener();
  try{
   await loadCatalogMetadata();if(g!==generation)return;
   if(!u){publicListener();status('訪客模式：只能讀取公用動作，沒有任何私人紀錄');}
@@ -357,7 +390,7 @@ async function importBaseCatalog(rows,progress=()=>{}){
  }finally{writing=false;if(pendingShared.size||pendingPersonal.size||pendingRecords.size){clearTimeout(timer);timer=setTimeout(flush,250);}}
 }
 
-window.CloudTraining={importBaseCatalog,onLocalSave,flushNow:flush,syncExerciseFromPublic,inspectPublicRestore,restorePersonalFromPublic,
+window.CloudTraining={get thumbnailReady(){return !!user&&thumbnailReady;},getThumbnail:id=>user?thumbnailOverrides.get(id)||'':'',saveThumbnail,importBaseCatalog,onLocalSave,flushNow:flush,syncExerciseFromPublic,inspectPublicRestore,restorePersonalFromPublic,
  get hasUser(){return !!user;},get isAdmin(){return isAdmin;},get configured(){return configured;},
  get ready(){return isReady();},get recovery(){return Boolean(user&&isAdmin&&!catalogReady&&recovery.size);}
 };
