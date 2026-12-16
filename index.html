@@ -812,7 +812,7 @@ function matchesMuscle(e,id){
 }
 function fedbLocale(e){if(!e)return null;return window.MyFitLogFedbZh?.[e.externalSource?.id]||null;}
 function fedbHash(s){let h=2166136261;s=String(s||'');for(let i=0;i<s.length;i++)h=Math.imul(h^s.charCodeAt(i),16777619);return (h>>>0).toString(16);}
-function fedbDescription(e){const t=fedbLocale(e),original=nl(e.description||'尚未填寫');if(!t||t.originalHash!==fedbHash(e.description))return original;return '<div class="fedb-zh-description"><p class="muted">'+(t.kind==='cues'?'中文動作要點（開源整理版，非逐句翻譯）':'中文教學（原文整理翻譯）')+'</p><div>'+nl(t.description)+'</div><details style="margin-top:12px"><summary>查看英文原文</summary><div>'+original+'</div></details></div><div class="fedb-en-description">'+original+'</div>';}
+function fedbDescription(e){const t=fedbLocale(e),original=nl(e.description||'尚未填寫');if(!t||t.originalHash!==fedbHash(e.description))return original;return '<div class="fedb-zh-description"><p class="muted">'+(t.kind==='cues'?'中文動作要點（開源整理版，尚未逐項核對；請參照英文原文）':'中文教學（原文整理翻譯）')+'</p><div>'+nl(t.description)+'</div><details style="margin-top:12px"><summary>查看英文原文</summary><div>'+original+'</div></details></div><div class="fedb-en-description">'+original+'</div>';}
 
 function filtered(){
  const q=state.filters.q.trim().toLowerCase();
@@ -1485,5 +1485,5 @@ async function check(manual=false){
 function start(){el('mf-current-version').textContent=current.slice(0,10);el('mf-check').onclick=()=>check(true);el('mf-reload').onclick=reload;check();setInterval(()=>check(),1800000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)check();});window.addEventListener('pageshow',()=>check());window.addEventListener('online',()=>check());}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});else start();
 })();
-</script><script src="assets/external-library-fedb-v1.js" defer></script><script src="assets/fedb-bulk-v1.js" defer></script><script src="assets/fedb-zh-Hant-v1.js" defer></script><script src="assets/myfitlog-language-fedb-zh-v2.js" defer></script></body></html>
+</script><script src="assets/external-library-fedb-v1.js" defer></script><script src="assets/fedb-bulk-v1.js" defer></script><script src="assets/fedb-zh-Hant-v2.js" defer></script><script src="assets/myfitlog-language-fedb-zh-v2.js" defer></script></body></html>
 {% endraw %}
