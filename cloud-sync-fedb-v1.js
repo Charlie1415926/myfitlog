@@ -102,10 +102,16 @@ function roleUI(){
 }
 function merged(base,pending){const out=new Map(base);for(const [id,v] of pending){if(v===null)out.delete(id);else out.set(id,v);}return out;}
 function effectiveRecord(id){if(pendingRecords.has(id))return copy(pendingRecords.get(id)||[]);return copy(records.get(id)||[]);}
+// Present corrected HYROX Wall Balls tags for the legacy public item only.
+function publicExerciseMuscleCorrection(id,e){
+ if(id!=='excel-7'||!e||e.name!=='丟藥球'||!String(e.primary||'').includes('核心旋轉'))return e;
+ return {...e,primary:'股四頭肌、臀大肌、三角肌前束',secondary:'肱三頭肌、核心穩定',
+   primaryMuscles:['quads','glutes','shoulders'],secondaryMuscles:['triceps','abs']};
+}
 function refresh(){
  const source=!user?merged(shared,pendingShared):
    (isAdmin?(catalogReady?merged(shared,pendingShared):recovery):merged(personal,pendingPersonal));
- const items=[...source].map(([id,e])=>({...copy(e),id,history:user&&recordsLoaded?effectiveRecord(id):[]}));
+ const items=[...source].map(([id,e])=>({...copy(!user||isAdmin?publicExerciseMuscleCorrection(id,e):e),id,history:user&&recordsLoaded?effectiveRecord(id):[]}));
  window.StrengthApp.replaceExercises(items);
  if(!user)window.StrengthApp.showSearch();
 }
@@ -277,7 +283,11 @@ function collectChanges(){
  const live=new Map(window.StrengthApp.getExercises().map(e=>[key(e),e]));
  const source=isAdmin?merged(shared,pendingShared):merged(personal,pendingPersonal);
  const target=isAdmin?pendingShared:pendingPersonal;
- for(const [id,e] of live){const next=withoutHistory(e);if(!same(next,source.get(id)))target.set(id,next);}
+ // Compare against what was displayed so an unrelated save cannot queue this correction for Firestore.
+ for(const [id,e] of live){const next=withoutHistory(e),original=source.get(id);
+   const displayed=isAdmin?publicExerciseMuscleCorrection(id,original):original;
+   if(!same(next,displayed))target.set(id,next);
+ }
  for(const id of source.keys())if(!live.has(id))target.set(id,null);
  for(const [id,e] of live){const log=ownHistory(e),old=effectiveRecord(id);
   if(!same(log,old))pendingRecords.set(id,log.length?log:null);
