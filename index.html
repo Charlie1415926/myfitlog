@@ -914,12 +914,12 @@ function renderThumbnailEditor(e,p){
  function button(parent,label,fn,disabled=false){const b=document.createElement('button');b.type='button';b.className='btn small';b.textContent=label;b.disabled=disabled;b.onclick=fn;parent.append(b);return b;}
  async function save(op){if(busy)return;busy=true;try{await cloud.mutateGallery(e.id,op);}catch(err){note.textContent=err.message||String(err);}finally{busy=false;}}
  function paint(){
-  preview.hidden=!selected; if(selected){preview.src=selected.url;preview.onerror=()=>{note.textContent=t('圖片無法載入','Image unavailable');};}else preview.removeAttribute('src');
-  strip.replaceChildren();actions.replaceChildren();
+  preview.hidden=true;preview.style.display='none';preview.onload=null;preview.onerror=null;if(selected?.url){preview.onload=()=>{preview.hidden=false;preview.style.display='block';};preview.onerror=()=>{preview.hidden=true;preview.style.display='none';};preview.src=selected.url;if(preview.complete&&preview.naturalWidth>0)preview.onload();}else preview.removeAttribute('src');
+  strip.replaceChildren();strip.style.display=items.length?'flex':'none';actions.replaceChildren();
   for(const item of items){
    const b=button(strip,'',()=>{selected=item;galleryPreview.set(e.id,item.id);paint();});
    b.style.cssText='flex:0 0 88px;padding:4px;display:grid;gap:3px;white-space:normal;'+(item.id===selected?.id?'outline:2px solid currentColor;':'');
-   const img=document.createElement('img');img.src=item.url;img.loading='lazy';img.referrerPolicy='no-referrer';img.alt=item.label;img.style.cssText='width:78px;height:62px;object-fit:contain;background:white;border-radius:4px';b.append(img);
+   const img=document.createElement('img');img.src=item.url;img.loading='lazy';img.referrerPolicy='no-referrer';img.alt=item.label;img.style.cssText='width:78px;height:62px;object-fit:contain;background:white;border-radius:4px';img.onerror=()=>{b.style.display='none';};if(img.complete&&!img.naturalWidth)b.style.display='none';b.append(img);
    const label=document.createElement('span');label.textContent=(item.id===g.cover?.id?'★ ':'')+item.label;b.append(label);
   }
   if(cloud?.hasUser&&selected){
