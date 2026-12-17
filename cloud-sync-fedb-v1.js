@@ -435,7 +435,7 @@ async function importBaseCatalog(rows,progress=()=>{}){
 }
 
 window.CloudTraining={get thumbnailError(){return thumbnailError;},get thumbnailReady(){return !!user&&thumbnailReady;},getGallery:id=>user?copy(thumbnailOverrides.get(id)||{images:[],cover:''}):{images:[],cover:''},mutateGallery,importBaseCatalog,onLocalSave,flushNow:flush,syncExerciseFromPublic,inspectPublicRestore,restorePersonalFromPublic,
- get hasUser(){return !!user;},get isAdmin(){return isAdmin;},get configured(){return configured;},
+ get hasUser(){return !!user;},get isAdmin(){return isAdmin;},get configured(){return configured;},get favoriteScope(){return user?.uid||null;},
  get ready(){return isReady();},get recovery(){return Boolean(user&&isAdmin&&!catalogReady&&recovery.size);}
 };
 if(!configured){status('Firebase 尚未設定');const link=$('#cloudSetup');if(link)link.hidden=false;}
