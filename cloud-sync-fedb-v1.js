@@ -164,8 +164,10 @@ async function loadCatalogMetadata(){
 }
 async function migrateRecords(u,g){
  const uid=u.uid,marker=sdk.doc(sdk.db,'users',uid,'settings','migration');
- const [m,saved]=await Promise.all([sdk.getDocFromServer(marker),sdk.getDocsFromServer(sdk.collection(sdk.db,'users',uid,'records'))]);
- if(g!==generation||m.data()?.done)return;
+ const m=await sdk.getDocFromServer(marker);
+ if(g!==generation||user?.uid!==uid||m.data()?.done)return;
+ const saved=await sdk.getDocsFromServer(sdk.collection(sdk.db,'users',uid,'records'));
+ if(g!==generation||user?.uid!==uid)return;
  if(!saved.empty){await sdk.setDoc(marker,{done:true,source:'already-present'});return;}
  const old=await sdk.getDocsFromServer(sdk.collection(sdk.db,'users',uid,'exercises'));
  if(g!==generation)return;
