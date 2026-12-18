@@ -1,0 +1,44 @@
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
+const dir=__dirname+'/../';
+const manifest=JSON.parse(fs.readFileSync(dir+'assets/catalog-storage-v3.json'));
+const rows=manifest.files.flatMap(file=>JSON.parse(fs.readFileSync(dir+file)));
+const disabled={...manifest,enrollAfter:null};
+const rowMap=new Map(rows.map(e=>[e.id,e]));
+const a=rows[0],b=rows[1],custom={id:'custom-one',name:'Custom',primaryMuscles:[],secondaryMuscles:[]};
+const normalizer=vm.runInNewContext(fs.readFileSync(dir+'index.html','utf8').split('\n').filter(x=>/^\s*(const MUSCLES=|const MUSCLE_SIMPLIFY_MAP=|function simplifyMuscleIds\b|function migrateExercises\b)/.test(x)).join('\n')+'\n(e)=>migrateExercises([e])[0]');
+const app={normalizeCatalogExercise:normalizer,getExercises:()=>[],replaceExercises:()=>{},refreshLists:()=>{},refreshThumbnails:()=>{}};
+const w={StrengthApp:app};
+let s=fs.readFileSync(dir+'cloud-sync-fedb-v1.js','utf8').split('window.CloudTraining=')[0].replaceAll('import.meta.url',"'https://charlie1415926.github.io/myfitlog/cloud-sync-fedb-v1.js'");
+const context=vm.createContext({normalizer,window:w,document:{querySelector:()=>null},console,Map,Set,Date,URL,TextEncoder,setTimeout,clearTimeout});
+vm.runInContext(s+'\nthis.test={overlayCatalog,overlayMutation,sameDefinition,selectMemberStorage,effectivePersonalCatalog,collectChanges,refresh,configure:(v)=>{user=v.user;generation=v.g;confirmedSettings=v.settings;sdk=v.sdk;overlayBase=v.base||new Map();overlayMode=v.mode||false;personal=v.personal||new Map();records=v.records||new Map();pendingPersonal=new Map();pendingRecords=new Map();pendingShared=new Map();catalogReady=recordsLoaded=personalLoaded=true;window.StrengthApp.getExercises=()=>v.live||[];window.StrengthApp.replaceExercises=items=>{v.live=items.map(normalizer)};overlayManifestRequest=Promise.resolve(v.manifest);overlayBaseRequest=Promise.resolve(v.base||new Map());},state:()=>({overlayMode,personal:pendingPersonal,records:pendingRecords})};',context);
+const t=context.test;
+assert.equal(rows.length,manifest.count);
+assert.equal(rowMap.size,manifest.count);
+for(const e of rows)assert.equal(t.sameDefinition(e,normalizer(JSON.parse(JSON.stringify(e)))),true,'normalization '+e.id);
+let v={user:{uid:'new-user'},g:1,base:rowMap,mode:true,live:[],records:new Map(),personal:new Map()};
+t.configure(v);t.refresh();assert.equal(v.live.length,manifest.count);
+t.collectChanges();assert.equal(t.state().personal.size,0,'record-only save must not write catalog');
+v.live.find(x=>x.id===a.id).history=[{id:'r1',date:'2026-12-18'}];t.collectChanges();assert.equal(t.state().personal.size,0);assert.equal(t.state().records.size,1);
+v.live.find(x=>x.id===a.id).name='private edited';v.live=v.live.filter(x=>x.id!==b.id);v.live.push(custom);t.collectChanges();
+const ops=t.state().personal;
+assert.equal(ops.size,3);assert.equal(ops.get(a.id).name,'private edited');assert.equal(ops.get(b.id)._cfitHidden,true);assert.equal(ops.get('custom-one').name,'Custom');assert.equal('history' in ops.get(a.id),false);
+const effective=t.overlayCatalog(rowMap,ops);assert.equal(effective.has(b.id),false);assert.equal(effective.get(a.id).name,'private edited');assert.equal(effective.has(custom.id),true);
+assert.equal(t.overlayMutation(rowMap,a.id,a),null);assert.equal(t.overlayMutation(rowMap,custom.id,null),null);assert.equal(t.overlayMutation(rowMap,b.id,null)._cfitHidden,true);
+const fake=(present=false)=>({db:1,doc:(db,...p)=>p.join('/'),collection:(db,...p)=>p.join('/'),query:x=>x,limit:x=>x,getDocsFromServer:async()=>({empty:!present}),runTransaction:async(db,fn)=>fn({get:async()=>({exists:()=>false}),set:(path,data)=>writes.push([path,data])})});
+let writes=[];
+async function enter(settings,manifestOverride,uid='new-user',old=false){
+ writes=[];const cfg={user:{uid,metadata:{creationTime:'2026-12-18T09:00:00Z'}},g:1,settings,manifest:manifestOverride,base:rowMap,sdk:fake(old)};
+ t.configure(cfg);return t.selectMemberStorage(cfg.user,1);
+}
+(async()=>{
+ const none={settingsEmpty:true,markerPresent:false};
+ assert.equal(await enter(none,disabled),false);assert.equal(writes.length,0);
+ let active={...manifest,enrollAfter:'2026-12-18T08:00:00Z'};
+ assert.equal(await enter({...none,markerPresent:true,privateInitialized:true},active),false);assert.equal(writes.length,0);
+ assert.equal(await enter(none,active,'hqpzxoC5sbTOfuDdAfoKuWQGAHJ3'),false);assert.equal(writes.length,0);
+ assert.equal(await enter(none,active,'new-user',true),false);assert.equal(writes.length,0);
+ assert.equal(await enter(none,active),true);assert.equal(writes.length,2);assert.equal(writes[0][1].mode,'overlay-v3');
+ assert.equal(await enter({storageMode:'overlay-v3',privateInitialized:true,markerPresent:true},disabled),true);assert.equal(writes.length,0);
+ assert.equal(await enter(none,{...active,enrollAfter:'2026-12-19T08:00:00Z'}),false);
+ console.log('PASS: unique base cards, no-op/record-only save, private edit/hide/custom/restore, new-enrollment gate, retained UID, existing overlay compatibility.');
+})().catch(e=>{console.error(e);process.exitCode=1});
