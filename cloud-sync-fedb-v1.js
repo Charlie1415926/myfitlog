@@ -20,6 +20,24 @@ let shared=new Map(),personal=new Map(),records=new Map(),recovery=new Map();
 let personalLoaded=false,recordsLoaded=false;
 let unsubs=[],generation=0,pendingShared=new Map(),pendingPersonal=new Map(),pendingRecords=new Map();
 let timer=null,writing=false,lastError=null,migrating=false;
+let guestRefreshTimer=null,confirmedSettings=null;
+const PUBLIC_CACHE_TTL=120000;
+const PUBLIC_CACHE_SCHEMA=1;
+const publicCacheKey=()=>`cfitlog.publicCatalog.v${PUBLIC_CACHE_SCHEMA}:${cfg.projectId||''}`;
+// Cache only confirmed PUBLIC catalog documents, never any private data.
+function clearPublicCache(){try{localStorage.removeItem(publicCacheKey());}catch{}}
+function readPublicCache(){
+ try{
+  const value=JSON.parse(localStorage.getItem(publicCacheKey())||'null'),age=Date.now()-value?.checkedAt;
+  if(value?.schema!==PUBLIC_CACHE_SCHEMA||!Number.isFinite(age)||age<0||age>=PUBLIC_CACHE_TTL||!Array.isArray(value.rows)||!value.rows.length)return null;
+  if(value.rows.some(e=>!e||typeof e!=='object'||!validThumbnailId(e.id))||new Set(value.rows.map(e=>e.id)).size!==value.rows.length)return null;
+  return {rows:value.rows.map(withoutHistory),remaining:PUBLIC_CACHE_TTL-age};
+ }catch{return null;}
+}
+function savePublicCache(rows){
+ if(user||!catalogReady||!rows.length)return;
+ try{const value=JSON.stringify({schema:PUBLIC_CACHE_SCHEMA,checkedAt:Date.now(),rows:rows.map(withoutHistory)});if(value.length<=2000000)localStorage.setItem(publicCacheKey(),value);}catch{}
+}
 const ownHistory=e=>Array.isArray(e.history)?copy(e.history):[];
 function withoutHistory(e){const out=copy(e);delete out.history;delete out.rpe;return out;}
 function isReady(){return Boolean(user&&catalogReady&&recordsLoaded&&(isAdmin?publicLoaded:personalLoaded));}
@@ -118,6 +136,7 @@ function thumbnailListener(){
  const repaint=()=>window.StrengthApp?.refreshThumbnails?.();
  const apply=snap=>{
   if(!active())return;
+  confirmedSettings={privateInitialized:snap.docs.find(d=>d.id==='private-catalog-v2')?.data()?.initialized===true,recordsMigrated:snap.docs.find(d=>d.id==='migration')?.data()?.done===true};
   const incoming=new Map(snap.docs.filter(d=>d.id.startsWith(thumbnailPrefix)).map(d=>[d.id.slice(thumbnailPrefix.length),normalizeGallery(d.data())]));
   const incomingLists=normalizeLists(snap.docs.find(d=>d.id===listDocId)?.data());
   const galleriesChanged=!thumbnailReady||incoming.size!==thumbnailOverrides.size||[...incoming].some(([id,v])=>!same(v,thumbnailOverrides.get(id)));
@@ -128,12 +147,22 @@ function thumbnailListener(){
   if(listsChanged)window.StrengthApp?.refreshLists?.();
  };
  const fail=e=>{if(!active())return;thumbnailError=e?.code==='permission-denied'?'Firestore 權限不足':(e?.message||'私人設定同步失敗');repaint();window.StrengthApp?.refreshLists?.();};
+ // One authoritative snapshot, with the original server read as a fallback.
+ let fallbackStarted=false,fallbackTimer=null,settled=false,resolveInitial;
+ const initial=new Promise(resolve=>{resolveInitial=resolve;});
+ const settle=value=>{if(settled)return;settled=true;clearTimeout(fallbackTimer);resolveInitial(value);};
+ const fallback=()=>{
+  if(!active()||thumbnailReady||fallbackStarted)return;
+  fallbackStarted=true;
+  sdk.getDocsFromServer(collection).then(snap=>{if(active()&&!thumbnailReady)apply(snap);settle(active()?confirmedSettings:null);}).catch(e=>{if(active()&&!thumbnailReady)fail(e);settle(null);});
+ };
  const unsub=sdk.onSnapshot(collection,{includeMetadataChanges:true},snap=>{
   if(!active()||snap.metadata.fromCache||snap.metadata.hasPendingWrites)return;
-  apply(snap);
- },fail);
- unsubs.push(unsub);
- sdk.getDocsFromServer(collection).then(snap=>{if(active()&&!thumbnailReady)apply(snap);}).catch(e=>{if(!thumbnailReady)fail(e);});
+  apply(snap);settle(confirmedSettings);
+ },e=>{if(!active())return;fail(e);fallback();});
+ fallbackTimer=setTimeout(()=>{fallback();settle(active()?confirmedSettings:null);},4000);
+ unsubs.push(()=>{unsub();settle(null);});
+ return initial;
 }
 async function mutateGallery(id,operation){
  if(!user||!sdk||!thumbnailReady||!validThumbnailId(id))throw Error('請先登入並確認個人圖片同步權限');
@@ -207,19 +236,28 @@ function errorText(e){
  if(e?.code==='auth/popup-blocked')return '登入視窗被封鎖';
  return e?.message||'未知錯誤';
 }
-function stopListeners(){generation++;clearTimeout(timer);for(const f of unsubs)try{f();}catch{}unsubs=[];}
+function stopListeners(){generation++;clearTimeout(timer);clearTimeout(guestRefreshTimer);guestRefreshTimer=null;for(const f of unsubs)try{f();}catch{}unsubs=[];}
 function publicListener(){
  const g=generation;
  const unsub=sdk.onSnapshot(sdk.collection(sdk.db,'catalog','exercises','items'),{includeMetadataChanges:true},snap=>{
    if(g!==generation)return;
    // Never merge admin's live shared list into a signed-in member's private copy.
    if(user&&!isAdmin)return;
-   if(snap.metadata.fromCache&&!publicLoaded)return;
+   if(snap.metadata.fromCache&&(!publicLoaded||!user))return;
    shared=new Map(snap.docs.map(d=>[d.id,{...d.data(),id:d.id}]));publicLoaded=true;
+   if(!user&&!snap.metadata.fromCache&&!snap.metadata.hasPendingWrites){if(shared.size)savePublicCache([...shared.values()]);else clearPublicCache();}
    refresh();
    if(!snap.metadata.fromCache&&!writing)status(catalogReady?'共用動作庫已載入':'共用動作庫尚未發布');
  },e=>status('公用動作載入失敗：'+errorText(e)));
  unsubs.push(unsub);
+}
+function startGuestCatalog(){
+ const g=generation,cached=catalogReady?readPublicCache():null;
+ if(!cached){publicListener();return;}
+ shared=new Map(cached.rows.map(e=>[e.id,e]));publicLoaded=true;refresh();
+ status('訪客模式：使用近期公用動作快取，稍後確認更新');
+ // Short cache window; then resume the original realtime public listener.
+ guestRefreshTimer=setTimeout(()=>{guestRefreshTimer=null;if(g===generation&&!user)publicListener();},cached.remaining);
 }
 function personalListener(){
  const uid=user.uid,g=generation;
@@ -249,6 +287,7 @@ async function loadCatalogMetadata(){
 }
 async function migrateRecords(u,g){
  const uid=u.uid,marker=sdk.doc(sdk.db,'users',uid,'settings','migration');
+ if(g!==generation||user?.uid!==uid||confirmedSettings?.recordsMigrated)return;
  const m=await sdk.getDocFromServer(marker);
  if(g!==generation||user?.uid!==uid||m.data()?.done)return;
  const saved=await sdk.getDocsFromServer(sdk.collection(sdk.db,'users',uid,'records'));
@@ -267,8 +306,9 @@ async function migrateRecords(u,g){
 async function initializePersonalCatalog(u,g){
  // The migration marker is the switch. The shared catalog is copied ONCE, not merged on every login.
  const uid=u.uid,marker=sdk.doc(sdk.db,'users',uid,'settings','private-catalog-v2');
+ if(g!==generation||user?.uid!==uid||confirmedSettings?.privateInitialized)return;
  const marked=await sdk.getDocFromServer(marker);
- if(g!==generation||marked.data()?.initialized)return;
+ if(g!==generation||user?.uid!==uid||marked.data()?.initialized)return;
  const [base,ov,existing,legacy]=await Promise.all([
   sdk.getDocsFromServer(sdk.collection(sdk.db,'catalog','exercises','items')),
   sdk.getDocsFromServer(sdk.collection(sdk.db,'users',uid,'overrides')),
@@ -307,16 +347,18 @@ async function legacyAdminPreview(u,g){
  if(recovery.size){refresh();status(`管理員舊版救援：讀取 ${recovery.size} 個動作。請先匯出備份再發布共用庫。`);}
 }
 async function loadSession(u){
- stopListeners();thumbnailOverrides.clear();exerciseLists=[];thumbnailReady=false;thumbnailError='';user=u;isAdmin=Boolean(u&&u.emailVerified===true&&u.providerData?.some(p=>p.providerId==='google.com')&&String(u.email||'').trim().toLowerCase()===adminEmail);
+ stopListeners();confirmedSettings=null;thumbnailOverrides.clear();exerciseLists=[];thumbnailReady=false;thumbnailError='';user=u;isAdmin=Boolean(u&&u.emailVerified===true&&u.providerData?.some(p=>p.providerId==='google.com')&&String(u.email||'').trim().toLowerCase()===adminEmail);
  catalogReady=false;publicLoaded=false;personalLoaded=false;recordsLoaded=false;
  shared=new Map();personal=new Map();records=new Map();recovery=new Map();
  pendingShared.clear();pendingPersonal.clear();pendingRecords.clear();writing=false;lastError=null;
  roleUI();refresh();busy(true,'正在載入資料與確認帳號…');
  const g=generation;
- if(u)thumbnailListener();
+ if(isAdmin)clearPublicCache();
+ const settingsInitial=u?thumbnailListener():null;
  try{
   await loadCatalogMetadata();if(g!==generation)return;
-  if(!u){publicListener();status('訪客模式：只能讀取公用動作，沒有任何私人紀錄');}
+  if(settingsInitial){await settingsInitial;if(g!==generation)return;}
+   if(!u){status('訪客模式：只能讀取公用動作，沒有任何私人紀錄');startGuestCatalog();}
   else if(isAdmin){
    if(!catalogReady)await legacyAdminPreview(u,g);
    if(g!==generation)return;
