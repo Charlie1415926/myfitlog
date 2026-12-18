@@ -848,15 +848,14 @@ html[data-theme=light] .cfit-list-icon{color:#6545d9}
  .mobile-muscle-controls .btn{min-height:44px;font-size:15px}
  .mobile-muscle-controls [aria-pressed=true]{color:var(--brand);border-color:var(--brand);background:var(--soft)}
  .mobile-muscle-stage{position:relative;display:grid;grid-template-columns:minmax(0,54fr) minmax(0,46fr);height:440px;isolation:isolate}
- .mobile-muscle-model{display:flex;align-items:center;min-width:0;min-height:0;height:440px}
- .mobile-muscle-model svg{display:block;width:100%;height:100%;overflow:hidden}
+ .mobile-muscle-model{display:flex;align-items:center;justify-content:center;min-width:0;min-height:0;height:440px}
+ .mobile-muscle-model svg{display:block;width:min(100%,233px);height:auto;aspect-ratio:540/1018;overflow:hidden}
  .mobile-muscle-model .muscle{fill:transparent!important;stroke:none!important;pointer-events:none}
  .mobile-muscle-model .muscle.visual-active{fill:#e6333b!important}
  .mobile-muscle-lines{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:1;color:var(--brand)}
  .mobile-muscle-lines path{fill:none;stroke:currentColor;stroke-width:1.35;stroke-linecap:round;stroke-linejoin:round}
  .mobile-muscle-lines circle{fill:currentColor;stroke:var(--card);stroke-width:1}
  .mobile-muscle-labels{display:grid;grid-template-rows:repeat(10,44px);min-width:0;z-index:2}
- .mobile-muscle-labels[data-side=front]>:first-child{grid-row:2}
  .mobile-muscle-label{width:100%;min-height:44px;min-width:0;padding:0 2px 0 5px;border:0;border-radius:6px;background:transparent;color:var(--ink);text-align:left;line-height:1.12;font-size:var(--muscle-label-size,15px);font-weight:700;overflow-wrap:anywhere}
  .mobile-muscle-label[aria-pressed=true]{color:var(--brand);background:var(--soft)}
  .mobile-muscle-label:focus-visible{outline:2px solid var(--brand);outline-offset:-2px}
@@ -1842,11 +1841,11 @@ function renderMobileMuscleSearch(){
  const {svg,labels,mobileGuides,align}=mobileMuscleView;
  if(mobileMuscleView.shown!==mobileMuscleSide){
   mobileMuscleView.shown=mobileMuscleSide;
-  labels.dataset.side=mobileMuscleSide;
   svg.setAttribute('viewBox',mobileMuscleSide==='front'?'74 0 540 1018':'801 0 540 1018');
-  labels.replaceChildren(...mobileGuides().map(([id])=>{
+  labels.replaceChildren(...mobileGuides().map(([id],index)=>{
    const label=MUSCLES.find(m=>m.id===id).label;
    const b=document.createElement('button');b.type='button';b.className='mobile-muscle-label';
+   b.style.gridRow=String(index+(mobileMuscleSide==='front'?2:1));
    b.dataset.mobileMuscle=id;b.textContent=label;b.setAttribute('aria-label','查詢'+label+'動作');
    b.onclick=()=>selectVisualMuscle(id);
    return b;
