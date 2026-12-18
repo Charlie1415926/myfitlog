@@ -77,6 +77,13 @@ async function mutateLists(operation){
     const at=folder.exerciseIds.indexOf(operation.exerciseId),to=at+Number(operation.delta);
     if(at>=0&&Math.abs(operation.delta)===1&&to>=0&&to<folder.exerciseIds.length)
       [folder.exerciseIds[at],folder.exerciseIds[to]]=[folder.exerciseIds[to],folder.exerciseIds[at]];
+   }else if(operation.type==='reorder'){
+    const items=folder.exerciseIds,from=items.indexOf(operation.exerciseId),target=items.indexOf(operation.targetId);
+    if(from<0||target<0||typeof operation.after!=='boolean')throw Error('清單已更新，請重新排序');
+    if(from===target||from===(operation.after?target+1:target-1))return lists;
+    const [item]=items.splice(from,1);
+    // Resolve the anchor in this transaction so other additions are preserved.
+    items.splice(items.indexOf(operation.targetId)+(operation.after?1:0),0,item);
    }else throw Error('未知清單操作');
   }
   const value={lists};

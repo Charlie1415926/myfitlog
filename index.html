@@ -714,8 +714,8 @@ html[data-theme=light] .record-drag-ghost{background:linear-gradient(145deg,#fff
 #historyOverview .record-checkbox-cell{grid-column:1;grid-row:1;align-self:center}
 #historyOverview .history-entry-with-thumb{grid-column:2;grid-row:1;display:flex;align-items:center;gap:10px;min-width:0}
 #historyOverview .history-entry-name-text{min-width:0;flex:1}
-#historyOverview .history-entry-with-thumb .exercise-thumb{width:88px;height:88px;flex:0 0 88px;pointer-events:none}
-#historyOverview .history-entry-with-thumb .cfitlog-thumb-logo{width:68px;height:68px}
+#historyOverview .history-entry-with-thumb .exercise-thumb,.cfit-folder-exercise-link .exercise-thumb{width:88px;height:88px;flex:0 0 88px;pointer-events:none}
+#historyOverview .history-entry-with-thumb .cfitlog-thumb-logo,.cfit-folder-exercise-link .cfitlog-thumb-logo{width:68px;height:68px}
 #historyOverview .history-entry-with-thumb img{pointer-events:none;-webkit-user-drag:none}
 #historyOverview .history-entry-content{grid-column:3;grid-row:1;min-width:0;overflow-wrap:anywhere;padding-top:24px}
 #historyOverview .record-rpe-cell{position:absolute;top:9px;right:10px;grid-column:auto;grid-row:auto;justify-self:auto;white-space:nowrap}
@@ -725,8 +725,8 @@ html[data-theme=light] .record-drag-ghost{background:linear-gradient(145deg,#fff
 #historyOverview .history-day-entry{grid-template-columns:20px minmax(0,1fr);gap:6px 8px;padding:10px 10px 10px 8px}
 #historyOverview .record-checkbox-cell{grid-column:1;grid-row:1;align-self:center}
 #historyOverview .history-entry-with-thumb{grid-column:2;grid-row:1;gap:9px;padding-right:0}
-#historyOverview .history-entry-with-thumb .exercise-thumb{width:72px;height:72px;flex-basis:72px}
-#historyOverview .history-entry-with-thumb .cfitlog-thumb-logo{width:56px;height:56px}
+#historyOverview .history-entry-with-thumb .exercise-thumb,.cfit-folder-exercise-link .exercise-thumb{width:72px;height:72px;flex-basis:72px}
+#historyOverview .history-entry-with-thumb .cfitlog-thumb-logo,.cfit-folder-exercise-link .cfitlog-thumb-logo{width:56px;height:56px}
 #historyOverview .history-entry-content{grid-column:1/-1;grid-row:2;padding-top:0}
 #historyOverview .history-entry-name-text{align-self:stretch;display:flex;flex-direction:column;justify-content:center}
 #historyOverview .record-position{min-height:25px}
@@ -800,15 +800,26 @@ html[data-theme] #cfitAccountMenu #cloudBar{display:flex;flex-direction:column;a
 html[data-theme=light] .cfit-list-icon{color:#6545d9}
 .cfit-folder-title{display:flex;gap:12px;align-items:center;margin:14px 0 20px}
 .cfit-folder-title .cfit-list-icon{width:46px;height:46px}
-.cfit-folder-exercises{display:grid;gap:8px}
-.cfit-folder-exercise{display:flex;justify-content:space-between;align-items:center;gap:8px;border:1px solid var(--line);border-radius:12px;padding:8px}
+.cfit-folder-exercises{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr));gap:8px}
+.cfit-folder-exercise{position:relative;display:flex;align-items:stretch;min-width:0;border:1px solid var(--line);border-radius:12px;padding:8px 40px 8px 8px}
+.cfit-folder-exercise,.cfit-folder-exercise *{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 .cfit-folder-exercise-link{display:flex;flex:1;min-width:0;align-items:center;gap:10px;text-align:left;border:0;background:none;color:var(--ink);padding:0}
 .cfit-folder-exercise-link:disabled{opacity:.7;cursor:default}
-.cfit-folder-exercise-link strong,.cfit-picker-row strong{overflow-wrap:anywhere}
-.cfit-folder-exercise-link .exercise-thumb,.cfit-picker-row .exercise-thumb{width:52px!important;height:52px!important;min-width:52px;flex:0 0 52px}
+.cfit-folder-exercise-copy{min-width:0;line-height:1.28;overflow-wrap:anywhere}
+.cfit-picker-row strong{overflow-wrap:anywhere}
+.cfit-picker-row .exercise-thumb{width:52px!important;height:52px!important;min-width:52px;flex:0 0 52px}
 .cfit-folder-exercise-link small,.cfit-picker-row small{display:block;margin-top:3px}
-.cfit-folder-row-tools{display:flex;flex:none;gap:4px}
-.cfit-folder-row-tools .btn{min-width:30px;padding:6px}
+.cfit-folder-exercise .list-remove{position:absolute;right:5px;top:5px;box-sizing:border-box;width:34px;height:34px;padding:0}
+.cfit-folder-exercise.list-drag-origin{display:none}
+.cfit-folder-exercise.list-drag-slot{border:2px dashed var(--brand);background:var(--soft);pointer-events:none}
+.cfit-folder-exercise.list-drag-slot.drop-invalid{opacity:.4}
+@media(max-width:650px),(hover:none) and (pointer:coarse){
+ .cfit-folder-exercises{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .cfit-folder-exercise{padding:8px}
+ .cfit-folder-exercise-link{flex-direction:column;align-items:flex-start;justify-content:flex-start;gap:6px;width:100%;font-size:13px}
+ .cfit-folder-exercise-link .exercise-thumb{flex-shrink:0}
+ .cfit-folder-exercise .list-remove{width:36px;height:36px}
+}
 .cfit-list-dialog{width:min(600px,calc(100vw - 24px));max-height:calc(100dvh - 32px);overflow-y:auto;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px}
 .cfit-list-dialog::backdrop{background:#0009}
 .cfit-list-dialog-head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px}
@@ -1009,7 +1020,7 @@ const LIST_ICON_KEYS=['arm','core','leg','yoga','brand'];
 const LIST_ICON_LABELS={arm:['手臂','Arms'],core:['腹部','Core'],leg:['腿部','Legs'],yoga:['瑜珈','Yoga'],brand:['自訂','Custom']};
 const listT=(zh,en)=>document.documentElement.lang==='en'?en:zh;
 const listIcon=(icon)=>'<svg class="cfit-list-icon" viewBox="0 0 64 64" aria-hidden="true"><use href="./assets/cfitlog-list-icons.svg?v=20261218-list1#'+(LIST_ICON_KEYS.includes(icon)?icon:'brand')+'"></use></svg>';
-let openListId='',listScope=null,listBusy=false,listEditorId='',listPicker=null;
+let openListId='',listScope=null,listBusy=false,listEditorId='',listPicker=null,cancelListDrag=null,listClickGuardUntil=0;
 const listRows=()=>window.CloudTraining?.getLists?.()||[];
 const listReady=()=>!!window.CloudTraining?.listsReady;
 const listById=id=>listRows().find(x=>x.id===id);
@@ -1036,6 +1047,7 @@ function listExerciseMatches(e,q){
 function renderLists(){
  syncListScope();
  const root=document.getElementById('cfitListsRoot');if(!root||state.page!=='lists')return;
+ cancelListDrag?.();
  const cloud=window.CloudTraining;
  if(!cloud?.hasUser){
   root.innerHTML='<h2>'+listT('我的清單','My lists')+'</h2><div class="empty">'+listT('登入後即可建立並同步個人動作清單。','Sign in to create and sync your exercise lists.')+'</div>';return;
@@ -1054,19 +1066,111 @@ function renderLists(){
  }
  const catalog=new Map(state.exercises.map(e=>[String(e.id),e]));
  root.innerHTML='<div class="cfit-list-head"><button type="button" class="btn small" id="cfitListsBack">‹ '+listT('我的清單','My lists')+'</button><button type="button" class="btn small" id="cfitFolderEdit">'+listT('編輯清單','Edit list')+'</button></div><div class="cfit-folder-title">'+listIcon(folder.icon)+'<div><h2 data-cfit-user-text>'+esc(folder.name)+'</h2><span class="muted">'+listT(folder.exerciseIds.length+' 個動作',folder.exerciseIds.length+' exercises')+'</span></div></div><div class="cfit-list-head"><button type="button" class="btn primary" id="cfitAddToFolder">＋ '+listT('加入動作','Add exercises')+'</button><button type="button" class="btn small" id="cfitSearchFolder">'+listT('搜尋此清單','Search this list')+'</button></div>'+
-  (folder.exerciseIds.length?'<div class="cfit-folder-exercises">'+folder.exerciseIds.map((eid,i)=>{
+  (folder.exerciseIds.length?'<div class="cfit-folder-exercises">'+folder.exerciseIds.map(eid=>{
    const e=catalog.get(eid);
-   return '<div class="cfit-folder-exercise"><button type="button" class="cfit-folder-exercise-link" data-list-exercise="'+esc(eid)+'" '+(!e?'disabled':'')+'>'+(e?exerciseThumb(e):'')+'<span><strong>'+esc(e?.name||listT('動作已不存在','Exercise unavailable'))+'</strong>'+(e?'<small class="muted">'+esc(equipmentsOf(e).join('、'))+'</small>':'')+'</span></button><div class="cfit-folder-row-tools"><button class="btn small" type="button" data-list-up="'+esc(eid)+'" aria-label="'+listT('上移','Move up')+'" '+(!i?'disabled':'')+'>↑</button><button class="btn small" type="button" data-list-down="'+esc(eid)+'" aria-label="'+listT('下移','Move down')+'" '+(i===folder.exerciseIds.length-1?'disabled':'')+'>↓</button><button class="btn small danger" type="button" data-list-remove="'+esc(eid)+'" aria-label="'+listT('從清單移除','Remove from list')+'" title="'+listT('從清單移除','Remove from list')+'">×</button></div></div>';
+   return '<div class="cfit-folder-exercise" data-list-card="'+esc(eid)+'"><button type="button" class="cfit-folder-exercise-link" data-list-exercise="'+esc(eid)+'" aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown" '+(!e?'disabled':'')+'>'+(e?exerciseThumb(e):'')+'<span class="cfit-folder-exercise-copy"><strong>'+esc(e?.name||listT('動作已不存在','Exercise unavailable'))+'</strong>'+(e?'<small class="muted">'+esc(equipmentsOf(e).join('、'))+'</small>':'')+'</span></button><button class="btn small danger list-remove" type="button" data-list-remove="'+esc(eid)+'" aria-label="'+listT('從清單移除','Remove from list')+'" title="'+listT('從清單移除','Remove from list')+'">×</button></div>';
   }).join('')+'</div>':'<div class="empty">'+listT('清單內還沒有動作。','No exercises in this list yet.')+'</div>');
  root.querySelector('#cfitListsBack').onclick=()=>{openListId='';renderLists();};
  root.querySelector('#cfitFolderEdit').onclick=()=>openFolderEditor(folder.id);
  root.querySelector('#cfitAddToFolder').onclick=()=>openListPicker(folder.id);
  root.querySelector('#cfitSearchFolder').onclick=()=>showFolderSearch(folder.id);
  root.querySelectorAll('[data-list-exercise]').forEach(b=>b.onclick=()=>showFolderSearch(folder.id,b.dataset.listExercise));
- root.querySelectorAll('[data-list-up]').forEach(b=>b.onclick=()=>listAction({type:'move',id:folder.id,exerciseId:b.dataset.listUp,delta:-1}));
- root.querySelectorAll('[data-list-down]').forEach(b=>b.onclick=()=>listAction({type:'move',id:folder.id,exerciseId:b.dataset.listDown,delta:1}));
+ const grid=root.querySelector('.cfit-folder-exercises');if(grid)enableFolderDragging(grid,folder.id);
  root.querySelectorAll('[data-list-remove]').forEach(b=>b.onclick=()=>{if(confirm(listT('從此清單移除這個動作？原動作和訓練紀錄會保留。','Remove from this list? The exercise and workout records will be kept.')))listAction({type:'remove',id:folder.id,exerciseId:b.dataset.listRemove});});
 }
+function enableFolderDragging(grid,id){
+ let drag=null;
+ const cards=()=>[...grid.querySelectorAll('[data-list-card]')];
+ function finish(commit=false){
+  const d=drag;if(!d)return;
+  drag=null;cancelListDrag=null;d.listeners.abort();clearTimeout(d.timer);cancelAnimationFrame(d.frame);
+  if(!d.active)return;
+  listClickGuardUntil=Date.now()+550;
+  // Pick the closest real neighbor, skipping the hidden original.
+  let anchor=d.slot.nextElementSibling;if(anchor===d.row)anchor=d.row.nextElementSibling;
+  let tail=d.slot.previousElementSibling;if(tail===d.row)tail=d.row.previousElementSibling;
+  const neighbor=anchor||tail,insertAfter=!anchor;
+  const unchanged=[...grid.children].filter(n=>n!==d.row).indexOf(d.slot)===d.originalIndex;
+  d.ghost.remove();d.slot.remove();d.row.classList.remove('list-drag-origin');
+  document.documentElement.classList.remove('record-drag-active');
+  try{if(grid.hasPointerCapture(d.pointerId))grid.releasePointerCapture(d.pointerId);}catch{}
+  if(commit&&d.valid&&neighbor&&!unchanged&&d.scope===currentListScope()&&openListId===id&&state.page==='lists')
+   listAction({type:'reorder',id,exerciseId:d.row.dataset.listCard,targetId:neighbor.dataset.listCard,after:insertAfter});
+ }
+ function position(){
+  const d=drag;if(!d?.active)return;
+  d.ghost.style.transform='translate3d('+(d.x-d.startX)+'px,'+(d.y-d.startY)+'px,0) scale(1.025)';
+  const r=grid.getBoundingClientRect();
+  d.valid=d.x>=r.left-32&&d.x<=r.right+32&&d.y>=r.top-45&&d.y<=r.bottom+45;
+  d.slot.classList.toggle('drop-invalid',!d.valid);
+  if(!d.valid)return;
+  const hit=document.elementFromPoint(d.x,d.y)?.closest('[data-list-card]');
+  if(!hit||hit.parentElement!==grid||hit===d.row)return;
+  // Across columns and rows, advance to the hovered card's slot.
+  const children=[...grid.children].filter(n=>n!==d.row);
+  if(children.indexOf(d.slot)<children.indexOf(hit))hit.after(d.slot);else hit.before(d.slot);
+ }
+ function tick(){
+  const d=drag;if(!d?.active)return;
+  const h=window.visualViewport?.height||innerHeight;
+  const dy=d.y<78?-Math.min(17,(78-d.y)*.24):d.y>h-96?Math.min(17,(d.y-h+96)*.24):0;
+  if(dy){window.scrollBy(0,dy);position();}
+  d.frame=requestAnimationFrame(tick);
+ }
+ function activate(){
+  const d=drag;if(!d||d.active)return;
+  if(!d.row.isConnected||listBusy||openListId!==id||d.scope!==currentListScope()){finish();return;}
+  d.active=true;d.valid=true;window.getSelection()?.removeAllRanges();
+  const rc=d.row.getBoundingClientRect();
+  const ghost=d.row.cloneNode(true);ghost.removeAttribute('data-list-card');ghost.classList.add('record-drag-ghost');
+  ghost.inert=true;ghost.setAttribute('aria-hidden','true');
+  Object.assign(ghost.style,{top:rc.top+'px',left:rc.left+'px',width:rc.width+'px',height:rc.height+'px'});
+  const slot=document.createElement('div');slot.className='cfit-folder-exercise list-drag-slot';
+  slot.setAttribute('aria-hidden','true');slot.style.height=rc.height+'px';
+  d.row.before(slot);d.row.classList.add('list-drag-origin');document.body.append(ghost);
+  d.ghost=ghost;d.slot=slot;document.documentElement.classList.add('record-drag-active');
+  // Capture on the grid, since the source card is hidden during the drag.
+  try{grid.setPointerCapture(d.pointerId);}catch{}
+  position();d.frame=requestAnimationFrame(tick);
+  if(d.type==='touch')navigator.vibrate?.(15);
+ }
+ grid.addEventListener('pointerdown',e=>{
+  const row=e.target.closest('[data-list-card]');
+  if(!row||listBusy||drag||e.button!==0||!e.isPrimary||e.target.closest('[data-list-remove]')||cards().length<2)return;
+  const listeners=new AbortController(),signal=listeners.signal;
+  drag={row,originalIndex:cards().indexOf(row),listeners,scope:currentListScope(),pointerId:e.pointerId,type:e.pointerType,startX:e.clientX,startY:e.clientY,x:e.clientX,y:e.clientY,timer:setTimeout(activate,e.pointerType==='mouse'?180:320)};
+  cancelListDrag=()=>finish(false);
+  window.addEventListener('pointermove',e=>{
+   const d=drag;if(!d||d.pointerId!==e.pointerId)return;
+   d.x=e.clientX;d.y=e.clientY;
+   if(!d.active&&Math.hypot(d.x-d.startX,d.y-d.startY)>8){
+    if(d.type==='mouse')activate();else finish(false);
+   }
+   if(d.active){if(e.cancelable)e.preventDefault();position();}
+  },{passive:false,signal});
+  window.addEventListener('pointerup',e=>{if(drag?.pointerId===e.pointerId)finish(true);},{signal});
+  window.addEventListener('pointercancel',e=>{if(drag?.pointerId===e.pointerId)finish(false);},{signal});
+  window.addEventListener('touchmove',e=>{if(drag?.active&&e.cancelable)e.preventDefault();},{passive:false,signal});
+  grid.addEventListener('lostpointercapture',e=>{if(e.target===grid&&drag?.pointerId===e.pointerId)finish(false);},{signal});
+  window.addEventListener('blur',()=>finish(false),{signal});
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();finish(false);}},{signal});
+ });
+ grid.addEventListener('contextmenu',e=>{if(!e.target.closest('[data-list-remove]'))e.preventDefault();});
+ grid.addEventListener('dragstart',e=>e.preventDefault());
+ grid.addEventListener('click',e=>{if(drag?.active||Date.now()<listClickGuardUntil){e.preventDefault();e.stopImmediatePropagation();}},true);
+ grid.addEventListener('keydown',e=>{
+  const row=e.target.closest('[data-list-exercise]')?.closest('[data-list-card]');
+  if(!row||listBusy||drag||!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key))return;
+  const all=cards(),i=all.indexOf(row),top=all[0].offsetTop,columns=all.filter(n=>n.offsetTop===top).length;
+  const step={ArrowLeft:-1,ArrowRight:1,ArrowUp:-columns,ArrowDown:columns}[e.key],target=all[i+step];
+  if(!target)return;
+  e.preventDefault();const exerciseId=row.dataset.listCard;
+  listAction({type:'reorder',id,exerciseId,targetId:target.dataset.listCard,after:step>0},()=>requestAnimationFrame(()=>{
+   if(openListId===id)[...document.querySelectorAll('[data-list-exercise]')].find(n=>n.dataset.listExercise===exerciseId)?.focus();
+  }));
+ });
+}
+
 function showFolderSearch(id,eid=''){
  state.filters.list=id;state.filters.q='';state.filters.muscle='';state.filters.equipment='';chosenVisualMuscle='';
  state.selectedId=eid||null;showPage('search');syncFilters();renderResults();renderDetail();renderVisualSearch();
@@ -1996,7 +2100,7 @@ function updateChosenMuscleHint(){
  const chosen=MUSCLES.find(m=>m.id===chosenVisualMuscle);
  const label=document.querySelector('#visualChosenLabel');if(label)label.textContent=chosen?'目前選擇：'+chosen.label:'可點選人體上的肌群或名稱';
 }
-function showPage(page){if(page==='history' && window.CloudTraining?.configured && !window.CloudTraining?.hasUser){toast('登入 Google 才能查看私人訓練紀錄');page='search';}if(page==='add' && window.CloudTraining?.configured && !window.CloudTraining?.hasUser){toast('請先登入才能新增個人動作');page='search';}if(page==='manage' && window.CloudTraining?.configured && !window.CloudTraining?.hasUser){toast('請先登入 Google 才能備份自己的紀錄');page='search';}state.page=page;document.querySelectorAll('.page').forEach(p=>p.classList.toggle('active',p.dataset.page===page));document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('active',t.dataset.page===page));if(page==='add'&&!document.querySelector('#formRoot .card'))renderForm();if(page==='history')renderOverview();if(page==='manage')renderManager();if(page==='lists')renderLists();if(page==='search')syncListFilter();}
+function showPage(page){if(page!=='lists')cancelListDrag?.();if(page==='history' && window.CloudTraining?.configured && !window.CloudTraining?.hasUser){toast('登入 Google 才能查看私人訓練紀錄');page='search';}if(page==='add' && window.CloudTraining?.configured && !window.CloudTraining?.hasUser){toast('請先登入才能新增個人動作');page='search';}if(page==='manage' && window.CloudTraining?.configured && !window.CloudTraining?.hasUser){toast('請先登入 Google 才能備份自己的紀錄');page='search';}state.page=page;document.querySelectorAll('.page').forEach(p=>p.classList.toggle('active',p.dataset.page===page));document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('active',t.dataset.page===page));if(page==='add'&&!document.querySelector('#formRoot .card'))renderForm();if(page==='history')renderOverview();if(page==='manage')renderManager();if(page==='lists')renderLists();if(page==='search')syncListFilter();}
 function renderAll(){syncFilters();renderResults();renderDetail();renderOverview();renderManager();renderVisualSearch();renderLists()}
 const renderDetailOriginal=renderDetail;renderDetail=function(){renderDetailOriginal();const e=getSelected(),p=document.querySelector('#detailPanel');if(e&&p&&!p.hidden)renderThumbnailEditor(e,p);};
 window.StrengthApp={
@@ -2021,7 +2125,7 @@ document.querySelector('#restorePublicCatalog').onclick=openCatalogRestore;
 document.querySelector('#cancelCatalogRestore').onclick=()=>document.querySelector('#restoreCatalogDialog').close();
 document.querySelector('#confirmCatalogRestore').onclick=submitCatalogRestore;
 renderAll()});
-</script><script type="module" src="cloud-sync-fedb-v1.js?v=20261218-lists-gallery1"></script><script id="myfitlog-update-check">
+</script><script type="module" src="cloud-sync-fedb-v1.js?v=20261218-list-drag1"></script><script id="myfitlog-update-check">
 (function(){
 'use strict';
 const current=document.querySelector('meta[name="myfitlog-version"]').content;
