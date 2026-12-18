@@ -1,7 +1,8 @@
-/* MyFitLog, isolated catalogs v2.
+/* CFitLog: legacy snapshots + phase 2 differential catalogs (v3).
  * Guests: versioned public JSON assets on GitHub Pages (no Firestore).
  * Admin: edits same public catalog; private workout records.
- * Members: users/{uid}/personalExercises (a one-time independent copy);
+ * Legacy members: users/{uid}/personalExercises (one-time independent copy).
+ * New v3 members: same private path for sparse edited/new definitions and hidden markers; shared static JSON for unmodified definitions.
  *          users/{uid}/records (private workout logs).
  * Former overrides/exercises are READ ONLY sources for one-time migration.
  */
@@ -372,11 +373,13 @@ async function selectMemberStorage(u,g){
  let known=confirmedSettings;
  if(!known){
   const d=await sdk.getDocFromServer(marker);
-  known={privateInitialized:d.data()?.initialized===true,storageMode:d.data()?.mode,markerPresent:d.exists(),settingsEmpty:false};
+  const any=d.exists()?null:await sdk.getDocsFromServer(sdk.query(sdk.collection(sdk.db,'users',uid,'settings'),sdk.limit(1)));
+  known={privateInitialized:d.data()?.initialized===true,storageMode:d.data()?.mode,markerPresent:d.exists(),settingsEmpty:!!any?.empty};
  }
  if(!active())return false;
  if(known.storageMode===OVERLAY_MODE){
   if(!known.privateInitialized)throw Error('私人差異初始化標記不完整');
+  if(typeof window.StrengthApp.normalizeCatalogExercise!=='function')throw Error('請更新 CFitLog 再讀取私人差異');
   const base=await getOverlayBase();
   if(!active())return false;
   overlayBase=base;overlayMode=true;return true;
@@ -384,10 +387,11 @@ async function selectMemberStorage(u,g){
  if(known.storageMode&&known.storageMode!=='snapshot-v2')throw Error('不支援的私人動作儲存版本');
  if(known.markerPresent||!known.settingsEmpty||uid==='hqpzxoC5sbTOfuDdAfoKuWQGAHJ3')return false;
  let manifest;
- try{manifest=await getOverlayManifest();}catch(e){console.warn('Overlay enrollment unavailable',e);return false;}
+ try{manifest=await getOverlayManifest();}catch(e){throw Error('共用動作庫版本暫時無法確認，為避免重複複製，請稍後重試');}
  // Existing accounts never move automatically. Only new accounts created after activation are eligible.
  const created=Date.parse(u.metadata?.creationTime||'');
  if(!manifest.enrollAfter||!Number.isFinite(created)||created<Date.parse(manifest.enrollAfter)||!active())return false;
+ if(typeof window.StrengthApp.normalizeCatalogExercise!=='function')throw Error('請更新 CFitLog 再建立私人差異庫');
  const probes=await Promise.all(['personalExercises','overrides','exercises','records'].map(name=>
   sdk.getDocsFromServer(sdk.query(sdk.collection(sdk.db,'users',uid,name),sdk.limit(1)))));
  if(!active()||probes.some(d=>!d.empty))return false;
