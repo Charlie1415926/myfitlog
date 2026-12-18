@@ -801,7 +801,7 @@ html[data-theme=light] .cfit-list-icon{color:#6545d9}
 .cfit-folder-title{display:flex;gap:12px;align-items:center;margin:14px 0 20px}
 .cfit-folder-title .cfit-list-icon{width:46px;height:46px}
 .cfit-folder-exercises{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr));gap:8px}
-.cfit-folder-exercise{position:relative;display:flex;align-items:stretch;min-width:0;border:1px solid var(--line);border-radius:12px;padding:8px 40px 8px 8px}
+.cfit-folder-exercise{position:relative;display:flex;align-items:stretch;min-width:0;border:1px solid var(--line);border-radius:12px;padding:8px}
 .cfit-folder-exercise,.cfit-folder-exercise *{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 .cfit-folder-exercise-link{display:flex;flex:1;min-width:0;align-items:center;gap:10px;text-align:left;border:0;background:none;color:var(--ink);padding:0}
 .cfit-folder-exercise-link:disabled{opacity:.7;cursor:default}
@@ -839,6 +839,24 @@ html[data-theme=light] .cfit-list-icon{color:#6545d9}
 .cfit-list-dialog [data-list-status]{color:var(--muted);min-height:1.4em;margin:8px 0;overflow-wrap:anywhere}
 .cfit-list-dialog [data-list-save]{min-height:42px}
 .cfit-list-dialog .btn[hidden]{display:none!important}
+.cfit-folder-exercise-copy strong,.cfit-folder-match strong{color:#ad4a0f}
+html[data-theme=dark] :is(.cfit-folder-exercise-copy,.cfit-folder-match) strong{color:#ffaf62}
+.cfit-inline-icon{min-width:50px;min-height:50px;padding:4px}
+.cfit-folder-title>div{min-width:0}
+.cfit-inline-actions{flex-wrap:wrap;gap:8px}
+#cfitInlineIcons[hidden],.cfit-list-preview[hidden]{display:none!important}
+.cfit-inline-choice{display:grid;justify-items:center;gap:4px;padding:5px 2px;min-width:0}
+.cfit-inline-choice[aria-pressed=true]{border-color:var(--brand);background:var(--soft)}
+[data-inline-status]:not(:empty){margin:8px 0;color:var(--danger)}
+.cfit-list-search{width:min(680px,calc(100vw - 24px));margin:auto}
+.cfit-list-search .cfit-list-query{grid-column:1/-1}
+.cfit-list-search-tools{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:8px 0}
+.cfit-list-search-results{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,220px),1fr));gap:8px;max-height:min(43vh,420px);overflow:auto;overscroll-behavior:contain}
+.cfit-folder-match{display:flex;gap:8px;align-items:center;min-width:0;padding:6px;text-align:left;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:10px}
+.cfit-folder-match span{overflow-wrap:anywhere}
+.cfit-folder-match small{display:block;margin-top:3px}
+.cfit-folder-match[aria-pressed=true]{border-color:var(--brand)}
+.cfit-list-preview{padding-top:10px;margin-top:10px;border-top:1px solid var(--line);overflow-wrap:anywhere}
 .visual-map-toolbar{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:12px}
 .visual-map-toolbar .visual-toggle{margin-left:auto;margin-bottom:0}
 .visual-map-open{color:var(--brand);font-weight:700;min-height:36px}
@@ -870,8 +888,8 @@ html[data-theme=light] .cfit-list-icon{color:#6545d9}
  .muscle-map-dialog .visual-map-hint{line-height:1.2;height:32px;margin:4px 0 0;display:grid;place-items:center}
 }
 .tabs{width:min(410px,calc(100vw - 20px));max-width:410px}
-.unified-search .filter-row{grid-template-columns:repeat(4,minmax(0,1fr))}
-@media(max-width:950px){.unified-search .filter-row{grid-template-columns:repeat(2,minmax(0,1fr))}.unified-search .filter-row .field:last-child{grid-column:auto}}
+.unified-search .filter-row{grid-template-columns:repeat(2,minmax(0,1fr)) minmax(0,1.35fr)}
+@media(max-width:950px){.unified-search .filter-row{grid-template-columns:repeat(2,minmax(0,1fr))}.unified-search .filter-row .field:last-child{grid-column:1/-1}}
 @media(max-width:440px){.cfit-folder-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.cfit-folder-open{padding:12px 30px 12px 12px}.cfit-folder-menu{right:3px;top:3px;padding:5px}.cfit-folder-row-tools .btn{min-width:26px;padding:5px}.cfit-list-dialog{padding:12px}}
 </style></head><body><svg aria-hidden="true" width="0" height="0" style="position:absolute;pointer-events:none" xmlns="http://www.w3.org/2000/svg"><defs><filter id="muscle-light-alpha" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="0 0 0 0 0.12  0 0 0 0 0.14  0 0 0 0 0.22  -0.3189 -1.0728 -0.1083 0 1.25"/></filter><filter id="lava-neon-palette" color-interpolation-filters="sRGB"><feComponentTransfer><feFuncR type="table" tableValues="0.025 0.075 0.20 0.43 0.77 1 1"/><feFuncG type="table" tableValues="0.025 0.033 0.045 0.09 0.19 0.40 0.69"/><feFuncB type="table" tableValues="0.032 0.035 0.04 0.035 0.025 0.035 0.20"/></feComponentTransfer></filter><filter id="muscle-dark-alpha" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  -0.3189 -1.0728 -0.1083 0 1.25"/></filter></defs></svg><div class="app"><header class="topbar"><div class="brand" style="display:flex;align-items:center;gap:10px"><span class="myfitlog-brand-icon" aria-hidden="true"></span><h1>CFitLog</h1></div><div class="top-actions cfit-header-actions"><button type="button" id="mf-language-switch" hidden tabindex="-1" aria-hidden="true">EN</button><div class="cfit-header-controls"><button type="button" class="cfit-language-trigger" id="cfitLanguageOpen" aria-label="選擇語言" aria-haspopup="dialog"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg><span id="cfitLanguageCode">中文</span></button><button type="button" id="cfitAccountOpen" class="cfit-account-trigger" aria-expanded="false" aria-controls="cfitAccountMenu"><span id="cfitAccountName">訪客</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="7" r="3"/><path d="M5 21v-3a7 7 0 0 1 14 0v3"/></svg><svg class="cfit-account-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></div><div id="cfitAccountMenu" class="cfit-account-menu" hidden><div class="cfit-account-menu-title" id="cfitAccountMenuTitle">訪客</div><p class="muted" id="cfitAccountHint">登入後即可儲存及同步個人訓練紀錄。</p><button type="button" class="btn small primary" id="googleLogin" hidden>使用 Google 登入</button><button type="button" class="btn small" id="googleLogout" hidden>登出</button><div class="cloudbar" id="cloudBar"><div><strong>☁ 雲端同步</strong> <span id="cloudUser" class="username"></span></div><span id="cloudStatus" class="status" role="status" aria-live="polite">正在確認設定…</span><div class="actions"><button type="button" class="btn small" id="publishCatalog" hidden>發布管理員動作庫</button><a id="cloudSetup" class="btn small" href="SETUP.md" hidden>Firebase 設定教學</a></div></div></div></div></header>
 <div id="currentUserUid" class="cloud-uid"></div><div id="cloudBusy" class="cloud-busy" hidden><div><div style="font-size:36px;margin-bottom:12px">☁</div><div id="cloudBusyText">正在讀取雲端紀錄…</div></div></div>
@@ -880,12 +898,20 @@ html[data-theme=light] .cfit-list-icon{color:#6545d9}
  <div class="filter-row">
   <div class="field"><div class="label">肌群（18 部位）</div><select class="select" id="muscleFilter"></select></div>
   <div class="field"><div class="label">器材</div><select class="select" id="equipmentFilter"></select></div>
-  <div class="field"><div class="label">動作清單</div><select class="select" id="listFilter" aria-label="動作清單" disabled><option value="">全部清單（所有動作）</option></select></div><div class="field"><div class="label">關鍵字搜尋</div><input class="input" id="keyword" placeholder="動作、肌群、說明皆可搜尋"></div>
+  <div class="field"><div class="label">關鍵字搜尋</div><input class="input" id="keyword" placeholder="動作、肌群、說明皆可搜尋"></div>
  </div>
  <div class="visual-map-toolbar">
   <button type="button" class="btn small visual-map-open" id="openMuscleMap" aria-haspopup="dialog" aria-controls="muscleMapDialog">肌群圖查找</button>
   <label class="visual-toggle"><input type="checkbox" id="visualIncludeSecondary">包含次要訓練肌群</label>
  </div>
+ <div class="result-strip"><div class="count" id="resultCount"></div><div class="result-list" id="resultList"></div></div>
+ </div><div id="detailPanel" hidden></div></div></section>
+<section class="page" data-page="add"><div id="formRoot"></div></section>
+<section class="page" data-page="lists"><div class="card" id="cfitListsRoot"></div></section>
+<section class="page" data-page="history"><div class="card"><div class="exercise-head"><div><div class="crumb">依日期整理</div><h2>訓練紀錄總覽</h2></div></div><div class="history-toolbar" id="recordBulkToolbar"><span class="muted" id="selectedRecordCount">已選 0 筆</span><button class="btn small" id="selectAllRecords">全選</button><button class="btn small" id="clearSelectedRecords">全不選</button><button class="btn small danger" id="deleteSelectedRecords" type="button" aria-label="刪除已選紀錄" title="刪除已選紀錄" disabled><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M5 6l1 14h12l1-14M10 10v6M14 10v6"/></svg></button></div><div class="history-overview" id="historyOverview"></div></div></section>
+<section class="page" data-page="manage"><div class="card"><h2>圖片來源與授權</h2><p class="muted"><a href="https://repdb.co/" target="_blank" rel="noopener">Exercise data by RepDB (repdb.co)</a> · <a href="https://github.com/RepDB/exercise-dataset/blob/main/LICENSE-DATA.md" target="_blank" rel="noopener">Free Tier License</a><br><a href="https://github.com/hitmanrepo/open-exercise-illustrations" target="_blank" rel="noopener">Open Exercise Illustrations</a> · CC0 1.0</p></div><div class="card"><h2>CFitLog 版本管理</h2><p class="muted">Language engine: fedb-zh-v2</p><p>目前版本：<code id="mf-current-version">—</code></p><p class="muted">採手動更新，不會在背景自動檢查版本。</p><p>版本狀態：<span id="mf-version-status" aria-live="polite">尚未檢查</span></p><p>上次檢查：<span id="mf-last-check">—</span></p><div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn primary" id="mf-check">檢查更新</button><button type="button" class="btn" id="mf-reload">重新載入</button></div></div><div class="card"><div class="exercise-head"><div><div class="crumb">雲端資料管理</div><h2>備份與還原</h2></div></div><div class="notice">訓練紀錄只屬於各自帳號，未登入訪客無法查看。請定期匯出 JSON 備份。</div><p id="managerStats" style="line-height:1.7"></p><div class="toolbar"><button class="btn primary" data-export>匯出 JSON 備份</button><button class="btn" data-import>匯入 JSON 備份</button><button class="btn danger" id="resetData" hidden>還原 Excel 初始資料</button><button class="btn" id="restorePublicCatalog" hidden>全部動作還原成與公用動作庫相同</button></div></div><div class="card theme-settings appearance-panel"><div class="exercise-head"><div><div class="crumb">個人化設定</div><h2>介面外觀</h2></div></div><div class="appearance-picker" role="group" aria-label="介面主題"><button type="button" class="appearance-option" data-appearance="light" aria-pressed="false"><span class="appearance-phone preview-light" aria-hidden="true"><span class="appearance-mini-title">// CFitLog</span><span class="appearance-mini-cloud">☁ 雲端同步</span><span class="appearance-mini-card"><b>訓練紀錄</b><span class="appearance-mini-line"></span><span class="appearance-mini-inputs"><i>8.5</i><i>12</i><i>3</i></span><span class="appearance-mini-save">儲存紀錄</span></span><span class="appearance-mini-nav"><i>⌕</i><i>＋</i><i>◷</i><i>⚙</i></span></span><span class="appearance-label">淺色</span><span class="appearance-check" aria-hidden="true"></span></button><button type="button" class="appearance-option" data-appearance="dark" aria-pressed="false"><span class="appearance-phone preview-dark" aria-hidden="true"><span class="appearance-mini-title">// CFitLog</span><span class="appearance-mini-cloud">☁ 雲端同步</span><span class="appearance-mini-card"><b>訓練紀錄</b><span class="appearance-mini-line"></span><span class="appearance-mini-inputs"><i>8.5</i><i>12</i><i>3</i></span><span class="appearance-mini-save">儲存紀錄</span></span><span class="appearance-mini-nav"><i>⌕</i><i>＋</i><i>◷</i><i>⚙</i></span></span><span class="appearance-label">深色</span><span class="appearance-check" aria-hidden="true"></span></button></div></div></section>
+</main></div>
+<dialog id="cfitLanguageDialog" class="record-edit-dialog" aria-labelledby="cfitLanguageHeading"><div class="cfit-language-head"><h3 id="cfitLanguageHeading">選擇語言</h3><button type="button" id="cfitLanguageClose" aria-label="關閉" class="btn small">×</button></div><button type="button" class="cfit-language-option" data-cfit-language="zh-Hant" aria-pressed="true"><span>繁體中文</span><span class="cfit-language-tick" aria-hidden="true">✓</span></button><button type="button" class="cfit-language-option" data-cfit-language="en" aria-pressed="false"><span>English</span><span class="cfit-language-tick" aria-hidden="true">✓</span></button></dialog><dialog id="recordEditDialog" class="record-edit-dialog" aria-labelledby="recordEditHeading"><h3 id="recordEditHeading" tabindex="-1" autofocus>編輯訓練紀錄</h3><form method="dialog" id="recordEditForm"><div class="dialog-fields"><label>日期<input class="input" type="date" id="recordEditDate" required></label><label>時間<input class="input" type="time" id="recordEditTime"></label><label>訓練內容<textarea class="textarea" id="recordEditContent" required rows="5"></textarea></label><label>總 RPE（1～10，可留空）<input class="input" type="number" id="recordEditRpe" min="1" max="10" step="1" placeholder="1～10"></label></div><div class="toolbar"><button class="btn primary" type="submit" value="save">儲存修改</button><button class="btn" type="button" id="cancelRecordEdit">取消</button></div></form></dialog>
  <dialog class="cfit-list-dialog muscle-map-dialog" id="muscleMapDialog" aria-labelledby="muscleMapHeading">
   <div class="cfit-list-dialog-head"><h3 id="muscleMapHeading">肌群圖查找</h3><button type="button" class="btn small" id="closeMuscleMap" aria-label="關閉" autofocus>×</button></div>
   <div class="visual-diagram" id="visualMuscleDiagram" aria-label="前後人體 18 肌群選取圖"></div>
@@ -900,21 +926,13 @@ html[data-theme=light] .cfit-list-icon{color:#6545d9}
   </div>
   <div class="visual-map-hint muted" id="visualChosenLabel">可點選人體上的肌群或名稱</div>
  </dialog>
- <div class="result-strip"><div class="count" id="resultCount"></div><div class="result-list" id="resultList"></div></div>
- </div><div id="detailPanel" hidden></div></div></section>
-<section class="page" data-page="add"><div id="formRoot"></div></section>
-<section class="page" data-page="lists"><div class="card" id="cfitListsRoot"></div></section>
-<section class="page" data-page="history"><div class="card"><div class="exercise-head"><div><div class="crumb">依日期整理</div><h2>訓練紀錄總覽</h2></div></div><div class="history-toolbar" id="recordBulkToolbar"><span class="muted" id="selectedRecordCount">已選 0 筆</span><button class="btn small" id="selectAllRecords">全選</button><button class="btn small" id="clearSelectedRecords">全不選</button><button class="btn small danger" id="deleteSelectedRecords" type="button" aria-label="刪除已選紀錄" title="刪除已選紀錄" disabled><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M5 6l1 14h12l1-14M10 10v6M14 10v6"/></svg></button></div><div class="history-overview" id="historyOverview"></div></div></section>
-<section class="page" data-page="manage"><div class="card"><h2>圖片來源與授權</h2><p class="muted"><a href="https://repdb.co/" target="_blank" rel="noopener">Exercise data by RepDB (repdb.co)</a> · <a href="https://github.com/RepDB/exercise-dataset/blob/main/LICENSE-DATA.md" target="_blank" rel="noopener">Free Tier License</a><br><a href="https://github.com/hitmanrepo/open-exercise-illustrations" target="_blank" rel="noopener">Open Exercise Illustrations</a> · CC0 1.0</p></div><div class="card"><h2>CFitLog 版本管理</h2><p class="muted">Language engine: fedb-zh-v2</p><p>目前版本：<code id="mf-current-version">—</code></p><p class="muted">採手動更新，不會在背景自動檢查版本。</p><p>版本狀態：<span id="mf-version-status" aria-live="polite">尚未檢查</span></p><p>上次檢查：<span id="mf-last-check">—</span></p><div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn primary" id="mf-check">檢查更新</button><button type="button" class="btn" id="mf-reload">重新載入</button></div></div><div class="card"><div class="exercise-head"><div><div class="crumb">雲端資料管理</div><h2>備份與還原</h2></div></div><div class="notice">訓練紀錄只屬於各自帳號，未登入訪客無法查看。請定期匯出 JSON 備份。</div><p id="managerStats" style="line-height:1.7"></p><div class="toolbar"><button class="btn primary" data-export>匯出 JSON 備份</button><button class="btn" data-import>匯入 JSON 備份</button><button class="btn danger" id="resetData" hidden>還原 Excel 初始資料</button><button class="btn" id="restorePublicCatalog" hidden>全部動作還原成與公用動作庫相同</button></div></div><div class="card theme-settings appearance-panel"><div class="exercise-head"><div><div class="crumb">個人化設定</div><h2>介面外觀</h2></div></div><div class="appearance-picker" role="group" aria-label="介面主題"><button type="button" class="appearance-option" data-appearance="light" aria-pressed="false"><span class="appearance-phone preview-light" aria-hidden="true"><span class="appearance-mini-title">// CFitLog</span><span class="appearance-mini-cloud">☁ 雲端同步</span><span class="appearance-mini-card"><b>訓練紀錄</b><span class="appearance-mini-line"></span><span class="appearance-mini-inputs"><i>8.5</i><i>12</i><i>3</i></span><span class="appearance-mini-save">儲存紀錄</span></span><span class="appearance-mini-nav"><i>⌕</i><i>＋</i><i>◷</i><i>⚙</i></span></span><span class="appearance-label">淺色</span><span class="appearance-check" aria-hidden="true"></span></button><button type="button" class="appearance-option" data-appearance="dark" aria-pressed="false"><span class="appearance-phone preview-dark" aria-hidden="true"><span class="appearance-mini-title">// CFitLog</span><span class="appearance-mini-cloud">☁ 雲端同步</span><span class="appearance-mini-card"><b>訓練紀錄</b><span class="appearance-mini-line"></span><span class="appearance-mini-inputs"><i>8.5</i><i>12</i><i>3</i></span><span class="appearance-mini-save">儲存紀錄</span></span><span class="appearance-mini-nav"><i>⌕</i><i>＋</i><i>◷</i><i>⚙</i></span></span><span class="appearance-label">深色</span><span class="appearance-check" aria-hidden="true"></span></button></div></div></section>
-</main></div>
-<dialog id="cfitLanguageDialog" class="record-edit-dialog" aria-labelledby="cfitLanguageHeading"><div class="cfit-language-head"><h3 id="cfitLanguageHeading">選擇語言</h3><button type="button" id="cfitLanguageClose" aria-label="關閉" class="btn small">×</button></div><button type="button" class="cfit-language-option" data-cfit-language="zh-Hant" aria-pressed="true"><span>繁體中文</span><span class="cfit-language-tick" aria-hidden="true">✓</span></button><button type="button" class="cfit-language-option" data-cfit-language="en" aria-pressed="false"><span>English</span><span class="cfit-language-tick" aria-hidden="true">✓</span></button></dialog><dialog id="recordEditDialog" class="record-edit-dialog" aria-labelledby="recordEditHeading"><h3 id="recordEditHeading" tabindex="-1" autofocus>編輯訓練紀錄</h3><form method="dialog" id="recordEditForm"><div class="dialog-fields"><label>日期<input class="input" type="date" id="recordEditDate" required></label><label>時間<input class="input" type="time" id="recordEditTime"></label><label>訓練內容<textarea class="textarea" id="recordEditContent" required rows="5"></textarea></label><label>總 RPE（1～10，可留空）<input class="input" type="number" id="recordEditRpe" min="1" max="10" step="1" placeholder="1～10"></label></div><div class="toolbar"><button class="btn primary" type="submit" value="save">儲存修改</button><button class="btn" type="button" id="cancelRecordEdit">取消</button></div></form></dialog>
 <dialog id="cfitFolderDialog" class="cfit-list-dialog" aria-labelledby="cfitFolderHeading">
  <div class="cfit-list-dialog-head"><h3 id="cfitFolderHeading">新增清單</h3><button type="button" class="btn small" id="cfitFolderClose" aria-label="關閉">×</button></div>
  <form id="cfitFolderForm">
   <label class="label" for="cfitFolderName">清單名稱</label><input class="input" id="cfitFolderName" required maxlength="80" placeholder="輸入清單名稱">
   <div class="label" style="margin-top:12px">選擇圖示</div><div class="cfit-icon-choices" id="cfitFolderIcons"></div>
   <div data-list-status role="status" aria-live="polite"></div>
-  <div class="toolbar" style="justify-content:space-between"><button class="btn danger" type="button" id="cfitDeleteFolder" hidden>刪除清單</button><button type="submit" class="btn primary" data-list-save>儲存清單</button></div>
+  <div class="toolbar" style="justify-content:flex-end"><button type="submit" class="btn primary" data-list-save>儲存清單</button></div>
  </form>
 </dialog>
 <dialog id="cfitPickerDialog" class="cfit-list-dialog" aria-labelledby="cfitPickerHeading">
@@ -922,6 +940,13 @@ html[data-theme=light] .cfit-list-icon{color:#6545d9}
  <div class="cfit-picker-filters"><input class="input" id="cfitPickerQuery" placeholder="搜尋動作名稱、肌群或器材" aria-label="搜尋動作"><select class="select" id="cfitPickerMuscle" aria-label="肌群"></select><select class="select" id="cfitPickerEquipment" aria-label="器材"></select></div>
  <div class="muted" id="cfitPickerTotal"></div><div class="cfit-picker-results" id="cfitPickerResults"></div><button class="btn small" type="button" id="cfitPickerMore" style="width:100%;margin-top:8px" hidden>顯示更多</button>
  <div data-list-status role="status" aria-live="polite"></div><button class="btn primary" type="button" id="cfitPickerSave" data-list-save style="width:100%" disabled>加入動作</button>
+</dialog>
+<dialog id="cfitListSearchDialog" class="cfit-list-dialog cfit-list-search" aria-labelledby="cfitListSearchHeading">
+ <div class="cfit-list-dialog-head"><div><h3 id="cfitListSearchHeading">搜尋此清單</h3><div class="muted" id="cfitListSearchName" data-cfit-user-text></div></div><button type="button" class="btn small" id="cfitListSearchClose" aria-label="關閉" autofocus>×</button></div>
+ <div class="cfit-picker-filters"><label class="field"><span class="label">肌群</span><select class="select" id="cfitListSearchMuscle"></select></label><label class="field"><span class="label">器材</span><select class="select" id="cfitListSearchEquipment"></select></label><label class="field cfit-list-query"><span class="label">關鍵字搜尋</span><input class="input" id="cfitListSearchQuery" type="search" placeholder="動作、肌群、說明皆可搜尋"></label></div>
+ <div class="cfit-list-search-tools"><button type="button" class="btn small visual-map-open" id="cfitListSearchMap" aria-haspopup="dialog" aria-controls="muscleMapDialog">肌群圖查找</button><span id="cfitListSearchTotal" class="muted" role="status"></span></div>
+ <div class="cfit-list-search-results" id="cfitListSearchResults"></div>
+ <div class="cfit-list-preview" id="cfitListSearchPreview" hidden></div>
 </dialog>
 <dialog id="restoreCatalogDialog" class="reset-dialog"><h3>還原個人全部動作</h3><p id="restoreCatalogSummary" class="muted"></p><label id="removeCustomOption" class="checkchip"><input type="checkbox" id="removeCustomExercises"> 同時刪除自行新增的動作</label><p class="muted" style="font-size:13px;line-height:1.6">本功能只更新目前登入帳號的動作資料，絕不刪除或改寫訓練紀錄。操作後仍可從 JSON 備份還原自己的設定。</p><div class="toolbar"><button class="btn danger" id="confirmCatalogRestore">確定還原動作</button><button class="btn" id="cancelCatalogRestore">取消</button></div></dialog>
 <input type="file" accept="application/json,.json" id="importFile" hidden><div class="tabs" role="navigation" aria-label="主要功能"><button type="button" class="tab active" data-page="search" aria-label="動作查詢" title="動作查詢"><svg aria-hidden="true" width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4.5 4.5"/></svg></button><button type="button" class="tab" data-page="add" aria-label="新增動作" title="新增動作"><svg aria-hidden="true" width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v16M4 12h16"/></svg></button><button type="button" class="tab" data-page="lists" aria-label="我的清單" title="我的清單"><svg aria-hidden="true" width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h4l2 3h8a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z"/><path d="M3 10h18"/></svg></button><button type="button" class="tab" data-page="history" aria-label="訓練紀錄" title="訓練紀錄"><svg aria-hidden="true" width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3 2"/></svg></button><button type="button" class="tab" data-page="manage" aria-label="資料管理" title="資料管理"><svg aria-hidden="true" width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="m10 3-.6 2.3-2 .9-2.1-1.1-2 2 1.1 2.1-.9 2L1 12l2.5.8.9 2-1.1 2.1 2 2 2.1-1.1 2 .9L10 21h4l.6-2.3 2-.9 2.1 1.1 2-2-1.1-2.1.9-2L23 12l-2.5-.8-.9-2 1.1-2.1-2-2-2.1 1.1-2-.9L14 3Z"/></svg></button></div><div class="toast" id="toast"></div><script src="firebase-config.js"></script><script>
@@ -932,7 +957,7 @@ function simplifyMuscleIds(list){return [...new Set((list||[]).flatMap(id=>id===
 function migrateExercises(exercises){(exercises||[]).forEach(e=>{e.primaryMuscles=simplifyMuscleIds(e.primaryMuscles);e.secondaryMuscles=simplifyMuscleIds(e.secondaryMuscles).filter(id=>!e.primaryMuscles.includes(id));});return exercises;}
 const VERIFIED_VIDEOS={"Single Leg RDL": "https://www.youtube.com/watch?v=Gj1nNdNdBaw", "啞鈴臥推": "https://www.youtube.com/watch?v=UVtsazkPfC0", "平板啞鈴臥推": "https://www.youtube.com/watch?v=UVtsazkPfC0", "坐姿滑輪下拉": "https://www.youtube.com/watch?v=Y_GzVrZtKhE", "槓鈴深蹲": "https://www.youtube.com/watch?v=oyuzmpGTfok", "深蹲": "https://www.youtube.com/watch?v=oyuzmpGTfok", "硬舉": "https://www.youtube.com/watch?v=oyuzmpGTfok", "Cable 單手划船": "https://www.youtube.com/watch?v=6xewQQdhttM"};
 const STORAGE_KEY='strength-training-db-v1';
-let state={exercises:[],selectedId:null,filters:{muscle:'',equipment:'',q:'',list:''},page:'search'};
+let state={exercises:[],selectedId:null,filters:{muscle:'',equipment:'',q:''},page:'search'};
 
 function uid(prefix='id'){return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2,8)}`}
 function clone(x){return JSON.parse(JSON.stringify(x))}
@@ -1003,7 +1028,7 @@ function applyEquipmentFilter(v){state.filters.equipment=v;syncEquipmentFilters(
 function syncFilters(){
  const m=document.querySelector('#muscleFilter');
  if(m)m.innerHTML='<option value="">全部肌群</option>'+MUSCLES.map(x=>'<option value="'+x.id+'" '+(state.filters.muscle===x.id?'selected':'')+'>'+esc(x.label)+'</option>').join('');
- const keyword=document.querySelector('#keyword');if(keyword)keyword.value=state.filters.q;syncEquipmentFilters();syncListFilter();
+ const keyword=document.querySelector('#keyword');if(keyword)keyword.value=state.filters.q;syncEquipmentFilters();
 }
 function matchesMuscle(e,id){
  if(!id)return true;
@@ -1015,10 +1040,10 @@ function fedbHash(s){let h=2166136261;s=String(s||'');for(let i=0;i<s.length;i++
 function fedbDescription(e){const t=fedbLocale(e),original=nl(e.description||'尚未填寫');if(!t||t.originalHash!==fedbHash(e.description))return original;return '<div class="fedb-zh-description">'+nl(t.description)+'</div><div class="fedb-en-description">'+original+'</div>';}
 
 const LIST_ICON_KEYS=['arm','core','leg','yoga','brand'];
-const LIST_ICON_LABELS={arm:['手臂','Arms'],core:['腹部','Core'],leg:['腿部','Legs'],yoga:['瑜珈','Yoga'],brand:['自訂','Custom']};
+const LIST_ICON_LABELS={arm:['手臂','Arms'],core:['腹部','Core'],leg:['腿部','Legs'],yoga:['瑜珈','Yoga'],brand:['其他','Other']};
 const listT=(zh,en)=>document.documentElement.lang==='en'?en:zh;
 const listIcon=(icon)=>'<svg class="cfit-list-icon" viewBox="0 0 64 64" aria-hidden="true"><use href="./assets/cfitlog-list-icons.svg?v=20261218-list1#'+(LIST_ICON_KEYS.includes(icon)?icon:'brand')+'"></use></svg>';
-let openListId='',listScope=null,listBusy=false,listEditorId='',listPicker=null,cancelListDrag=null,listClickGuardUntil=0;
+let openListId='',listScope=null,listBusy=false,listPicker=null,listEdit=null,folderSearch=null,cancelListDrag=null,listClickGuardUntil=0;
 const listRows=()=>window.CloudTraining?.getLists?.()||[];
 const listReady=()=>!!window.CloudTraining?.listsReady;
 const listById=id=>listRows().find(x=>x.id===id);
@@ -1026,17 +1051,9 @@ function currentListScope(){return window.CloudTraining?.favoriteScope||null;}
 function syncListScope(){
  const next=currentListScope();
  if(next!==listScope){
-  listScope=next;openListId='';state.filters.list='';listPicker=null;
+  listScope=next;openListId='';listPicker=null;listEdit=null;closeFolderSearch();
   for(const id of ['cfitFolderDialog','cfitPickerDialog']){const dlg=document.getElementById(id);if(dlg?.open)dlg.close();}
  }
-}
-function syncListFilter(){
- syncListScope();
- const select=document.querySelector('#listFilter');if(!select)return;
- const rows=listRows();
- if(state.filters.list&&!rows.some(x=>x.id===state.filters.list))state.filters.list='';
- select.innerHTML='<option value="">'+listT('全部清單（所有動作）','All exercises')+'</option>'+rows.map(x=>'<option data-cfit-user-text value="'+esc(x.id)+'">'+esc(x.name)+'</option>').join('');
- select.value=state.filters.list;select.disabled=!listReady();
 }
 function listExerciseMatches(e,q){
  const locale=fedbLocale(e);
@@ -1057,24 +1074,31 @@ function renderLists(){
  if(!folder){openListId='';
   root.innerHTML='<div class="cfit-list-head"><h2>'+listT('我的清單','My lists')+'</h2><button type="button" class="btn primary small" id="cfitNewFolder">＋ '+listT('新增清單','New list')+'</button></div>'+
    (rows.length?'<div class="cfit-folder-grid">'+rows.map(x=>'<article class="cfit-folder-card"><button type="button" class="cfit-folder-open" data-folder-open="'+esc(x.id)+'">'+listIcon(x.icon)+'<strong data-cfit-user-text>'+esc(x.name)+'</strong><span class="muted">'+(listT(x.exerciseIds.length+' 個動作',x.exerciseIds.length+' exercises'))+'</span></button><button type="button" class="btn small cfit-folder-menu" data-folder-edit="'+esc(x.id)+'" aria-label="'+listT('編輯清單','Edit list')+'" title="'+listT('編輯清單','Edit list')+'">⋯</button></article>').join('')+'</div>':'<div class="empty">'+listT('尚未建立清單，按「新增清單」開始。','Create your first list to get started.')+'</div>');
-  root.querySelector('#cfitNewFolder').onclick=()=>openFolderEditor('');
+  root.querySelector('#cfitNewFolder').onclick=()=>openFolderCreator();
   root.querySelectorAll('[data-folder-open]').forEach(b=>b.onclick=()=>{openListId=b.dataset.folderOpen;renderLists();});
-  root.querySelectorAll('[data-folder-edit]').forEach(b=>b.onclick=()=>openFolderEditor(b.dataset.folderEdit));
+  root.querySelectorAll('[data-folder-edit]').forEach(b=>b.onclick=()=>beginFolderEdit(b.dataset.folderEdit));
   return;
  }
- const catalog=new Map(state.exercises.map(e=>[String(e.id),e]));
- root.innerHTML='<div class="cfit-list-head"><button type="button" class="btn small" id="cfitListsBack">‹ '+listT('我的清單','My lists')+'</button><button type="button" class="btn small" id="cfitFolderEdit">'+listT('編輯清單','Edit list')+'</button></div><div class="cfit-folder-title">'+listIcon(folder.icon)+'<div><h2 data-cfit-user-text>'+esc(folder.name)+'</h2><span class="muted">'+listT(folder.exerciseIds.length+' 個動作',folder.exerciseIds.length+' exercises')+'</span></div></div><div class="cfit-list-head"><button type="button" class="btn primary" id="cfitAddToFolder">＋ '+listT('加入動作','Add exercises')+'</button><button type="button" class="btn small" id="cfitSearchFolder">'+listT('搜尋此清單','Search this list')+'</button></div>'+
-  (folder.exerciseIds.length?'<div class="cfit-folder-exercises">'+folder.exerciseIds.map(eid=>{
-   const e=catalog.get(eid);
-   return '<div class="cfit-folder-exercise" data-list-card="'+esc(eid)+'"><button type="button" class="cfit-folder-exercise-link" data-list-exercise="'+esc(eid)+'" aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown" '+(!e?'disabled':'')+'>'+(e?exerciseThumb(e):'')+'<span class="cfit-folder-exercise-copy"><strong>'+esc(e?.name||listT('動作已不存在','Exercise unavailable'))+'</strong>'+(e?'<small class="muted">'+esc(equipmentsOf(e).join('、'))+'</small>':'')+'</span></button><button class="btn small danger list-remove" type="button" data-list-remove="'+esc(eid)+'" aria-label="'+listT('從清單移除','Remove from list')+'" title="'+listT('從清單移除','Remove from list')+'">×</button></div>';
+ const catalog=new Map(state.exercises.map(e=>[String(e.id),e])),edit=listEdit?.id===folder.id?listEdit:null;
+ const ids=folder.exerciseIds.filter(id=>!edit?.removed.has(id));
+ const name=edit?'<div><label for="cfitInlineListName" class="label">'+listT('清單名稱','List name')+'</label><input id="cfitInlineListName" class="input" form="cfitInlineEdit" maxlength="80" required data-cfit-user-text value="'+esc(edit.name)+'"></div>':'<h2 data-cfit-user-text>'+esc(folder.name)+'</h2>';
+ const icon=edit?'<button type="button" id="cfitInlineIconToggle" class="btn small cfit-inline-icon" aria-controls="cfitInlineIcons" aria-expanded="'+edit.iconsOpen+'" aria-label="'+listT('更換圖示','Change icon')+'">'+listIcon(edit.icon)+'</button>':listIcon(folder.icon);
+ const toolbar=edit?'<form class="cfit-list-head cfit-inline-actions" id="cfitInlineEdit"><button class="btn danger small" type="button" id="cfitInlineDelete">'+listT('刪除清單','Delete list')+'</button><div><button class="btn small" type="button" id="cfitInlineCancel">'+listT('取消','Cancel')+'</button> <button class="btn primary small" type="submit" id="cfitInlineDone" data-list-save>'+listT('完成編輯','Done')+'</button></div></form><div data-inline-status role="status"></div>':'<div class="cfit-list-head"><button type="button" class="btn primary" id="cfitAddToFolder">＋ '+listT('加入動作','Add exercises')+'</button><button type="button" class="btn small" id="cfitSearchFolder" aria-haspopup="dialog">'+listT('搜尋此清單','Search this list')+'</button></div>';
+ const icons=edit?'<div class="cfit-icon-choices" id="cfitInlineIcons" '+(edit.iconsOpen?'':'hidden')+'>'+LIST_ICON_KEYS.map(key=>'<button type="button" class="btn cfit-inline-choice" data-inline-icon="'+key+'" aria-pressed="'+(key===edit.icon)+'">'+listIcon(key)+'<small>'+listT(...LIST_ICON_LABELS[key])+'</small></button>').join('')+'</div>':'';
+ root.innerHTML='<div class="cfit-list-head"><button type="button" class="btn small" id="cfitListsBack">‹ '+listT('我的清單','My lists')+'</button>'+(edit?'':'<button type="button" class="btn small" id="cfitFolderEdit">'+listT('編輯清單','Edit list')+'</button>')+'</div><div class="cfit-folder-title">'+icon+'<div>'+name+'<span class="muted">'+listT(ids.length+' 個動作',ids.length+' exercises')+'</span></div></div>'+icons+toolbar+
+  (ids.length?'<div class="cfit-folder-exercises">'+ids.map(eid=>{
+   const e=catalog.get(eid),desc='<span class="cfit-folder-exercise-copy"><strong>'+esc(e?.name||listT('動作已不存在','Exercise unavailable'))+'</strong>'+(e?'<small class="muted">'+esc(equipmentsOf(e).join('、'))+'</small>':'')+'</span>';
+   const thumbnail=e?exerciseThumb(e):'';
+   const content=edit?'<div class="cfit-folder-exercise-link">'+thumbnail+desc+'</div>':'<button type="button" class="cfit-folder-exercise-link" data-list-exercise="'+esc(eid)+'" aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown" '+(!e?'disabled':'')+'>'+thumbnail+desc+'</button>';
+   return '<div class="cfit-folder-exercise" data-list-card="'+esc(eid)+'">'+content+(edit?'<button class="btn small danger list-remove" type="button" data-list-remove="'+esc(eid)+'" aria-label="'+esc(listT('從清單移除','Remove from list')+(e?' · '+e.name:''))+'" title="'+listT('從清單移除','Remove from list')+'">×</button>':'')+'</div>';
   }).join('')+'</div>':'<div class="empty">'+listT('清單內還沒有動作。','No exercises in this list yet.')+'</div>');
- root.querySelector('#cfitListsBack').onclick=()=>{openListId='';renderLists();};
- root.querySelector('#cfitFolderEdit').onclick=()=>openFolderEditor(folder.id);
+ root.querySelector('#cfitListsBack').onclick=()=>{if(!listBusy){listEdit=null;openListId='';renderLists();}};
+ if(edit){bindInlineListEditor(root,folder);return;}
+ root.querySelector('#cfitFolderEdit').onclick=()=>beginFolderEdit(folder.id);
  root.querySelector('#cfitAddToFolder').onclick=()=>openListPicker(folder.id);
- root.querySelector('#cfitSearchFolder').onclick=()=>showFolderSearch(folder.id);
- root.querySelectorAll('[data-list-exercise]').forEach(b=>b.onclick=()=>showFolderSearch(folder.id,b.dataset.listExercise));
+ root.querySelector('#cfitSearchFolder').onclick=()=>openFolderSearch(folder.id);
+ root.querySelectorAll('[data-list-exercise]').forEach(b=>b.onclick=()=>openFolderExercise(b.dataset.listExercise));
  const grid=root.querySelector('.cfit-folder-exercises');if(grid)enableFolderDragging(grid,folder.id);
- root.querySelectorAll('[data-list-remove]').forEach(b=>b.onclick=()=>{if(confirm(listT('從此清單移除這個動作？原動作和訓練紀錄會保留。','Remove from this list? The exercise and workout records will be kept.')))listAction({type:'remove',id:folder.id,exerciseId:b.dataset.listRemove});});
 }
 function enableFolderDragging(grid,id){
  let drag=null;
@@ -1169,35 +1193,110 @@ function enableFolderDragging(grid,id){
  });
 }
 
-function showFolderSearch(id,eid=''){
- state.filters.list=id;state.filters.q='';state.filters.muscle='';state.filters.equipment='';chosenVisualMuscle='';
- state.selectedId=eid||null;showPage('search');syncFilters();renderResults();renderDetail();renderVisualSearch();
- if(eid)document.getElementById('detailPanel')?.scrollIntoView({block:'start',behavior:'smooth'});
+function beginFolderEdit(id){
+ const folder=listById(id);if(!folder||listBusy)return;
+ openListId=id;listEdit={id,name:folder.name,icon:folder.icon,originalName:folder.name,originalIcon:folder.icon,removed:new Set(),iconsOpen:false};renderLists();
+ const input=document.getElementById('cfitInlineListName');input?.focus({preventScroll:true});input?.select();
+}
+function bindInlineListEditor(root,folder){
+ const edit=listEdit,form=root.querySelector('#cfitInlineEdit'),input=root.querySelector('#cfitInlineListName');
+ const toggle=root.querySelector('#cfitInlineIconToggle'),choices=root.querySelector('#cfitInlineIcons');
+ const status=root.querySelector('[data-inline-status]');
+ input.oninput=()=>{edit.name=input.value;input.setCustomValidity('');};
+ toggle.onclick=()=>{edit.iconsOpen=!edit.iconsOpen;choices.hidden=!edit.iconsOpen;toggle.setAttribute('aria-expanded',String(edit.iconsOpen));};
+ choices.querySelectorAll('[data-inline-icon]').forEach(b=>b.onclick=()=>{
+  edit.icon=b.dataset.inlineIcon;toggle.innerHTML=listIcon(edit.icon);
+  choices.querySelectorAll('button').forEach(n=>n.setAttribute('aria-pressed',String(n===b)));
+  edit.iconsOpen=false;choices.hidden=true;toggle.setAttribute('aria-expanded','false');toggle.focus();
+ });
+ root.querySelector('#cfitInlineCancel').onclick=()=>{if(!listBusy){listEdit=null;renderLists();}};
+ root.querySelector('#cfitInlineDelete').onclick=()=>{
+  if(!listBusy&&confirm(listT('確定刪除此清單？不會刪除動作或訓練紀錄。','Delete this list? Exercises and workout records will be kept.')))
+   listAction({type:'delete',id:folder.id},()=>{listEdit=null;openListId='';});
+ };
+ form.onsubmit=e=>{
+  e.preventDefault();const name=input.value.trim();edit.name=input.value;
+  if(!name){input.setCustomValidity(listT('請輸入清單名稱','Enter a list name'));input.reportValidity();return;}
+  if(name===edit.originalName&&edit.icon===edit.originalIcon&&!edit.removed.size){listEdit=null;renderLists();return;}
+  status.textContent='';
+  const op={type:'edit',id:folder.id,removeExerciseIds:[...edit.removed]};
+  if(name!==edit.originalName)op.name=name;
+  if(edit.icon!==edit.originalIcon)op.icon=edit.icon;
+  listAction(op,()=>{listEdit=null;});
+ };
+ root.querySelectorAll('[data-list-remove]').forEach(b=>b.onclick=()=>{
+  if(listBusy)return;
+  edit.removed.add(b.dataset.listRemove);renderLists();
+  (root.querySelector('[data-list-remove]')||root.querySelector('#cfitInlineDone'))?.focus({preventScroll:true});
+ });
+}
+function openFolderSearch(id){
+ const folder=listById(id),dlg=document.getElementById('cfitListSearchDialog');
+ if(!folder||!listReady())return;
+ folderSearch={id,muscle:'',equipment:'',q:'',selected:''};
+ fillFolderSearchFields();dlg.showModal();renderFolderSearch();
+}
+function fillFolderSearchFields(){
+ if(!folderSearch)return;
+ const m=document.getElementById('cfitListSearchMuscle'),e=document.getElementById('cfitListSearchEquipment');
+ m.innerHTML='<option value="">'+listT('全部肌群','All muscles')+'</option>'+MUSCLES.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.label)+'</option>').join('');
+ m.value=folderSearch.muscle;
+ e.innerHTML=equipmentOptions(folderSearch.equipment);e.value=folderSearch.equipment;
+ document.getElementById('cfitListSearchQuery').value=folderSearch.q;
+}
+function renderFolderSearch(){
+ const search=folderSearch;if(!search)return;
+ const dlg=document.getElementById('cfitListSearchDialog'),folder=listById(search.id);
+ if(!folder){closeFolderSearch();return;}
+ document.getElementById('cfitListSearchName').textContent=folder.name;
+ const lookup=new Map(state.exercises.map(e=>[String(e.id),e]));
+ const q=search.q.trim().toLowerCase(),results=folder.exerciseIds.map(id=>lookup.get(id)).filter(e=>e&&listExerciseMatches(e,q)&&matchesMuscle(e,search.muscle)&&(!search.equipment||equipmentsOf(e).includes(search.equipment)));
+ document.getElementById('cfitListSearchTotal').textContent=listT('找到 '+results.length+' 個動作',results.length+' exercises found');
+ const root=document.getElementById('cfitListSearchResults');
+ root.innerHTML=results.length?results.map(e=>'<button class="cfit-folder-match" type="button" data-list-match="'+esc(e.id)+'" aria-pressed="'+(String(e.id)===search.selected)+'">'+exerciseThumb(e)+'<span><strong>'+esc(e.name)+'</strong><small class="muted">'+esc(equipmentsOf(e).join('、'))+'</small></span></button>').join(''):'<div class="empty">'+listT('清單內沒有符合條件的動作','No matching exercises in this list.')+'</div>';
+ const detail=document.getElementById('cfitListSearchPreview');
+ function preview(){
+  const e=results.find(x=>String(x.id)===search.selected);detail.hidden=!e;
+  root.querySelectorAll('[data-list-match]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.listMatch===search.selected)));
+  if(!e){search.selected='';detail.replaceChildren();return;}
+  detail.innerHTML='<h4>'+esc(e.name)+'</h4><div>'+fedbDescription(e)+'</div><button type="button" class="btn small" id="cfitListOpenDetails">'+listT('開啟完整動作','Open full exercise')+'</button>';
+  detail.querySelector('button').onclick=()=>{closeFolderSearch();openFolderExercise(String(e.id));};
+ }
+ root.querySelectorAll('[data-list-match]').forEach(b=>b.onclick=()=>{search.selected=b.dataset.listMatch;preview();detail.scrollIntoView({block:'nearest'});});
+ preview();
+}
+function closeFolderSearch(){
+ if(visualMuscleTarget==='folder'){const map=document.getElementById('muscleMapDialog');if(map.open)map.close();visualMuscleTarget='main';}
+ const dlg=document.getElementById('cfitListSearchDialog');
+ if(dlg?.open)dlg.close();folderSearch=null;
+}
+function openFolderExercise(eid){
+ if(!state.exercises.some(x=>String(x.id)===eid))return;
+ state.filters.q='';state.filters.muscle='';state.filters.equipment='';chosenVisualMuscle='';
+ state.selectedId=eid;showPage('search');syncFilters();renderResults();renderDetail();renderVisualSearch();
+ document.getElementById('detailPanel')?.scrollIntoView({block:'start',behavior:'smooth'});
 }
 function refreshLists(){
- const before=state.filters.list;syncListScope();syncListFilter();renderLists();
- if(before||state.filters.list)renderResults();
+ syncListScope();renderLists();renderFolderSearch();
 }
 async function listAction(op,after){
  if(listBusy||!listReady())return;
  const scope=currentListScope();listBusy=true;
  const modal=document.querySelector('dialog[open].cfit-list-dialog');
- const saveBtn=modal?.querySelector('[data-list-save]');if(saveBtn)saveBtn.disabled=true;
+ const saveBtn=modal?.querySelector('[data-list-save]')||document.getElementById('cfitInlineDone');if(saveBtn)saveBtn.disabled=true;
  try{
   await window.CloudTraining.mutateLists(op);
   if(scope!==currentListScope())return;
   if(after)after();
-  syncListFilter();renderLists();if(state.page==='search')renderResults();
- }catch(err){if(scope===currentListScope()){const msg=err?.code==='permission-denied'?listT('私人清單儲存權限不足，請確認 Firebase 規則','List storage permission denied. Check Firebase rules.'):err.message||String(err);const status=modal?.querySelector('[data-list-status]');if(status)status.textContent=msg;else toast(msg);}}
+  refreshLists();
+ }catch(err){if(scope===currentListScope()){const msg=err?.code==='permission-denied'?listT('私人清單儲存權限不足，請確認 Firebase 規則','List storage permission denied. Check Firebase rules.'):err.message||String(err);const status=modal?.querySelector('[data-list-status]')||document.querySelector('[data-inline-status]');if(status)status.textContent=msg;else toast(msg);}}
  finally{listBusy=false;if(saveBtn)saveBtn.disabled=false;updateListPickerCount();}
 }
-function openFolderEditor(id){
+function openFolderCreator(){
  if(listBusy||!listReady())return;
- const folder=listById(id),dlg=document.getElementById('cfitFolderDialog');listEditorId=folder?.id||'';
- document.getElementById('cfitFolderHeading').textContent=folder?listT('編輯清單','Edit list'):listT('新增清單','New list');
- document.getElementById('cfitFolderName').value=folder?.name||'';
- document.getElementById('cfitFolderIcons').innerHTML=LIST_ICON_KEYS.map(key=>'<label class="cfit-icon-choice"><input type="radio" name="cfitFolderIcon" value="'+key+'" '+(key===(folder?.icon||'brand')?'checked':'')+'><span>'+listIcon(key)+'<small>'+listT(...LIST_ICON_LABELS[key])+'</small></span></label>').join('');
- document.getElementById('cfitDeleteFolder').hidden=!folder;
+ const dlg=document.getElementById('cfitFolderDialog');
+ document.getElementById('cfitFolderName').value='';
+ document.getElementById('cfitFolderIcons').innerHTML=LIST_ICON_KEYS.map(key=>'<label class="cfit-icon-choice"><input type="radio" name="cfitFolderIcon" value="'+key+'" '+(key==='brand'?'checked':'')+'><span>'+listIcon(key)+'<small>'+listT(...LIST_ICON_LABELS[key])+'</small></span></label>').join('');
  dlg.querySelector('[data-list-status]').textContent='';dlg.showModal();document.getElementById('cfitFolderName').focus();
 }
 function openListPicker(id){
@@ -1226,28 +1325,34 @@ function renderListPicker(){
 }
 function updateListPickerCount(){const count=listPicker?.checked.size||0,b=document.getElementById('cfitPickerSave');if(b){b.disabled=!count||listBusy;b.textContent=listT('加入 '+count+' 個動作','Add '+count+' exercises');}}
 function bindLists(){
- document.getElementById('listFilter').onchange=e=>{state.filters.list=e.target.value;renderResults();};
+ const search=document.getElementById('cfitListSearchDialog');
+ document.getElementById('cfitListSearchClose').onclick=closeFolderSearch;
+ search.addEventListener('close',()=>{if(!search.open)closeFolderSearch();});
+ for(const [id,key] of [['cfitListSearchQuery','q'],['cfitListSearchMuscle','muscle'],['cfitListSearchEquipment','equipment']]){
+  document.getElementById(id).addEventListener(key==='q'?'input':'change',e=>{
+   if(!folderSearch)return;folderSearch[key]=e.target.value;
+   document.getElementById('cfitListSearchResults').scrollTop=0;renderFolderSearch();
+  });
+ }
+ document.getElementById('cfitListSearchMap').onclick=()=>openVisualMuscleMap('folder');
  const dlg=document.getElementById('cfitFolderDialog'),picker=document.getElementById('cfitPickerDialog');
  document.getElementById('cfitFolderClose').onclick=()=>dlg.close();
  document.getElementById('cfitPickerClose').onclick=()=>picker.close();
  document.getElementById('cfitFolderForm').onsubmit=e=>{
   e.preventDefault();const name=document.getElementById('cfitFolderName').value.trim(),icon=dlg.querySelector('[name="cfitFolderIcon"]:checked')?.value||'brand';
   if(!name)return;
-  const id=listEditorId||uid('list'),isNew=!listEditorId;
-  listAction({type:isNew?'create':'edit',id,name,icon},()=>{dlg.close();if(isNew)openListId=id;});
+  const id=uid('list');listAction({type:'create',id,name,icon},()=>{dlg.close();openListId=id;});
  };
- document.getElementById('cfitDeleteFolder').onclick=()=>{const id=listEditorId;if(id&&confirm(listT('確定刪除此清單？不會刪除動作或訓練紀錄。','Delete this list? Exercises and workout records will be kept.')))listAction({type:'delete',id},()=>{dlg.close();if(openListId===id)openListId='';});};
  for(const id of ['cfitPickerQuery','cfitPickerEquipment','cfitPickerMuscle'])document.getElementById(id).addEventListener(id==='cfitPickerQuery'?'input':'change',()=>{if(listPicker){listPicker.limit=60;document.getElementById('cfitPickerResults').scrollTop=0;renderListPicker();}});
  document.getElementById('cfitPickerMore').onclick=()=>{if(listPicker){listPicker.limit+=60;const root=document.getElementById('cfitPickerResults'),top=root.scrollTop;renderListPicker();root.scrollTop=top;}};
  document.getElementById('cfitPickerSave').onclick=()=>{if(!listPicker)return;const id=listPicker.id,catalog=new Set(state.exercises.map(e=>String(e.id))),exerciseIds=[...listPicker.checked].filter(x=>catalog.has(x));if(exerciseIds.length)listAction({type:'add',id,exerciseIds},()=>picker.close());};
  picker.addEventListener('close',()=>{listPicker=null;});
- let last=document.documentElement.lang;new MutationObserver(()=>{const next=document.documentElement.lang;if(next!==last){last=next;syncListFilter();renderLists();if(picker.open)renderListPicker();}}).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
+ let last=document.documentElement.lang;new MutationObserver(()=>{const next=document.documentElement.lang;if(next!==last){last=next;refreshLists();if(picker.open)renderListPicker();if(search.open)fillFolderSearchFields();}}).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
 }
 
 function filtered(){
- const chosen=state.filters.list?listById(state.filters.list):null,members=chosen?new Set(chosen.exerciseIds):null;
  const q=state.filters.q.trim().toLowerCase();
- return state.exercises.filter(e=>(!members||members.has(String(e.id)))&&matchesMuscle(e,state.filters.muscle)&&(!state.filters.equipment||equipmentsOf(e).includes(state.filters.equipment))&&(!q||[e.name,fedbLocale(e)?.zh,e.large,e.detail,e.primary,e.secondary,e.description].join(' ').toLowerCase().includes(q))).sort((a,b)=>a.name.localeCompare(b.name,'zh-Hant'));
+ return state.exercises.filter(e=>matchesMuscle(e,state.filters.muscle)&&(!state.filters.equipment||equipmentsOf(e).includes(state.filters.equipment))&&(!q||[e.name,fedbLocale(e)?.zh,e.large,e.detail,e.primary,e.secondary,e.description].join(' ').toLowerCase().includes(q))).sort((a,b)=>a.name.localeCompare(b.name,'zh-Hant'));
 }
 function updateMobileSearchSummary(){}
 function collapseAfterChoosing(){
@@ -1662,7 +1767,7 @@ function saveExerciseForm(edit){
  if(extSource)obj.externalSource=extSource;
  Object.assign(obj,{large,detail,name,equipments,primary,secondary,primaryManual,secondaryManual,description:document.querySelector('#formDesc').value.trim(),primaryMuscles,secondaryMuscles,videoUrl:videoVal});
  if(!edit)state.exercises.push(obj);
- state.selectedId=obj.id;if(!edit)state.filters.list='';save();showPage('search');renderAll();toast(edit?'動作已修改，等待雲端確認':'動作已新增，等待雲端確認');
+ state.selectedId=obj.id;save();showPage('search');renderAll();toast(edit?'動作已修改，等待雲端確認':'動作已新增，等待雲端確認');
 }
 function openEdit(e){if(window.CloudTraining?.configured && !window.CloudTraining?.hasUser)return toast('請先登入才能編輯動作');showPage('add');renderForm(e)}
 let selectedRecordKeys=new Set();
@@ -1677,7 +1782,7 @@ function openExerciseFromRecord(eid,hid){
  const e=state.exercises.find(item=>String(item.id)===String(eid));
  if(!e)return toast('這筆紀錄所屬動作已不存在，無法跳轉');
  state.selectedId=e.id;
- state.filters.muscle='';state.filters.equipment='';state.filters.q='';state.filters.list='';chosenVisualMuscle='';
+ state.filters.muscle='';state.filters.equipment='';state.filters.q='';chosenVisualMuscle='';
  const keyword=document.querySelector('#keyword');if(keyword)keyword.value='';
  showPage('search');syncFilters();renderResults();renderDetail();
  requestAnimationFrame(()=>{
@@ -1852,7 +1957,12 @@ async function submitCatalogRestore(){const info=window._restoreInfo;if(!info)re
  try{const result=await window.CloudTraining.restorePersonalFromPublic({removeCustom:remove});if(result?.ok){document.querySelector('#restoreCatalogDialog').close();showPage('search');toast('動作已還原；所有訓練紀錄保留');}else toast(result?.error||'動作還原失敗');}finally{btn.disabled=false;}}
 
 /* 額外的唯讀肌群索引。僅篩選當前帳號已載入的動作，不向 Firebase 寫資料。 */
-let muscleSearchMode='visual', chosenVisualMuscle='';
+let muscleSearchMode='visual', chosenVisualMuscle='',visualMuscleTarget='main';
+const activeVisualMuscle=()=>visualMuscleTarget==='folder'?folderSearch?.muscle||'':chosenVisualMuscle;
+function openVisualMuscleMap(target){
+ const dlg=document.getElementById('muscleMapDialog');if(dlg.open)return;
+ visualMuscleTarget=target;dlg.showModal();renderVisualSearch();
+}
 // Coordinates are verified inside the corresponding PNG alpha masks (1536 × 1024 SVG viewBox).
 // id, target x, target y, label side, label baseline y
 const VISUAL_GUIDES=[
@@ -1961,8 +2071,8 @@ function renderMobileMuscleSearch(){
  }
  const open=document.querySelector('#openMuscleMap');
  stage.style.setProperty('--muscle-label-size',`${Math.max(15,parseFloat(getComputedStyle(open).fontSize)||0)}px`);
- svg.querySelectorAll('[data-muscle]').forEach(n=>n.classList.toggle('visual-active',n.dataset.muscle===chosenVisualMuscle));
- labels.querySelectorAll('button').forEach(n=>n.setAttribute('aria-pressed',String(n.dataset.mobileMuscle===chosenVisualMuscle)));
+ svg.querySelectorAll('[data-muscle]').forEach(n=>n.classList.toggle('visual-active',n.dataset.muscle===activeVisualMuscle()));
+ labels.querySelectorAll('button').forEach(n=>n.setAttribute('aria-pressed',String(n.dataset.mobileMuscle===activeVisualMuscle())));
  document.querySelectorAll('[data-muscle-side]').forEach(n=>{
   const active=n.dataset.muscleSide===mobileMuscleSide;
   n.setAttribute('aria-pressed',String(active));n.classList.toggle('primary',active);
@@ -1973,6 +2083,11 @@ MOBILE_MUSCLE_MEDIA.addEventListener('change',()=>renderVisualSearch());
 function selectVisualMuscle(id){
  if(!MUSCLES.some(m=>m.id===id))return;
  if(!document.querySelector('#muscleMapDialog')?.open)return;
+ if(visualMuscleTarget==='folder'){
+  if(!folderSearch||!document.getElementById('cfitListSearchDialog').open)return;
+  folderSearch.muscle=id;document.getElementById('cfitListSearchMuscle').value=id;
+  document.getElementById('cfitListSearchResults').scrollTop=0;renderFolderSearch();renderVisualSearch();return;
+ }
  chosenVisualMuscle=id;state.filters.muscle=id;syncFilters();renderVisualSearch();renderResults();
 }
 function renderVisualSearch(){
@@ -2091,19 +2206,19 @@ function renderVisualSearch(){
    svg.addEventListener('cfit-align-guides',alignGuidesToText);
   }
  }
- if(svg){svg.querySelectorAll('[data-muscle]').forEach(n=>n.classList.toggle('visual-active',n.dataset.muscle===chosenVisualMuscle));svg.querySelectorAll('[data-guide-label]').forEach(n=>n.classList.toggle('is-active',n.dataset.guideLabel===chosenVisualMuscle));}
+ if(svg){svg.querySelectorAll('[data-muscle]').forEach(n=>n.classList.toggle('visual-active',n.dataset.muscle===activeVisualMuscle()));svg.querySelectorAll('[data-guide-label]').forEach(n=>n.classList.toggle('is-active',n.dataset.guideLabel===activeVisualMuscle()));}
  updateChosenMuscleHint();
  if(svg)requestAnimationFrame(()=>{if(document.querySelector('#muscleMapDialog')?.open)svg.dispatchEvent(new Event('cfit-align-guides'));});
 }
 function updateChosenMuscleHint(){
- const chosen=MUSCLES.find(m=>m.id===chosenVisualMuscle);
+ const chosen=MUSCLES.find(m=>m.id===activeVisualMuscle());
  const label=document.querySelector('#visualChosenLabel');if(label)label.textContent=chosen?'目前選擇：'+chosen.label:'可點選人體上的肌群或名稱';
 }
-function showPage(page){if(page!=='lists')cancelListDrag?.();if(page==='history' && window.CloudTraining?.configured && !window.CloudTraining?.hasUser){toast('登入 Google 才能查看私人訓練紀錄');page='search';}if(page==='add' && window.CloudTraining?.configured && !window.CloudTraining?.hasUser){toast('請先登入才能新增個人動作');page='search';}if(page==='manage' && window.CloudTraining?.configured && !window.CloudTraining?.hasUser){toast('請先登入 Google 才能備份自己的紀錄');page='search';}state.page=page;document.querySelectorAll('.page').forEach(p=>p.classList.toggle('active',p.dataset.page===page));document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('active',t.dataset.page===page));if(page==='add'&&!document.querySelector('#formRoot .card'))renderForm();if(page==='history')renderOverview();if(page==='manage')renderManager();if(page==='lists')renderLists();if(page==='search')syncListFilter();}
-function renderAll(){syncFilters();renderResults();renderDetail();renderOverview();renderManager();renderVisualSearch();renderLists()}
+function showPage(page){if(page!=='lists'){cancelListDrag?.();closeFolderSearch();listEdit=null;}if(page==='history' && window.CloudTraining?.configured && !window.CloudTraining?.hasUser){toast('登入 Google 才能查看私人訓練紀錄');page='search';}if(page==='add' && window.CloudTraining?.configured && !window.CloudTraining?.hasUser){toast('請先登入才能新增個人動作');page='search';}if(page==='manage' && window.CloudTraining?.configured && !window.CloudTraining?.hasUser){toast('請先登入 Google 才能備份自己的紀錄');page='search';}state.page=page;document.querySelectorAll('.page').forEach(p=>p.classList.toggle('active',p.dataset.page===page));document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('active',t.dataset.page===page));if(page==='add'&&!document.querySelector('#formRoot .card'))renderForm();if(page==='history')renderOverview();if(page==='manage')renderManager();if(page==='lists')renderLists();}
+function renderAll(){syncFilters();renderResults();renderDetail();renderOverview();renderManager();renderVisualSearch();refreshLists()}
 const renderDetailOriginal=renderDetail;renderDetail=function(){renderDetailOriginal();const e=getSelected(),p=document.querySelector('#detailPanel');if(e&&p&&!p.hidden)renderThumbnailEditor(e,p);};
 window.StrengthApp={
- refreshThumbnails:()=>{syncListFilter();renderResults();renderDetail();renderLists();},
+ refreshThumbnails:()=>{renderResults();renderDetail();refreshLists();},
  refreshLists,
  systemGalleryIds:id=>systemGalleryReady?systemGallery({id}).map(x=>x.id):null,
   getExercises:()=>state.exercises,
@@ -2115,7 +2230,7 @@ function download(filename,text,type='application/json'){const a=document.create
 function exportData(){download(`肌力訓練備份_${new Date().toISOString().slice(0,10)}.json`,JSON.stringify({version:1,exportedAt:new Date().toISOString(),exercises:state.exercises},null,2));toast('備份檔已匯出')}
 function importData(file){const r=new FileReader();r.onload=()=>{try{const data=JSON.parse(r.result);if(!data||!Array.isArray(data.exercises))throw Error('格式錯誤');state.exercises=migrateExercises(data.exercises);state.selectedId=null;save();renderAll();toast('備份資料已匯入')}catch(e){alert('無法匯入：檔案格式不正確')}};r.readAsText(file)}
 
-document.addEventListener('DOMContentLoaded',()=>{load();const muscleMapDialog=document.querySelector('#muscleMapDialog');document.querySelector('#openMuscleMap').onclick=()=>{if(!muscleMapDialog.open){muscleMapDialog.showModal();renderVisualSearch();}};muscleMapDialog.querySelectorAll('[data-muscle-side]').forEach(b=>b.onclick=()=>{mobileMuscleSide=b.dataset.muscleSide;renderVisualSearch();});document.querySelector('#closeMuscleMap').onclick=()=>muscleMapDialog.close();muscleMapDialog.addEventListener('click',e=>{if(e.target!==muscleMapDialog)return;const b=muscleMapDialog.getBoundingClientRect();if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)muscleMapDialog.close();});document.querySelector('#visualIncludeSecondary').onchange=()=>{renderResults();renderVisualSearch()};document.querySelector('#equipmentFilter').onchange=e=>applyEquipmentFilter(e.target.value);document.querySelector('#muscleFilter').onchange=e=>{state.filters.muscle=e.target.value;chosenVisualMuscle=e.target.value;renderResults();renderVisualSearch()};document.querySelector('#keyword').oninput=e=>{state.filters.q=e.target.value;renderResults()};bindLists();document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>{if(t.dataset.page==='add')renderForm();showPage(t.dataset.page)});document.querySelectorAll('[data-export]').forEach(b=>b.onclick=exportData);document.querySelectorAll('[data-import]').forEach(b=>b.onclick=()=>document.querySelector('#importFile').click());document.querySelector('#importFile').onchange=e=>{if(e.target.files[0])importData(e.target.files[0]);e.target.value=''};document.querySelector('#resetData').onclick=()=>{if(window.CloudTraining?.configured)return toast('共用動作庫不可用 Excel 一鍵重設，避免恢復已刪除動作');if(confirm('這會用 Excel 原始資料取代目前紀錄；如果已登入且連線，這些變更也會同步到雲端。請先匯出 JSON 備份。確定嗎？')){state.exercises=migrateExercises(clone(INITIAL_DATA));state.selectedId=null;save();renderAll();toast('已還原 Excel 初始資料')}};document.querySelector('#recordEditForm').addEventListener('submit',event=>{event.preventDefault();saveRecordEditor();});
+document.addEventListener('DOMContentLoaded',()=>{load();const muscleMapDialog=document.querySelector('#muscleMapDialog');document.querySelector('#openMuscleMap').onclick=()=>openVisualMuscleMap('main');muscleMapDialog.addEventListener('close',()=>{if(!muscleMapDialog.open)visualMuscleTarget='main';});muscleMapDialog.querySelectorAll('[data-muscle-side]').forEach(b=>b.onclick=()=>{mobileMuscleSide=b.dataset.muscleSide;renderVisualSearch();});document.querySelector('#closeMuscleMap').onclick=()=>muscleMapDialog.close();muscleMapDialog.addEventListener('click',e=>{if(e.target!==muscleMapDialog)return;const b=muscleMapDialog.getBoundingClientRect();if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)muscleMapDialog.close();});document.querySelector('#visualIncludeSecondary').onchange=()=>{renderResults();renderVisualSearch();renderFolderSearch()};document.querySelector('#equipmentFilter').onchange=e=>applyEquipmentFilter(e.target.value);document.querySelector('#muscleFilter').onchange=e=>{state.filters.muscle=e.target.value;chosenVisualMuscle=e.target.value;renderResults();renderVisualSearch()};document.querySelector('#keyword').oninput=e=>{state.filters.q=e.target.value;renderResults()};bindLists();document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>{if(t.dataset.page==='add')renderForm();showPage(t.dataset.page)});document.querySelectorAll('[data-export]').forEach(b=>b.onclick=exportData);document.querySelectorAll('[data-import]').forEach(b=>b.onclick=()=>document.querySelector('#importFile').click());document.querySelector('#importFile').onchange=e=>{if(e.target.files[0])importData(e.target.files[0]);e.target.value=''};document.querySelector('#resetData').onclick=()=>{if(window.CloudTraining?.configured)return toast('共用動作庫不可用 Excel 一鍵重設，避免恢復已刪除動作');if(confirm('這會用 Excel 原始資料取代目前紀錄；如果已登入且連線，這些變更也會同步到雲端。請先匯出 JSON 備份。確定嗎？')){state.exercises=migrateExercises(clone(INITIAL_DATA));state.selectedId=null;save();renderAll();toast('已還原 Excel 初始資料')}};document.querySelector('#recordEditForm').addEventListener('submit',event=>{event.preventDefault();saveRecordEditor();});
 document.querySelector('#cancelRecordEdit').onclick=()=>document.querySelector('#recordEditDialog').close();const recordDialog=document.querySelector('#recordEditDialog');recordDialog.addEventListener('close',unlockRecordScroll);bindNativeReset(document.querySelector('#recordEditDate'),todayTaipei);bindNativeReset(document.querySelector('#recordEditTime'),recordTime);
 document.querySelector('#selectAllRecords').onclick=()=>{selectedRecordKeys=new Set(state.exercises.flatMap(e=>(e.history||[]).map(h=>recordKey(e.id,h.id))));renderOverview()};
 document.querySelector('#clearSelectedRecords').onclick=()=>{selectedRecordKeys.clear();renderOverview()};
@@ -2124,7 +2239,7 @@ document.querySelector('#restorePublicCatalog').onclick=openCatalogRestore;
 document.querySelector('#cancelCatalogRestore').onclick=()=>document.querySelector('#restoreCatalogDialog').close();
 document.querySelector('#confirmCatalogRestore').onclick=submitCatalogRestore;
 renderAll()});
-</script><script type="module" src="cloud-sync-fedb-v1.js?v=20261218-list-drag1"></script><script id="myfitlog-update-check">
+</script><script type="module" src="cloud-sync-fedb-v1.js?v=20261218-list-inline1"></script><script id="myfitlog-update-check">
 (function(){
 'use strict';
 const current=document.querySelector('meta[name="myfitlog-version"]').content;

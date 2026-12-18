@@ -59,12 +59,22 @@ async function mutateLists(operation){
   const i=lists.findIndex(x=>x.id===id),folder=lists[i];
   if(operation.type==='create'||operation.type==='edit'){
    const name=String(operation.name||'').trim(),icon=operation.icon;
-   if(!validListId(id)||!name||name.length>80||!listIcons.includes(icon))throw Error('清單名稱或圖示格式錯誤');
+   const changingName=operation.type==='create'||operation.name!==undefined,changingIcon=operation.type==='create'||operation.icon!==undefined;
+   if(!validListId(id)||(changingName&&(!name||name.length>80))||(changingIcon&&!listIcons.includes(icon)))throw Error('清單名稱或圖示格式錯誤');
    if(operation.type==='create'){
     if(folder)throw Error('清單已存在');
     if(lists.length>=100)throw Error('最多建立 100 個清單');
     lists.push({id,name,icon,exerciseIds:[]});
-   }else{if(!folder)throw Error('清單已不存在');folder.name=name;folder.icon=icon;}
+   }else{
+    if(!folder)throw Error('清單已不存在');
+    if(changingName)folder.name=name;
+    if(changingIcon)folder.icon=icon;
+    if(operation.removeExerciseIds!==undefined){
+     if(!Array.isArray(operation.removeExerciseIds)||!operation.removeExerciseIds.every(validThumbnailId))throw Error('動作格式錯誤');
+     const remove=new Set(operation.removeExerciseIds);
+     folder.exerciseIds=folder.exerciseIds.filter(id=>!remove.has(id));
+    }
+   }
   }else{
    if(!folder)throw Error('清單已不存在');
    if(operation.type==='delete')lists.splice(i,1);
