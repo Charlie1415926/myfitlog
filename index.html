@@ -1776,7 +1776,7 @@ const VISUAL_GUIDES=[
 ];
 // Same-size crops centred on the two original silhouettes. Keep the embedded masks intact.
 const MOBILE_MUSCLE_MEDIA=matchMedia('(max-width:650px)');
-const MOBILE_FRONT_TARGETS={shoulders:439,chest:380,biceps:449,obliques:398,forearms:504,abs:368,hip_flexors:380,quads:375};
+const MOBILE_FRONT_TARGETS={shoulders:[440,211],chest:[380,250],biceps:[449,302],obliques:[398,345],abs:[368,395],forearms:[515,435],hip_flexors:[380,501],quads:[375,640]};
 let mobileMuscleSide='front';
 let mobileMuscleView;
 function renderMobileMuscleSearch(){
@@ -1806,19 +1806,28 @@ function renderMobileMuscleSearch(){
   };
   const canvas=document.createElement('canvas');canvas.width=canvas.height=1;
   const ctx=canvas.getContext('2d',{willReadFrequently:true});
-  const mobileGuides=()=>VISUAL_GUIDES.filter(g=>g[3]===(mobileMuscleSide==='front'?'left':'right')).sort((a,b)=>a[2]-b[2]);
+  const mobileGuides=()=>VISUAL_GUIDES.filter(g=>g[3]===(mobileMuscleSide==='front'?'left':'right'))
+   .map(([id,x,y])=>[id,...(mobileMuscleSide==='front'?MOBILE_FRONT_TARGETS[id]:[x,y])]).sort((a,b)=>a[2]-b[2]);
   const align=()=>{
    if(!MOBILE_MUSCLE_MEDIA.matches||!stage.closest('dialog').open)return;
    const ctm=svg.getScreenCTM(),box=stage.getBoundingClientRect();
    if(!ctm||!box.width)return;
    lines.setAttribute('viewBox',`0 0 ${box.width} ${box.height}`);
-   lines.replaceChildren(...mobileGuides().flatMap(([id,x,y])=>{
+   const guides=mobileGuides().flatMap(([id,x,y])=>{
     const button=labels.querySelector(`[data-mobile-muscle="${id}"]`);if(!button)return [];
-    const target=new DOMPoint(mobileMuscleSide==='front'?MOBILE_FRONT_TARGETS[id]:x,y).matrixTransform(ctm);
-    const b=button.getBoundingClientRect(),tx=target.x-box.left,ty=target.y-box.top,bx=b.left-box.left+2,by=b.top+b.height/2-box.top;
-    const line=document.createElementNS(ns,'path');line.setAttribute('d',`M ${bx} ${by} H ${bx-6} L ${tx} ${ty}`);
+    const target=new DOMPoint(x,y).matrixTransform(ctm),b=button.getBoundingClientRect();
+    return [{id,tx:target.x-box.left,ty:target.y-box.top,bx:b.left-box.left+2,by:b.top+b.height/2-box.top}];
+   });
+   if(!guides.length){lines.replaceChildren();return;}
+   // Each leader leaves the silhouette horizontally. All diagonals run between
+   // the same two vertical rails, in the same top-to-bottom order at both ends.
+   // This prevents crossings at every width without moving the model.
+   const leftRail=Math.max(...guides.map(g=>g.tx))+2;
+   const rightRail=Math.min(...guides.map(g=>g.bx))-5;
+   lines.replaceChildren(...guides.flatMap(({id,tx,ty,bx,by})=>{
+    const line=document.createElementNS(ns,'path');line.setAttribute('d',`M ${tx} ${ty} H ${leftRail} L ${rightRail} ${by} H ${bx}`);
     line.dataset.mobileLeader=id;
-    const dot=document.createElementNS(ns,'circle');dot.setAttribute('cx',tx);dot.setAttribute('cy',ty);dot.setAttribute('r','2.8');
+    const dot=document.createElementNS(ns,'circle');dot.setAttribute('cx',tx);dot.setAttribute('cy',ty);dot.setAttribute('r','2.4');
     return [line,dot];
    }));
   };
