@@ -174,7 +174,7 @@ layout: null
 .history-day-entries{display:flex;flex-direction:column;gap:10px}
 .history-day-entry{display:grid;grid-template-columns:minmax(150px,.8fr) minmax(0,2fr) auto;align-items:start;gap:14px;padding:12px;background:#f8fafc;border:1px solid #edf0f5;border-radius:12px}
 .history-entry-title{font-weight:800;color:var(--brand);overflow-wrap:anywhere}
-.history-entry-category{font-size:12px;color:var(--muted);margin-top:3px}
+.history-entry-category{font-size:12px;color:var(--muted);margin-top:3px;overflow-wrap:anywhere}.history-entry-time{white-space:nowrap}
 .history-entry-content{white-space:pre-wrap;line-height:1.65;font-size:14px;overflow-wrap:anywhere}
 .rpe-control{display:inline-flex;align-items:center;gap:7px;white-space:nowrap;font-size:13px;font-weight:800;color:#475467}
 .rpe-input{width:70px;min-width:70px;padding:8px;border:1px solid #cbd5e1;border-radius:9px;background:#fff;font-weight:700;text-align:center}
@@ -1046,6 +1046,10 @@ function fedbDescription(e){const t=fedbLocale(e),original=nl(e.description||'�
 const LIST_ICON_KEYS=['arm','core','leg','yoga','brand'];
 const LIST_ICON_LABELS={arm:['手臂','Arms'],core:['腹部','Core'],leg:['腿部','Legs'],yoga:['瑜珈','Yoga'],brand:['其他','Other']};
 const listT=(zh,en)=>document.documentElement.lang==='en'?en:zh;
+function primaryTrainingSummary(e){
+ const labels=String(e?.primary||'').split(/[、,，]/).map(s=>s.trim()).filter(s=>s&&!/^(未設定|未填寫|not set|n\/a|—|-)$/i.test(s));
+ return [...new Set(labels.length?labels:muscleLabels(simplifyMuscleIds(e?.primaryMuscles)))].join('、')||listT('未設定','Not set');
+}
 const listIcon=(icon)=>'<svg class="cfit-list-icon" viewBox="0 0 64 64" aria-hidden="true"><use href="./assets/cfitlog-list-icons.svg?v=20261218-list1#'+(LIST_ICON_KEYS.includes(icon)?icon:'brand')+'"></use></svg>';
 let openListId='',listScope=null,listBusy=false,listPicker=null,listEdit=null,folderSearch=null,cancelListDrag=null,listClickGuardUntil=0;
 const listRows=()=>window.CloudTraining?.getLists?.()||[];
@@ -1091,7 +1095,7 @@ function renderLists(){
  const icons=edit?'<div class="cfit-icon-choices" id="cfitInlineIcons" '+(edit.iconsOpen?'':'hidden')+'>'+LIST_ICON_KEYS.map(key=>'<button type="button" class="btn cfit-inline-choice" data-inline-icon="'+key+'" aria-pressed="'+(key===edit.icon)+'">'+listIcon(key)+'<small>'+listT(...LIST_ICON_LABELS[key])+'</small></button>').join('')+'</div>':'';
  root.innerHTML='<div class="cfit-list-head"><button type="button" class="btn small" id="cfitListsBack">‹ '+listT('我的清單','My lists')+'</button>'+(edit?'':'<button type="button" class="btn small" id="cfitFolderEdit">'+listT('編輯清單','Edit list')+'</button>')+'</div><div class="cfit-folder-title">'+icon+'<div>'+name+'<span class="muted">'+listT(ids.length+' 個動作',ids.length+' exercises')+'</span></div></div>'+icons+toolbar+
   (ids.length?'<div class="cfit-folder-exercises">'+ids.map(eid=>{
-   const e=catalog.get(eid),desc='<span class="cfit-folder-exercise-copy"><strong>'+esc(e?.name||listT('動作已不存在','Exercise unavailable'))+'</strong>'+(e?'<small class="muted">'+esc(equipmentsOf(e).join('、'))+'</small>':'')+'</span>';
+   const e=catalog.get(eid),desc='<span class="cfit-folder-exercise-copy"><strong>'+esc(e?.name||listT('動作已不存在','Exercise unavailable'))+'</strong>'+(e?'<small class="muted">'+esc(primaryTrainingSummary(e))+'</small>':'')+'</span>';
    const thumbnail=e?exerciseThumb(e):'';
    const content=edit?'<div class="cfit-folder-exercise-link">'+thumbnail+desc+'</div>':'<button type="button" class="cfit-folder-exercise-link" data-list-exercise="'+esc(eid)+'" aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown" '+(!e?'disabled':'')+'>'+thumbnail+desc+'</button>';
    return '<div class="cfit-folder-exercise" data-list-card="'+esc(eid)+'">'+content+(edit?'<button class="btn small danger list-remove" type="button" data-list-remove="'+esc(eid)+'" aria-label="'+esc(listT('從清單移除','Remove from list')+(e?' · '+e.name:''))+'" title="'+listT('從清單移除','Remove from list')+'">×</button>':'')+'</div>';
@@ -1257,7 +1261,7 @@ function renderFolderSearch(){
  const q=search.q.trim().toLowerCase(),results=folder.exerciseIds.map(id=>lookup.get(id)).filter(e=>e&&listExerciseMatches(e,q)&&matchesMuscle(e,search.muscle)&&(!search.equipment||equipmentsOf(e).includes(search.equipment)));
  document.getElementById('cfitListSearchTotal').textContent=listT('找到 '+results.length+' 個動作',results.length+' exercises found');
  const root=document.getElementById('cfitListSearchResults');
- root.innerHTML=results.length?results.map(e=>'<button class="cfit-folder-match" type="button" data-list-match="'+esc(e.id)+'" aria-pressed="'+(String(e.id)===search.selected)+'">'+exerciseThumb(e)+'<span><strong>'+esc(e.name)+'</strong><small class="muted">'+esc(equipmentsOf(e).join('、'))+'</small></span></button>').join(''):'<div class="empty">'+listT('清單內沒有符合條件的動作','No matching exercises in this list.')+'</div>';
+ root.innerHTML=results.length?results.map(e=>'<button class="cfit-folder-match" type="button" data-list-match="'+esc(e.id)+'" aria-pressed="'+(String(e.id)===search.selected)+'">'+exerciseThumb(e)+'<span><strong>'+esc(e.name)+'</strong><small class="muted">'+esc(primaryTrainingSummary(e))+'</small></span></button>').join(''):'<div class="empty">'+listT('清單內沒有符合條件的動作','No matching exercises in this list.')+'</div>';
  const detail=document.getElementById('cfitListSearchPreview');
  function preview(){
   const e=results.find(x=>String(x.id)===search.selected);detail.hidden=!e;
@@ -1321,7 +1325,7 @@ function renderListPicker(){
  const members=new Set(folder.exerciseIds);
  const rows=state.exercises.filter(e=>!members.has(String(e.id))&&listExerciseMatches(e,q)&&(!equipment||equipmentsOf(e).includes(equipment))&&(!muscle||simplifyMuscleIds([...(e.primaryMuscles||[]),...(e.secondaryMuscles||[])]).includes(muscle))).sort((a,b)=>a.name.localeCompare(b.name,'zh-Hant'));
  const root=document.getElementById('cfitPickerResults');
- root.innerHTML=rows.length?rows.slice(0,listPicker.limit).map(e=>'<label class="cfit-picker-row"><input type="checkbox" data-picker-eid="'+esc(e.id)+'" '+(listPicker.checked.has(String(e.id))?'checked':'')+'>'+exerciseThumb(e)+'<span><strong>'+esc(e.name)+'</strong><small class="muted">'+esc(equipmentsOf(e).join('、'))+'</small></span></label>').join(''):'<div class="empty">'+listT('沒有符合條件且尚未加入的動作','No matching exercises to add')+'</div>';
+ root.innerHTML=rows.length?rows.slice(0,listPicker.limit).map(e=>'<label class="cfit-picker-row"><input type="checkbox" data-picker-eid="'+esc(e.id)+'" '+(listPicker.checked.has(String(e.id))?'checked':'')+'>'+exerciseThumb(e)+'<span><strong>'+esc(e.name)+'</strong><small class="muted">'+esc(primaryTrainingSummary(e))+'</small></span></label>').join(''):'<div class="empty">'+listT('沒有符合條件且尚未加入的動作','No matching exercises to add')+'</div>';
  root.querySelectorAll('[data-picker-eid]').forEach(b=>b.onchange=()=>{if(b.checked)listPicker.checked.add(b.dataset.pickerEid);else listPicker.checked.delete(b.dataset.pickerEid);updateListPickerCount();});
  const more=document.getElementById('cfitPickerMore');more.hidden=rows.length<=listPicker.limit;
  document.getElementById('cfitPickerTotal').textContent=listT('找到 '+rows.length+' 個動作',rows.length+' exercises found');
@@ -1934,7 +1938,7 @@ function renderOverview(){
  selectedRecordKeys=new Set([...selectedRecordKeys].filter(k=>allKeys.has(k)));
  root.innerHTML=dates.length?dates.map(date=>{
   const entries=orderedDayEntries(byDate.get(date));
-  return `<div class="history-day-card" data-date="${esc(date)}"><div class="history-day-header"><div class="date">${esc(date)}</div><span class="history-day-count">${entries.length} 筆訓練</span></div><div class="history-day-entries">${entries.map(({exercise:e,record:h},idx)=>`<div class="history-day-entry record-navigate" data-eid="${esc(e.id)}" data-hid="${esc(h.id)}" title="點擊查看動作說明"><label class="record-checkbox-cell" title="勾選此筆訓練紀錄"><input type="checkbox" aria-label="選擇 ${esc(e.name)} 的訓練紀錄" class="record-check" data-eid="${esc(e.id)}" data-hid="${esc(h.id)}" ${selectedRecordKeys.has(recordKey(e.id,h.id))?'checked':''}></label><div class="history-entry-name history-entry-with-thumb">${exerciseThumb(e)}<div class="history-entry-name-text"><span class="record-position">${String(idx+1).padStart(2,'0')}.</span> <button type="button" class="history-entry-title record-open-button" data-eid="${esc(e.id)}" data-hid="${esc(h.id)}" aria-label="查看 ${esc(e.name)} 的訓練紀錄">${esc(e.name)}</button><div class="history-entry-category">${esc(e.large)} / ${esc(e.detail)}${h.time?` · ${esc(h.time)}`:''}</div></div></div><div class="history-entry-content">${nl(h.content)}</div><span class="record-rpe-cell" data-eid="${esc(e.id)}" data-hid="${esc(h.id)}">${rpeField(h,'overview-rpe')}</span></div>`).join('')}</div></div>`;
+  return `<div class="history-day-card" data-date="${esc(date)}"><div class="history-day-header"><div class="date">${esc(date)}</div><span class="history-day-count">${entries.length} 筆訓練</span></div><div class="history-day-entries">${entries.map(({exercise:e,record:h},idx)=>`<div class="history-day-entry record-navigate" data-eid="${esc(e.id)}" data-hid="${esc(h.id)}" title="點擊查看動作說明"><label class="record-checkbox-cell" title="勾選此筆訓練紀錄"><input type="checkbox" aria-label="選擇 ${esc(e.name)} 的訓練紀錄" class="record-check" data-eid="${esc(e.id)}" data-hid="${esc(h.id)}" ${selectedRecordKeys.has(recordKey(e.id,h.id))?'checked':''}></label><div class="history-entry-name history-entry-with-thumb">${exerciseThumb(e)}<div class="history-entry-name-text"><span class="record-position">${String(idx+1).padStart(2,'0')}.</span> <button type="button" class="history-entry-title record-open-button" data-eid="${esc(e.id)}" data-hid="${esc(h.id)}" aria-label="查看 ${esc(e.name)} 的訓練紀錄">${esc(e.name)}</button><div class="history-entry-category"><span>${esc(primaryTrainingSummary(e))}</span>${h.time?` <span class="history-entry-time">· ${esc(h.time)}</span>`:''}</div></div></div><div class="history-entry-content">${nl(h.content)}</div><span class="record-rpe-cell" data-eid="${esc(e.id)}" data-hid="${esc(h.id)}">${rpeField(h,'overview-rpe')}</span></div>`).join('')}</div></div>`;
  }).join(''):'<div class="empty">尚無訓練紀錄</div>';
  root.querySelectorAll('.record-check').forEach(inp=>inp.onchange=()=>{const k=recordKey(inp.dataset.eid,inp.dataset.hid);if(inp.checked)selectedRecordKeys.add(k);else selectedRecordKeys.delete(k);updateRecordSelectionToolbar();});
  root.querySelectorAll('.record-edit-button').forEach(btn=>btn.onclick=()=>showRecordEditor(btn.dataset.eid,btn.dataset.hid));
