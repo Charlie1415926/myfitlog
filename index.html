@@ -1777,6 +1777,8 @@ const VISUAL_GUIDES=[
 // Same-size crops centred on the two original silhouettes. Keep the embedded masks intact.
 const MOBILE_MUSCLE_MEDIA=matchMedia('(max-width:650px)');
 const MOBILE_FRONT_TARGETS={shoulders:[440,211],chest:[380,250],biceps:[449,302],obliques:[398,345],abs:[368,395],forearms:[515,435],hip_flexors:[380,501],quads:[375,640]};
+// On the phone, show forearms above abs while keeping both dots on their muscles.
+const MOBILE_FRONT_ORDER=['shoulders','chest','biceps','obliques','forearms','abs','hip_flexors','quads'];
 let mobileMuscleSide='front';
 let mobileMuscleView;
 function renderMobileMuscleSearch(){
@@ -1807,7 +1809,7 @@ function renderMobileMuscleSearch(){
   const canvas=document.createElement('canvas');canvas.width=canvas.height=1;
   const ctx=canvas.getContext('2d',{willReadFrequently:true});
   const mobileGuides=()=>VISUAL_GUIDES.filter(g=>g[3]===(mobileMuscleSide==='front'?'left':'right'))
-   .map(([id,x,y])=>[id,...(mobileMuscleSide==='front'?MOBILE_FRONT_TARGETS[id]:[x,y])]).sort((a,b)=>a[2]-b[2]);
+   .map(([id,x,y])=>[id,...(mobileMuscleSide==='front'?MOBILE_FRONT_TARGETS[id]:[x,y])]).sort((a,b)=>mobileMuscleSide==='front'?MOBILE_FRONT_ORDER.indexOf(a[0])-MOBILE_FRONT_ORDER.indexOf(b[0]):a[2]-b[2]);
   const align=()=>{
    if(!MOBILE_MUSCLE_MEDIA.matches||!stage.closest('dialog').open)return;
    const ctm=svg.getScreenCTM(),box=stage.getBoundingClientRect();
@@ -1819,13 +1821,13 @@ function renderMobileMuscleSearch(){
     return [{id,tx:target.x-box.left,ty:target.y-box.top,bx:b.left-box.left+2,by:b.top+b.height/2-box.top}];
    });
    if(!guides.length){lines.replaceChildren();return;}
-   // Each leader leaves the silhouette horizontally. All diagonals run between
-   // the same two vertical rails, in the same top-to-bottom order at both ends.
-   // This prevents crossings at every width without moving the model.
-   const leftRail=Math.max(...guides.map(g=>g.tx))+2;
+   // Leave each dot diagonally. The abs leader passes below the forearms dot
+   // before the common rail so the swapped label rows don't cross.
+   const leftRail=Math.max(...guides.map(g=>g.tx))+6;
    const rightRail=Math.min(...guides.map(g=>g.bx))-5;
    lines.replaceChildren(...guides.flatMap(({id,tx,ty,bx,by})=>{
-    const line=document.createElementNS(ns,'path');line.setAttribute('d',`M ${tx} ${ty} H ${leftRail} L ${rightRail} ${by} H ${bx}`);
+    const railY=ty+(id==='abs'&&mobileMuscleSide==='front'?78*ctm.d:(leftRail-tx)*0.18);
+    const line=document.createElementNS(ns,'path');line.setAttribute('d',`M ${tx} ${ty} L ${leftRail} ${railY} L ${rightRail} ${by} H ${bx}`);
     line.dataset.mobileLeader=id;
     const dot=document.createElementNS(ns,'circle');dot.setAttribute('cx',tx);dot.setAttribute('cy',ty);dot.setAttribute('r','2.4');
     return [line,dot];
