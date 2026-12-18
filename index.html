@@ -816,6 +816,10 @@ html[data-theme=light] .cfit-list-icon{color:#6545d9}
  .cfit-folder-exercise{padding:8px}
  .cfit-folder-exercise-link{flex-direction:column;align-items:flex-start;justify-content:flex-start;gap:6px;width:100%;font-size:13px}
  .cfit-folder-exercise-link .exercise-thumb{flex-shrink:0}
+ .cfit-folder-exercise-link:has(.cfit-folder-exercise-copy>small){display:grid;grid-template-columns:auto minmax(0,1fr);align-items:start;align-content:start}
+ .cfit-folder-exercise-link:has(.cfit-folder-exercise-copy>small) .cfit-folder-exercise-copy{display:contents}
+ .cfit-folder-exercise-link .cfit-folder-exercise-copy>strong{grid-column:1/-1;grid-row:2}
+ .cfit-folder-exercise-link .cfit-folder-exercise-copy>small{grid-column:2;grid-row:1;align-self:center;margin:0}
  .cfit-folder-exercise .list-remove{width:36px;height:36px}
 }
 .cfit-list-dialog{width:min(600px,calc(100vw - 24px));max-height:calc(100dvh - 32px);overflow-y:auto;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px}
