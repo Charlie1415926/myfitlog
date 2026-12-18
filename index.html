@@ -1873,7 +1873,6 @@ function selectVisualMuscle(id){
  if(!MUSCLES.some(m=>m.id===id))return;
  if(!document.querySelector('#muscleMapDialog')?.open)return;
  chosenVisualMuscle=id;state.filters.muscle=id;syncFilters();renderVisualSearch();renderResults();
- document.querySelector('#muscleMapDialog').close();
 }
 function renderVisualSearch(){
  const root=document.querySelector('#visualMuscleDiagram');if(!root)return;
