@@ -9,7 +9,57 @@ const $ = q => document.querySelector(q);
 const cfg = window.FIREBASE_CONFIG || {};
 // Versioned URLs are changed only when the public snapshot is refreshed.
 const publicCatalogFiles = ["assets/public-catalog-5cbf0065ae7ed615-1.json", "assets/public-catalog-5cbf0065ae7ed615-2.json", "assets/public-catalog-5cbf0065ae7ed615-3.json", "assets/public-catalog-5cbf0065ae7ed615-4.json", "assets/public-catalog-5cbf0065ae7ed615-5.json", "assets/public-catalog-5cbf0065ae7ed615-6.json"];
-let publicCatalogRequest;
+let publicCatalogRequest,overlayManifestRequest,overlayBaseRequest;
+const OVERLAY_MODE='overlay-v3';
+const OVERLAY_MANIFEST='assets/catalog-storage-v3.json';
+let overlayMode=false,overlayBase=new Map();
+function stable(v){
+ if(Array.isArray(v))return v.map(stable);
+ if(v&&typeof v==='object')return Object.fromEntries(Object.keys(v).sort().map(k=>[k,stable(v[k])]));
+ return v;
+}
+const structurallySame=(a,b)=>JSON.stringify(stable(a))===JSON.stringify(stable(b));
+function normalizeDefinition(e){
+ if(!e)return e;
+ const row=withoutHistory(e);
+ return window.StrengthApp.normalizeCatalogExercise(row);
+}
+function sameDefinition(a,b){return structurallySame(normalizeDefinition(a),normalizeDefinition(b));}
+function overlayCatalog(base,overrides){
+ const out=new Map(base);
+ for(const [id,v] of overrides){if(v._cfitHidden===true)out.delete(id);else out.set(id,v);}
+ return out;
+}
+function overlayMutation(base,id,value){
+ if(value===null)return base.has(id)?{id,_cfitHidden:true}:null;
+ const row=withoutHistory({...value,id});
+ delete row._cfitHidden;
+ return base.has(id)&&sameDefinition(base.get(id),row)?null:row;
+}
+function effectivePersonalCatalog(){
+ const rows=merged(personal,pendingPersonal);
+ return overlayMode?overlayCatalog(overlayBase,rows):rows;
+}
+function getOverlayManifest(){
+ if(!overlayManifestRequest)overlayManifestRequest=fetch(new URL(OVERLAY_MANIFEST,import.meta.url),{credentials:'omit',cache:'no-store'}).then(async response=>{
+  if(!response.ok)throw Error('Overlay manifest HTTP '+response.status);
+  const m=await response.json();
+  if(m?.schema!==3||!Array.isArray(m.files)||!m.files.length||m.files.length>50||
+     new Set(m.files).size!==m.files.length||!m.files.every(f=>typeof f==='string'&&/^assets\/public-catalog-[a-f0-9]{16}-[1-9][0-9]*\.json$/.test(f))||
+     !Number.isSafeInteger(m.count)||m.count<=0||
+     !(m.enrollAfter===null||(typeof m.enrollAfter==='string'&&Number.isFinite(Date.parse(m.enrollAfter)))))throw Error('Invalid overlay manifest');
+  return m;
+ }).catch(e=>{overlayManifestRequest=undefined;throw e;});
+ return overlayManifestRequest;
+}
+async function getOverlayBase(){
+ const m=await getOverlayManifest();
+ if(!overlayBaseRequest)overlayBaseRequest=loadPublicFiles(m.files).then(rows=>{
+  if(rows.size!==m.count)throw Error('Overlay public catalog count mismatch');
+  return rows;
+ }).catch(e=>{overlayBaseRequest=undefined;throw e;});
+ return overlayBaseRequest;
+}
 const adminEmail = String(window.FIREBASE_ADMIN_EMAIL || '').trim().toLowerCase();
 const configured = Boolean(cfg.apiKey && cfg.projectId && cfg.appId && cfg.authDomain);
 const login = $('#googleLogin'), logout = $('#googleLogout');
@@ -122,7 +172,9 @@ function thumbnailListener(){
  const repaint=()=>window.StrengthApp?.refreshThumbnails?.();
  const apply=snap=>{
   if(!active())return;
-  confirmedSettings={privateInitialized:snap.docs.find(d=>d.id==='private-catalog-v2')?.data()?.initialized===true,recordsMigrated:snap.docs.find(d=>d.id==='migration')?.data()?.done===true};
+  const marker=snap.docs.find(d=>d.id==='private-catalog-v2');
+  confirmedSettings={privateInitialized:marker?.data()?.initialized===true,storageMode:marker?.data()?.mode,
+   markerPresent:!!marker,settingsEmpty:snap.empty,recordsMigrated:snap.docs.find(d=>d.id==='migration')?.data()?.done===true};
   const incoming=new Map(snap.docs.filter(d=>d.id.startsWith(thumbnailPrefix)).map(d=>[d.id.slice(thumbnailPrefix.length),normalizeGallery(d.data())]));
   const incomingLists=normalizeLists(snap.docs.find(d=>d.id===listDocId)?.data());
   const galleriesChanged=!thumbnailReady||incoming.size!==thumbnailOverrides.size||[...incoming].some(([id,v])=>!same(v,thumbnailOverrides.get(id)));
@@ -196,7 +248,7 @@ function roleUI(){
  document.body.classList.remove('cloud-viewer');
  if(login)login.hidden=!!user;if(logout)logout.hidden=!user;
  if(cloudUser)cloudUser.textContent=!user?'訪客（只讀公用動作）':
-   (user.displayName||user.email||'Google 使用者')+(isAdmin?' · 管理員（公用動作）':' · 獨立私人動作庫');
+   (user.displayName||user.email||'Google 使用者')+(isAdmin?' · 管理員（公用動作）':overlayMode?' · 共用動作庫（私人差異）':' · 獨立私人動作庫');
  const publish=$('#publishCatalog');if(publish)publish.hidden=!user||!isAdmin||catalogReady;
  const note=$('#currentUserUid');if(note){note.textContent='';note.hidden=true;}
 }
@@ -210,7 +262,7 @@ function publicExerciseMuscleCorrection(id,e){
 }
 function refresh(){
  const source=!user?merged(shared,pendingShared):
-   (isAdmin?(catalogReady?merged(shared,pendingShared):recovery):merged(personal,pendingPersonal));
+   (isAdmin?(catalogReady?merged(shared,pendingShared):recovery):effectivePersonalCatalog());
  const items=[...source].map(([id,e])=>({...copy(!user||isAdmin?publicExerciseMuscleCorrection(id,e):e),id,history:user&&recordsLoaded?effectiveRecord(id):[]}));
  window.StrengthApp.replaceExercises(items);
  if(!user)window.StrengthApp.showSearch();
@@ -223,9 +275,8 @@ function errorText(e){
  return e?.message||'未知錯誤';
 }
 function stopListeners(){generation++;clearTimeout(timer);for(const f of unsubs)try{f();}catch{}unsubs=[];}
-function getPublishedCatalog(){
- if(publicCatalogRequest)return publicCatalogRequest;
- publicCatalogRequest=Promise.all(publicCatalogFiles.map(async path=>{
+function loadPublicFiles(files){
+ return Promise.all(files.map(async path=>{
   const response=await fetch(new URL(path,import.meta.url),{credentials:'omit'});
   if(!response.ok)throw Error('Public catalog HTTP '+response.status);
   const rows=await response.json();
@@ -235,11 +286,14 @@ function getPublishedCatalog(){
   const catalog=new Map();
   for(const row of groups.flat()){
    if(!row||!validThumbnailId(row.id)||typeof row.name!=='string'||!row.name.trim()||catalog.has(row.id)
-      ||Object.hasOwn(row,'history')||Object.hasOwn(row,'rpe'))throw Error('Invalid public exercise');
+      ||Object.hasOwn(row,'history')||Object.hasOwn(row,'rpe')||Object.hasOwn(row,'_cfitHidden'))throw Error('Invalid public exercise');
    catalog.set(row.id,row);
   }
   return catalog;
- }).catch(error=>{publicCatalogRequest=undefined;throw error;});
+ });
+}
+function getPublishedCatalog(){
+ if(!publicCatalogRequest)publicCatalogRequest=loadPublicFiles(publicCatalogFiles).catch(error=>{publicCatalogRequest=undefined;throw error;});
  return publicCatalogRequest;
 }
 async function showGuestCatalog(g){
@@ -275,7 +329,7 @@ function personalListener(){
   if(snap.metadata.fromCache&&!personalLoaded)return;
   personal=new Map(snap.docs.map(d=>[d.id,{...d.data(),id:d.id}]));personalLoaded=true;
   refresh();
-  if(!snap.metadata.fromCache&&!writing&&!pendingPersonal.size)status('獨立私人動作庫已同步');
+  if(!snap.metadata.fromCache&&!writing&&!pendingPersonal.size)status(overlayMode?'共用動作庫與私人差異已同步':'獨立私人動作庫已同步');
  },e=>status('私人動作讀取失敗：'+errorText(e)));
  unsubs.push(unsub);
 }
@@ -312,12 +366,55 @@ async function migrateRecords(u,g){
  }
  await sdk.setDoc(marker,{done:true,source:'legacy-exercises',count:histories.length});
 }
+async function selectMemberStorage(u,g){
+ const uid=u.uid,active=()=>g===generation&&user?.uid===uid;
+ const marker=sdk.doc(sdk.db,'users',uid,'settings','private-catalog-v2');
+ let known=confirmedSettings;
+ if(!known){
+  const d=await sdk.getDocFromServer(marker);
+  known={privateInitialized:d.data()?.initialized===true,storageMode:d.data()?.mode,markerPresent:d.exists(),settingsEmpty:false};
+ }
+ if(!active())return false;
+ if(known.storageMode===OVERLAY_MODE){
+  if(!known.privateInitialized)throw Error('私人差異初始化標記不完整');
+  const base=await getOverlayBase();
+  if(!active())return false;
+  overlayBase=base;overlayMode=true;return true;
+ }
+ if(known.storageMode&&known.storageMode!=='snapshot-v2')throw Error('不支援的私人動作儲存版本');
+ if(known.markerPresent||!known.settingsEmpty||uid==='hqpzxoC5sbTOfuDdAfoKuWQGAHJ3')return false;
+ let manifest;
+ try{manifest=await getOverlayManifest();}catch(e){console.warn('Overlay enrollment unavailable',e);return false;}
+ // Existing accounts never move automatically. Only new accounts created after activation are eligible.
+ const created=Date.parse(u.metadata?.creationTime||'');
+ if(!manifest.enrollAfter||!Number.isFinite(created)||created<Date.parse(manifest.enrollAfter)||!active())return false;
+ const probes=await Promise.all(['personalExercises','overrides','exercises','records'].map(name=>
+  sdk.getDocsFromServer(sdk.query(sdk.collection(sdk.db,'users',uid,name),sdk.limit(1)))));
+ if(!active()||probes.some(d=>!d.empty))return false;
+ const base=await getOverlayBase();
+ if(!active())return false;
+ const migration=sdk.doc(sdk.db,'users',uid,'settings','migration');
+ const mode=await sdk.runTransaction(sdk.db,async tx=>{
+  if(!active())throw Error('帳號已變更');
+  const [m,h]=await Promise.all([tx.get(marker),tx.get(migration)]);
+  if(m.exists())return m.data()?.initialized===true&&m.data()?.mode===OVERLAY_MODE;
+  if(h.exists())return false;
+  tx.set(marker,{initialized:true,mode:OVERLAY_MODE,source:'shared-static-plus-private-differences',createdAt:new Date().toISOString()});
+  tx.set(migration,{done:true,source:'new-overlay-member'});
+  return true;
+ });
+ if(!active())return false;
+ if(mode){overlayBase=base;overlayMode=true;}
+ return mode;
+}
 async function initializePersonalCatalog(u,g){
  // The migration marker is the switch. The shared catalog is copied ONCE, not merged on every login.
  const uid=u.uid,marker=sdk.doc(sdk.db,'users',uid,'settings','private-catalog-v2');
  if(g!==generation||user?.uid!==uid||confirmedSettings?.privateInitialized)return;
  const marked=await sdk.getDocFromServer(marker);
- if(g!==generation||user?.uid!==uid||marked.data()?.initialized)return;
+ if(g!==generation||user?.uid!==uid)return;
+ if(marked.data()?.mode===OVERLAY_MODE)throw Error('私人儲存模式已更新，請重新整理');
+ if(marked.data()?.initialized)return;
  const [base,ov,existing,legacy]=await Promise.all([
   sdk.getDocsFromServer(sdk.collection(sdk.db,'catalog','exercises','items')),
   sdk.getDocsFromServer(sdk.collection(sdk.db,'users',uid,'overrides')),
@@ -356,7 +453,7 @@ async function legacyAdminPreview(u,g){
  if(recovery.size){refresh();status(`管理員舊版救援：讀取 ${recovery.size} 個動作。請先匯出備份再發布共用庫。`);}
 }
 async function loadSession(u){
- stopListeners();confirmedSettings=null;thumbnailOverrides.clear();exerciseLists=[];thumbnailReady=false;thumbnailError='';user=u;isAdmin=Boolean(u&&u.emailVerified===true&&u.providerData?.some(p=>p.providerId==='google.com')&&String(u.email||'').trim().toLowerCase()===adminEmail);
+ stopListeners();overlayMode=false;overlayBase=new Map();overlayManifestRequest=undefined;overlayBaseRequest=undefined;confirmedSettings=null;thumbnailOverrides.clear();exerciseLists=[];thumbnailReady=false;thumbnailError='';user=u;isAdmin=Boolean(u&&u.emailVerified===true&&u.providerData?.some(p=>p.providerId==='google.com')&&String(u.email||'').trim().toLowerCase()===adminEmail);
  catalogReady=false;publicLoaded=false;personalLoaded=false;recordsLoaded=false;
  shared=new Map();personal=new Map();records=new Map();recovery=new Map();
  pendingShared.clear();pendingPersonal.clear();pendingRecords.clear();writing=false;lastError=null;
@@ -375,10 +472,11 @@ async function loadSession(u){
    else status('共用動作庫尚未發布，管理員可先備份舊資料並發布');
   }else{
    if(!catalogReady)throw Error('管理員尚未發布共用動作庫，無法初始化會員私人動作');
-   await initializePersonalCatalog(u,g);if(g!==generation)return;
-   await migrateRecords(u,g);if(g!==generation)return;
+   const selected=await selectMemberStorage(u,g);if(g!==generation)return;
+   if(!selected){await initializePersonalCatalog(u,g);if(g!==generation)return;
+    await migrateRecords(u,g);if(g!==generation)return;}
    personalListener();recordListener();
-   status('私人動作庫已獨立建立，正在載入…');
+   status(overlayMode?'共用動作庫與私人差異正在載入…':'私人動作庫已獨立建立，正在載入…');
   }
   roleUI();refresh();
  }catch(e){if(g===generation)status('雲端載入失敗：'+errorText(e)+'。既有資料不會被清除。');}
@@ -418,14 +516,14 @@ async function seedFromAdmin(){
 function collectChanges(){
  if(!isReady())return;
  const live=new Map(window.StrengthApp.getExercises().map(e=>[key(e),e]));
- const source=isAdmin?merged(shared,pendingShared):merged(personal,pendingPersonal);
+ const source=isAdmin?merged(shared,pendingShared):effectivePersonalCatalog();
  const target=isAdmin?pendingShared:pendingPersonal;
  // Compare against what was displayed so an unrelated save cannot queue this correction for Firestore.
  for(const [id,e] of live){const next=withoutHistory(e),original=source.get(id);
    const displayed=isAdmin?publicExerciseMuscleCorrection(id,original):original;
-   if(!same(next,displayed))target.set(id,next);
+   if(overlayMode?(!sameDefinition(next,displayed)):(!same(next,displayed)))target.set(id,overlayMode?overlayMutation(overlayBase,id,next):next);
  }
- for(const id of source.keys())if(!live.has(id))target.set(id,null);
+ for(const id of source.keys())if(!live.has(id))target.set(id,overlayMode?overlayMutation(overlayBase,id,null):null);
  for(const [id,e] of live){const log=ownHistory(e),old=effectiveRecord(id);
   if(!same(log,old))pendingRecords.set(id,log.length?log:null);
  }
@@ -469,6 +567,7 @@ async function flush(){
 
 // Explicit public snapshot operations. These write ONLY personalExercises and never records.
 async function publicCatalogSnapshot(){
+ if(overlayMode)return new Map(overlayBase);
  const snap=await sdk.getDocsFromServer(sdk.collection(sdk.db,'catalog','exercises','items'));
  if(snap.empty)throw Error('公用動作庫目前沒有資料，為避免清空個人動作，已取消操作');
  return new Map(snap.docs.map(d=>[d.id,withoutHistory({...d.data(),id:d.id})]));
@@ -478,13 +577,14 @@ function memberOperationsAllowed(){
 }
 async function writePersonalMutations(changes){
  memberOperationsAllowed();
+ const uid=user.uid,g=generation;
  if(writing||pendingPersonal.size||pendingRecords.size||pendingShared.size){
   while(writing)await new Promise(r=>setTimeout(r,80));
   if(!await flush())throw Error('前一筆修改尚未同步，請先處理雲端同步狀態');
  }
- const uid=user.uid,g=generation;
+ if(g!==generation||user?.uid!==uid)throw Error('帳號已變更');
  // Keep local catalogs unchanged until confirmed server-side commit.
- const operations=[...changes];
+ const operations=[...changes].map(([id,val])=>[id,overlayMode?overlayMutation(overlayBase,id,val):val]);
  for(let i=0;i<operations.length;i+=150){
   const batch=sdk.writeBatch(sdk.db);
   for(const [id,val] of operations.slice(i,i+150)){
@@ -505,14 +605,19 @@ async function syncExerciseFromPublic(id,hint={}){
   const targetId=String(id);
   // Match exact document ID first; old imported copies can have a different ID.
   let candidate=null;
-  const snapshot=await sdk.getDocFromServer(sdk.doc(sdk.db,'catalog','exercises','items',targetId));
-  if(snapshot.exists())candidate={...snapshot.data(),id:targetId};
+  const g=generation;
+  if(overlayMode)candidate=overlayBase.get(targetId)||null;
+  else {const snapshot=await sdk.getDocFromServer(sdk.doc(sdk.db,'catalog','exercises','items',targetId));
+   if(snapshot.exists())candidate={...snapshot.data(),id:targetId};}
+  if(g!==generation)throw Error('帳號已變更');
   if(!candidate){
    const all=await publicCatalogSnapshot();
+   if(g!==generation)throw Error('帳號已變更');
+   const current=effectivePersonalCatalog();
    const norm=v=>String(v||'').trim().replace(/\s+/g,'').toLocaleLowerCase();
-   const name=norm(hint.name||personal.get(targetId)?.name);
-   const large=norm(hint.large||personal.get(targetId)?.large);
-   const detail=norm(hint.detail||personal.get(targetId)?.detail);
+   const name=norm(hint.name||current.get(targetId)?.name);
+   const large=norm(hint.large||current.get(targetId)?.large);
+   const detail=norm(hint.detail||current.get(targetId)?.detail);
    let matches=[...all.values()].filter(e=>norm(e.name)===name&&norm(e.large)===large&&norm(e.detail)===detail);
    if(!matches.length)matches=[...all.values()].filter(e=>norm(e.name)===name);
    if(matches.length!==1)throw Error(matches.length?'公用動作庫有多個同名動作，無法自動判斷要同步哪一個':'公用動作庫找不到對應動作，可能已被管理員刪除或更名');
@@ -527,15 +632,16 @@ async function syncExerciseFromPublic(id,hint={}){
  }catch(e){const message=errorText(e);status('同步單一動作失敗：'+message);return {ok:false,error:message};}
 }
 async function inspectPublicRestore(){
- try{memberOperationsAllowed();const pub=await publicCatalogSnapshot();const custom=[...personal.keys()].filter(id=>!pub.has(id));return {ok:true,publicCount:pub.size,personalCount:personal.size,customCount:custom.length};}
+ try{memberOperationsAllowed();const g=generation,pub=await publicCatalogSnapshot();if(g!==generation)throw Error('帳號已變更');const current=effectivePersonalCatalog();const custom=[...current.keys()].filter(id=>!pub.has(id));return {ok:true,publicCount:pub.size,personalCount:current.size,customCount:custom.length};}
  catch(e){return {ok:false,error:errorText(e)}}
 }
 async function restorePersonalFromPublic({removeCustom=false}={}){
  try{memberOperationsAllowed();
-  const pub=await publicCatalogSnapshot();
-  const changes=new Map();
-  for(const [id,e] of pub){if(!same(personal.get(id),e))changes.set(id,e);}
-  if(removeCustom)for(const id of personal.keys())if(!pub.has(id))changes.set(id,null);
+  const g=generation,pub=await publicCatalogSnapshot();
+  if(g!==generation)throw Error('帳號已變更');
+  const current=effectivePersonalCatalog(),changes=new Map();
+  for(const [id,e] of pub){if(overlayMode?!sameDefinition(current.get(id),e):!same(current.get(id),e))changes.set(id,e);}
+  if(removeCustom)for(const id of current.keys())if(!pub.has(id))changes.set(id,null);
   if(!changes.size){status('私人動作已與公用動作一致，無須更新；紀錄不變');return {ok:true,updated:0};}
   return await writePersonalMutations(changes);
  }catch(e){const message=errorText(e);status('還原私人動作失敗：'+message);return {ok:false,error:message};}
@@ -579,13 +685,13 @@ else{
  try{
   const v='12.19.0';
   const [{initializeApp},{getAuth,GoogleAuthProvider,signInWithPopup,signOut,onAuthStateChanged},
-   {getFirestore,doc,collection,getDocsFromServer,getDocFromServer,onSnapshot,writeBatch,setDoc,runTransaction}]=await Promise.all([
+   {getFirestore,doc,collection,getDocsFromServer,getDocFromServer,onSnapshot,writeBatch,setDoc,runTransaction,query,limit}]=await Promise.all([
    import(`https://www.gstatic.com/firebasejs/${v}/firebase-app.js`),
    import(`https://www.gstatic.com/firebasejs/${v}/firebase-auth.js`),
    import(`https://www.gstatic.com/firebasejs/${v}/firebase-firestore.js`)
   ]);
   const app=initializeApp(cfg),auth=getAuth(app),db=getFirestore(app);
-  sdk={db,auth,doc,collection,getDocsFromServer,getDocFromServer,onSnapshot,writeBatch,setDoc,runTransaction};
+  sdk={db,auth,doc,collection,getDocsFromServer,getDocFromServer,onSnapshot,writeBatch,setDoc,runTransaction,query,limit};
   login.onclick=async()=>{try{status('正在選擇 Google 帳號…');const provider=new GoogleAuthProvider();provider.setCustomParameters({prompt:'select_account'});await signInWithPopup(auth,provider);}catch(e){status('登入失敗：'+errorText(e));}};
   logout.onclick=async()=>{logout.disabled=true;try{
    while(writing)await new Promise(r=>setTimeout(r,100));
@@ -596,3 +702,4 @@ else{
   onAuthStateChanged(auth,loadSession,e=>{if(!user)void loadSession(null);else status('登入狀態異常：'+errorText(e));});
  }catch(e){void loadSession(null);console.error('Firebase 載入失敗',e);}
 }
+
