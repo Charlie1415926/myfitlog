@@ -694,8 +694,8 @@ html[data-theme] .preview-dark::before{content:"";position:absolute;inset:0;z-in
 html.record-drag-active,html.record-drag-active body{cursor:grabbing;overscroll-behavior:none}
 html.record-drag-active *{-webkit-user-select:none!important;user-select:none!important}
 #historyOverview .record-drag-origin{display:none!important}
-#historyOverview .record-drag-placeholder{box-sizing:border-box;display:grid;place-items:center;min-height:48px;border:2px dashed var(--brand);border-radius:14px;background:var(--soft);color:var(--brand2);font-weight:700;box-shadow:inset 0 0 16px var(--glass-spill);pointer-events:none}
-#historyOverview .record-drag-placeholder.drop-invalid{opacity:.45}
+#historyOverview .record-drag-placeholder,.cfit-folder-exercise.list-drag-slot{box-sizing:border-box;visibility:hidden;pointer-events:none}
+#recordDragPreview{display:contents}
 html[data-theme] .record-drag-ghost{position:fixed!important;z-index:2147483000!important;box-sizing:border-box;margin:0!important;pointer-events:none!important;opacity:1!important;transform-origin:center;border:1px solid var(--lamp-color)!important;box-shadow:0 18px 38px #0006,0 0 18px var(--glass-spill),inset 0 1px 0 var(--glass-top)!important;will-change:transform;cursor:grabbing}
 html[data-theme=dark] .record-drag-ghost{background:linear-gradient(145deg,#342419,#19191f)!important;color:var(--ink)}
 html[data-theme=light] .record-drag-ghost{background:linear-gradient(145deg,#fff,#e1dcff)!important;color:var(--ink)}
@@ -710,26 +710,26 @@ html[data-theme=light] .record-drag-ghost{background:linear-gradient(145deg,#fff
 @media(max-width:900px){.unified-search .result-list{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:600px){.unified-search .result-list{grid-template-columns:repeat(2,minmax(0,1fr));max-height: min(60vh,560px);gap:8px}.unified-search .result-list .result{padding:6px;gap:6px}.unified-search .result-list .result-name{font-size:13px}}
 </style><style id="cfitlog-thumbnail-fallback">.exercise-thumb .cfitlog-thumb-logo{color:#6545D9;opacity:1;pointer-events:none;width:40px;height:40px}html[data-theme=dark] .exercise-thumb .cfitlog-thumb-logo{color:#FF7900}.unified-search .result-list .exercise-thumb .cfitlog-thumb-logo{width:64%;height:64%;max-width:112px;max-height:112px}.exercise-thumb:has(.cfitlog-thumb-logo):not(:has(img)){background:transparent;border-color:transparent}.unified-search .result-list .exercise-thumb:has(.cfitlog-thumb-logo):not(:has(img)){background:transparent;border-color:transparent}.exercise-thumb:has(img) .cfitlog-thumb-logo{visibility:hidden}@media(max-width:600px){.exercise-thumb .cfitlog-thumb-logo{width:36px;height:36px}}</style><style id="cfitlog-thumbnail-image-fit">.exercise-thumb,.unified-search .result-list .exercise-thumb{background:transparent;border-color:transparent}.exercise-thumb img,.unified-search .result-list .exercise-thumb img{padding:0;background:transparent;object-fit:contain;object-position:center;width:100%;height:100%;max-width:none;max-height:none}</style><style id="cfitlog-history-thumbnails">
-#historyOverview .history-day-entry{position:relative;grid-template-columns:22px minmax(220px,1.05fr) minmax(0,1.65fr);gap:8px 14px;align-items:center;padding:12px}
-#historyOverview .record-checkbox-cell{grid-column:1;grid-row:1;align-self:center}
-#historyOverview .history-entry-with-thumb{grid-column:2;grid-row:1;display:flex;align-items:center;gap:10px;min-width:0}
-#historyOverview .history-entry-name-text{min-width:0;flex:1}
-#historyOverview .history-entry-with-thumb .exercise-thumb,.cfit-folder-exercise-link .exercise-thumb{width:88px;height:88px;flex:0 0 88px;pointer-events:none}
-#historyOverview .history-entry-with-thumb .cfitlog-thumb-logo,.cfit-folder-exercise-link .cfitlog-thumb-logo{width:68px;height:68px}
-#historyOverview .history-entry-with-thumb img{pointer-events:none;-webkit-user-drag:none}
-#historyOverview .history-entry-content{grid-column:3;grid-row:1;min-width:0;overflow-wrap:anywhere;padding-top:24px}
-#historyOverview .record-rpe-cell{position:absolute;top:9px;right:10px;grid-column:auto;grid-row:auto;justify-self:auto;white-space:nowrap}
-#historyOverview .record-position{display:block;margin:0;min-width:0;min-height:19px}
-#historyOverview .history-entry-title{display:block;width:100%;white-space:normal;overflow-wrap:anywhere}
+:is(#historyOverview,#recordDragPreview) .history-day-entry{position:relative;grid-template-columns:22px minmax(220px,1.05fr) minmax(0,1.65fr);gap:8px 14px;align-items:center;padding:12px}
+:is(#historyOverview,#recordDragPreview) .record-checkbox-cell{grid-column:1;grid-row:1;align-self:center}
+:is(#historyOverview,#recordDragPreview) .history-entry-with-thumb{grid-column:2;grid-row:1;display:flex;align-items:center;gap:10px;min-width:0}
+:is(#historyOverview,#recordDragPreview) .history-entry-name-text{min-width:0;flex:1}
+:is(#historyOverview,#recordDragPreview) .history-entry-with-thumb .exercise-thumb,.cfit-folder-exercise-link .exercise-thumb{width:88px;height:88px;flex:0 0 88px;pointer-events:none}
+:is(#historyOverview,#recordDragPreview) .history-entry-with-thumb .cfitlog-thumb-logo,.cfit-folder-exercise-link .cfitlog-thumb-logo{width:68px;height:68px}
+:is(#historyOverview,#recordDragPreview) .history-entry-with-thumb img{pointer-events:none;-webkit-user-drag:none}
+:is(#historyOverview,#recordDragPreview) .history-entry-content{grid-column:3;grid-row:1;min-width:0;overflow-wrap:anywhere;padding-top:24px}
+:is(#historyOverview,#recordDragPreview) .record-rpe-cell{position:absolute;top:9px;right:10px;grid-column:auto;grid-row:auto;justify-self:auto;white-space:nowrap}
+:is(#historyOverview,#recordDragPreview) .record-position{display:block;margin:0;min-width:0;min-height:19px}
+:is(#historyOverview,#recordDragPreview) .history-entry-title{display:block;width:100%;white-space:normal;overflow-wrap:anywhere}
 @media(max-width:760px){
-#historyOverview .history-day-entry{grid-template-columns:20px minmax(0,1fr);gap:6px 8px;padding:10px 10px 10px 8px}
-#historyOverview .record-checkbox-cell{grid-column:1;grid-row:1;align-self:center}
-#historyOverview .history-entry-with-thumb{grid-column:2;grid-row:1;gap:9px;padding-right:0}
-#historyOverview .history-entry-with-thumb .exercise-thumb,.cfit-folder-exercise-link .exercise-thumb{width:72px;height:72px;flex-basis:72px}
-#historyOverview .history-entry-with-thumb .cfitlog-thumb-logo,.cfit-folder-exercise-link .cfitlog-thumb-logo{width:56px;height:56px}
-#historyOverview .history-entry-content{grid-column:1/-1;grid-row:2;padding-top:0}
-#historyOverview .history-entry-name-text{align-self:stretch;display:flex;flex-direction:column;justify-content:center}
-#historyOverview .record-position{min-height:25px}
+:is(#historyOverview,#recordDragPreview) .history-day-entry{grid-template-columns:20px minmax(0,1fr);gap:6px 8px;padding:10px 10px 10px 8px}
+:is(#historyOverview,#recordDragPreview) .record-checkbox-cell{grid-column:1;grid-row:1;align-self:center}
+:is(#historyOverview,#recordDragPreview) .history-entry-with-thumb{grid-column:2;grid-row:1;gap:9px;padding-right:0}
+:is(#historyOverview,#recordDragPreview) .history-entry-with-thumb .exercise-thumb,.cfit-folder-exercise-link .exercise-thumb{width:72px;height:72px;flex-basis:72px}
+:is(#historyOverview,#recordDragPreview) .history-entry-with-thumb .cfitlog-thumb-logo,.cfit-folder-exercise-link .cfitlog-thumb-logo{width:56px;height:56px}
+:is(#historyOverview,#recordDragPreview) .history-entry-content{grid-column:1/-1;grid-row:2;padding-top:0}
+:is(#historyOverview,#recordDragPreview) .history-entry-name-text{align-self:stretch;display:flex;flex-direction:column;justify-content:center}
+:is(#historyOverview,#recordDragPreview) .record-position{min-height:25px}
 }
 #exerciseHistoryDialog{box-sizing:border-box;width:min(720px,calc(100% - 24px));max-height:calc(100vh - 32px);max-height:calc(100dvh - 32px);padding:0 14px 14px;overflow:auto;overscroll-behavior:contain}
 #exerciseHistoryDialog .exercise-history-dialog-head{position:sticky;top:0;z-index:2;display:flex;align-items:flex-start;justify-content:space-between;gap:12px;background:var(--card);padding:14px 0 10px;margin-bottom:8px;border-bottom:1px solid var(--line)}
@@ -811,8 +811,6 @@ html[data-theme=light] .cfit-list-icon{color:#6545d9}
 .cfit-folder-exercise-link small,.cfit-picker-row small{display:block;margin-top:3px}
 .cfit-folder-exercise .list-remove{position:absolute;right:5px;top:5px;box-sizing:border-box;width:34px;height:34px;padding:0}
 .cfit-folder-exercise.list-drag-origin{display:none}
-.cfit-folder-exercise.list-drag-slot{border:2px dashed var(--brand);background:var(--soft);pointer-events:none}
-.cfit-folder-exercise.list-drag-slot.drop-invalid{opacity:.4}
 @media(max-width:650px),(hover:none) and (pointer:coarse){
  .cfit-folder-exercises{grid-template-columns:repeat(2,minmax(0,1fr))}
  .cfit-folder-exercise{padding:8px}
@@ -1722,7 +1720,7 @@ function enableRecordDragging(root){
    suppressUntil=Date.now()+650;
    const before=d.placeholder.nextElementSibling,after=d.placeholder.previousElementSibling;
    const target=before||after,insertAfter=!before;
-   d.ghost.remove();d.placeholder.remove();d.row.classList.remove('record-drag-origin');
+   d.preview.remove();d.placeholder.remove();d.row.classList.remove('record-drag-origin');
    d.parent.insertBefore(d.row,d.originalNext&&d.originalNext.parentNode===d.parent?d.originalNext:null);
    renumber(d.parent);document.documentElement.classList.remove('record-drag-active');
    if(commit&&target&&target!==d.row&&target.classList.contains('history-day-entry'))persistRecordOrder(d.date,d.from,key(target),insertAfter);
@@ -1732,7 +1730,7 @@ function enableRecordDragging(root){
  cancelOverviewDrag=()=>finish(false);
  function position(){
   const d=drag;if(!d?.active)return;
-  d.ghost.style.transform='translate3d('+(d.x-d.startX)+'px,'+(d.y-d.startY)+'px,0) scale(1.025)';
+  d.ghost.style.transform='translate3d('+(d.x-d.startX)+'px,'+(d.y-d.startY)+'px,0)';
   const bounds=d.parent.getBoundingClientRect();
   if(d.x<bounds.left-45||d.x>bounds.right+45||d.y<bounds.top-55||d.y>bounds.bottom+55){d.valid=false;d.placeholder.classList.add('drop-invalid');return;}
   d.valid=true;d.placeholder.classList.remove('drop-invalid');
@@ -1752,7 +1750,8 @@ function enableRecordDragging(root){
   d.active=true;window.getSelection()?.removeAllRanges();document.documentElement.classList.add('record-drag-active');
   const rect=d.row.getBoundingClientRect(),ghost=d.row.cloneNode(true);ghost.classList.add('record-drag-ghost');ghost.setAttribute('aria-hidden','true');ghost.inert=true;ghost.removeAttribute('title');
   Object.assign(ghost.style,{left:rect.left+'px',top:rect.top+'px',width:rect.width+'px',height:rect.height+'px'});
-  d.ghost=ghost;document.body.append(ghost);
+  const preview=document.createElement('div');preview.id='recordDragPreview';preview.setAttribute('aria-hidden','true');
+  preview.append(ghost);document.body.append(preview);d.preview=preview;d.ghost=ghost;
   const ph=document.createElement('div');ph.className='record-drag-placeholder';ph.style.height=rect.height+'px';d.placeholder=ph;d.parent.insertBefore(ph,d.row);d.row.classList.add('record-drag-origin');d.valid=true;renumber(d.parent);position();d.frame=requestAnimationFrame(tick);
   if(d.type==='touch'&&navigator.vibrate)navigator.vibrate(15);
  }
