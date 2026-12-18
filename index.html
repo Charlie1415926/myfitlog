@@ -2232,6 +2232,7 @@ window.StrengthApp={
   getExercises:()=>state.exercises,
   showSearch:()=>showPage('search'),
   initialExercises:()=>migrateExercises(clone(INITIAL_DATA)),
+  normalizeCatalogExercise:e=>migrateExercises([clone(e)])[0],
   replaceExercises:items=>{state.exercises=migrateExercises(clone(items||[]));if(!state.exercises.some(e=>e.id===state.selectedId))state.selectedId=null;renderAll()}
 };
 function download(filename,text,type='application/json'){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
@@ -2247,7 +2248,7 @@ document.querySelector('#restorePublicCatalog').onclick=openCatalogRestore;
 document.querySelector('#cancelCatalogRestore').onclick=()=>document.querySelector('#restoreCatalogDialog').close();
 document.querySelector('#confirmCatalogRestore').onclick=submitCatalogRestore;
 renderAll()});
-</script><script type="module" src="cloud-sync-fedb-v1.js?v=20261218-public-static1"></script><script id="myfitlog-update-check">
+</script><script type="module" src="cloud-sync-fedb-v1.js?v=20261218-overlay-reader1"></script><script id="myfitlog-update-check">
 (function(){
 'use strict';
 const current=document.querySelector('meta[name="myfitlog-version"]').content;
