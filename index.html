@@ -839,6 +839,29 @@ html[data-theme=light] .cfit-list-icon{color:#6545d9}
 .muscle-map-dialog .visual-map-hint{font-size:13px;margin-top:10px;text-align:center}
 .muscle-map-dialog #closeMuscleMap{min-width:36px;min-height:36px;font-size:20px;line-height:1}
 @media(max-width:440px){.visual-map-toolbar .visual-toggle{margin-left:0;gap:5px;font-size:12px}.visual-map-toolbar{gap:6px}.muscle-map-dialog{padding:10px}}
+.mobile-muscle-controls,.mobile-muscle-stage{display:none}
+@media(max-width:650px){
+ .muscle-map-dialog{width:calc(100vw - 16px);padding:8px 10px;overflow-x:hidden;scrollbar-gutter:stable}
+ .muscle-map-dialog #closeMuscleMap{min-width:44px;min-height:44px}
+ .muscle-map-dialog #visualMuscleDiagram{display:none}
+ .mobile-muscle-controls{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 6px}
+ .mobile-muscle-controls .btn{min-height:44px;font-size:15px}
+ .mobile-muscle-controls [aria-pressed=true]{color:var(--brand);border-color:var(--brand);background:var(--soft)}
+ .mobile-muscle-stage{position:relative;display:grid;grid-template-columns:minmax(0,54fr) minmax(0,46fr);height:440px;isolation:isolate}
+ .mobile-muscle-model{display:flex;align-items:center;min-width:0;min-height:0;height:440px}
+ .mobile-muscle-model svg{display:block;width:100%;height:100%;overflow:hidden}
+ .mobile-muscle-model .muscle{fill:transparent!important;stroke:none!important;pointer-events:none}
+ .mobile-muscle-model .muscle.visual-active{fill:#e6333b!important}
+ .mobile-muscle-lines{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:1;color:var(--brand)}
+ .mobile-muscle-lines path{fill:none;stroke:currentColor;stroke-width:1.35;stroke-linecap:round;stroke-linejoin:round}
+ .mobile-muscle-lines circle{fill:currentColor;stroke:var(--card);stroke-width:1}
+ .mobile-muscle-labels{display:grid;grid-template-rows:repeat(10,44px);min-width:0;z-index:2}
+ .mobile-muscle-labels[data-side=front]>:first-child{grid-row:2}
+ .mobile-muscle-label{width:100%;min-height:44px;min-width:0;padding:0 2px 0 5px;border:0;border-radius:6px;background:transparent;color:var(--ink);text-align:left;line-height:1.12;font-size:var(--muscle-label-size,15px);font-weight:700;overflow-wrap:anywhere}
+ .mobile-muscle-label[aria-pressed=true]{color:var(--brand);background:var(--soft)}
+ .mobile-muscle-label:focus-visible{outline:2px solid var(--brand);outline-offset:-2px}
+ .muscle-map-dialog .visual-map-hint{line-height:1.2;height:32px;margin:4px 0 0;display:grid;place-items:center}
+}
 .tabs{width:min(410px,calc(100vw - 20px));max-width:410px}
 .unified-search .filter-row{grid-template-columns:repeat(4,minmax(0,1fr))}
 @media(max-width:950px){.unified-search .filter-row{grid-template-columns:repeat(2,minmax(0,1fr))}.unified-search .filter-row .field:last-child{grid-column:auto}}
@@ -860,6 +883,15 @@ html[data-theme=light] .cfit-list-icon{color:#6545d9}
  <dialog class="cfit-list-dialog muscle-map-dialog" id="muscleMapDialog" aria-labelledby="muscleMapHeading">
   <div class="cfit-list-dialog-head"><h3 id="muscleMapHeading">肌群圖查找</h3><button type="button" class="btn small" id="closeMuscleMap" aria-label="關閉" autofocus>×</button></div>
   <div class="visual-diagram" id="visualMuscleDiagram" aria-label="前後人體 18 肌群選取圖"></div>
+  <div class="mobile-muscle-controls" role="group" aria-label="人體視角">
+   <button type="button" class="btn" data-muscle-side="front" aria-controls="mobileMuscleStage" aria-pressed="true">正面</button>
+   <button type="button" class="btn" data-muscle-side="back" aria-controls="mobileMuscleStage" aria-pressed="false">背面</button>
+  </div>
+  <div class="mobile-muscle-stage" id="mobileMuscleStage">
+   <div class="mobile-muscle-model"></div>
+   <div class="mobile-muscle-labels"></div>
+   <svg class="mobile-muscle-lines" aria-hidden="true"></svg>
+  </div>
   <div class="visual-map-hint muted" id="visualChosenLabel">可點選人體上的肌群或名稱</div>
  </dialog>
  <div class="result-strip"><div class="count" id="resultCount"></div><div class="result-list" id="resultList"></div></div>
@@ -1743,6 +1775,94 @@ const VISUAL_GUIDES=[
  ['hamstrings',1141,628,'right',765],
  ['calves',1140,826,'right',850]
 ];
+// Same-size crops centred on the two original silhouettes. Keep the embedded masks intact.
+const MOBILE_MUSCLE_MEDIA=matchMedia('(max-width:650px)');
+const MOBILE_FRONT_TARGETS={shoulders:439,chest:380,biceps:449,obliques:398,forearms:504,abs:368,hip_flexors:380,quads:375};
+let mobileMuscleSide='front';
+let mobileMuscleView;
+function renderMobileMuscleSearch(){
+ const stage=document.querySelector('.mobile-muscle-stage');
+ if(!mobileMuscleView){
+  const svg=createMuscleModel();
+  svg.setAttribute('class','mobile-body');
+  svg.removeAttribute('aria-label');
+  svg.setAttribute('aria-hidden','true');
+  svg.querySelectorAll('[id]').forEach(n=>n.id='mobile-'+n.id);
+  svg.querySelectorAll('[mask]').forEach(n=>n.setAttribute('mask',n.getAttribute('mask').replace('url(#','url(#mobile-')));
+  svg.querySelectorAll('[data-muscle]').forEach(n=>n.classList.remove('primary','secondary'));
+  stage.querySelector('.mobile-muscle-model').appendChild(svg);
+  const labels=stage.querySelector('.mobile-muscle-labels');
+  const lines=stage.querySelector('.mobile-muscle-lines');
+  const ns='http://www.w3.org/2000/svg';
+  const images=new Map();
+  const loadMask=id=>{
+   if(!images.has(id)){
+    const src=svg.querySelector('#mobile-muscle-mask-'+id+' image')?.getAttribute('href');
+    images.set(id,new Promise(resolve=>{
+     if(!src){resolve(null);return;}
+     const img=new Image();img.onload=()=>resolve(img);img.onerror=()=>resolve(null);img.src=src;
+    }));
+   }
+   return images.get(id);
+  };
+  const canvas=document.createElement('canvas');canvas.width=canvas.height=1;
+  const ctx=canvas.getContext('2d',{willReadFrequently:true});
+  const mobileGuides=()=>VISUAL_GUIDES.filter(g=>g[3]===(mobileMuscleSide==='front'?'left':'right')).sort((a,b)=>a[2]-b[2]);
+  const align=()=>{
+   if(!MOBILE_MUSCLE_MEDIA.matches||!stage.closest('dialog').open)return;
+   const ctm=svg.getScreenCTM(),box=stage.getBoundingClientRect();
+   if(!ctm||!box.width)return;
+   lines.setAttribute('viewBox',`0 0 ${box.width} ${box.height}`);
+   lines.replaceChildren(...mobileGuides().flatMap(([id,x,y])=>{
+    const button=labels.querySelector(`[data-mobile-muscle="${id}"]`);if(!button)return [];
+    const target=new DOMPoint(mobileMuscleSide==='front'?MOBILE_FRONT_TARGETS[id]:x,y).matrixTransform(ctm);
+    const b=button.getBoundingClientRect(),tx=target.x-box.left,ty=target.y-box.top,bx=b.left-box.left+2,by=b.top+b.height/2-box.top;
+    const line=document.createElementNS(ns,'path');line.setAttribute('d',`M ${bx} ${by} H ${bx-6} L ${tx} ${ty}`);
+    line.dataset.mobileLeader=id;
+    const dot=document.createElementNS(ns,'circle');dot.setAttribute('cx',tx);dot.setAttribute('cy',ty);dot.setAttribute('r','2.8');
+    return [line,dot];
+   }));
+  };
+  svg.addEventListener('click',async e=>{
+   const ctm=svg.getScreenCTM();if(!ctm||!ctx)return;
+   const p=new DOMPoint(e.clientX,e.clientY).matrixTransform(ctm.inverse());
+   const side=mobileMuscleSide;
+   for(const [id] of [...mobileGuides()].reverse()){
+    const img=await loadMask(id);
+    if(side!==mobileMuscleSide||!stage.closest('dialog').open)return;
+    if(!img)continue;
+    ctx.clearRect(0,0,1,1);
+    ctx.drawImage(img,Math.floor(p.x),Math.floor(p.y),1,1,0,0,1,1);
+    if(ctx.getImageData(0,0,1,1).data[3]>90){selectVisualMuscle(id);return;}
+   }
+  });
+  new ResizeObserver(align).observe(stage);
+  mobileMuscleView={svg,labels,mobileGuides,align,shown:null};
+ }
+ const {svg,labels,mobileGuides,align}=mobileMuscleView;
+ if(mobileMuscleView.shown!==mobileMuscleSide){
+  mobileMuscleView.shown=mobileMuscleSide;
+  labels.dataset.side=mobileMuscleSide;
+  svg.setAttribute('viewBox',mobileMuscleSide==='front'?'74 0 540 1018':'801 0 540 1018');
+  labels.replaceChildren(...mobileGuides().map(([id])=>{
+   const label=MUSCLES.find(m=>m.id===id).label;
+   const b=document.createElement('button');b.type='button';b.className='mobile-muscle-label';
+   b.dataset.mobileMuscle=id;b.textContent=label;b.setAttribute('aria-label','查詢'+label+'動作');
+   b.onclick=()=>selectVisualMuscle(id);
+   return b;
+  }));
+ }
+ const open=document.querySelector('#openMuscleMap');
+ stage.style.setProperty('--muscle-label-size',`${Math.max(15,parseFloat(getComputedStyle(open).fontSize)||0)}px`);
+ svg.querySelectorAll('[data-muscle]').forEach(n=>n.classList.toggle('visual-active',n.dataset.muscle===chosenVisualMuscle));
+ labels.querySelectorAll('button').forEach(n=>n.setAttribute('aria-pressed',String(n.dataset.mobileMuscle===chosenVisualMuscle)));
+ document.querySelectorAll('[data-muscle-side]').forEach(n=>{
+  const active=n.dataset.muscleSide===mobileMuscleSide;
+  n.setAttribute('aria-pressed',String(active));n.classList.toggle('primary',active);
+ });
+ align();
+}
+MOBILE_MUSCLE_MEDIA.addEventListener('change',()=>renderVisualSearch());
 function selectVisualMuscle(id){
  if(!MUSCLES.some(m=>m.id===id))return;
  if(!document.querySelector('#muscleMapDialog')?.open)return;
@@ -1753,6 +1873,7 @@ function renderVisualSearch(){
  const root=document.querySelector('#visualMuscleDiagram');if(!root)return;
  const clear=document.querySelector('#clearMuscleSelection');if(clear)clear.hidden=!chosenVisualMuscle;
  if(!document.querySelector('#muscleMapDialog')?.open)return;
+ if(MOBILE_MUSCLE_MEDIA.matches){renderMobileMuscleSearch();updateChosenMuscleHint();return;}
  let svg=root.querySelector('svg');
  if(!svg){
   const source=createMuscleModel();
@@ -1866,9 +1987,12 @@ function renderVisualSearch(){
   }
  }
  if(svg){svg.querySelectorAll('[data-muscle]').forEach(n=>n.classList.toggle('visual-active',n.dataset.muscle===chosenVisualMuscle));svg.querySelectorAll('[data-guide-label]').forEach(n=>n.classList.toggle('is-active',n.dataset.guideLabel===chosenVisualMuscle));}
+ updateChosenMuscleHint();
+ if(svg)requestAnimationFrame(()=>{if(document.querySelector('#muscleMapDialog')?.open)svg.dispatchEvent(new Event('cfit-align-guides'));});
+}
+function updateChosenMuscleHint(){
  const chosen=MUSCLES.find(m=>m.id===chosenVisualMuscle);
  const label=document.querySelector('#visualChosenLabel');if(label)label.textContent=chosen?'目前選擇：'+chosen.label:'可點選人體上的肌群或名稱';
- if(svg)requestAnimationFrame(()=>{if(document.querySelector('#muscleMapDialog')?.open)svg.dispatchEvent(new Event('cfit-align-guides'));});
 }
 function showPage(page){if(page==='history' && window.CloudTraining?.configured && !window.CloudTraining?.hasUser){toast('登入 Google 才能查看私人訓練紀錄');page='search';}if(page==='add' && window.CloudTraining?.configured && !window.CloudTraining?.hasUser){toast('請先登入才能新增個人動作');page='search';}if(page==='manage' && window.CloudTraining?.configured && !window.CloudTraining?.hasUser){toast('請先登入 Google 才能備份自己的紀錄');page='search';}state.page=page;document.querySelectorAll('.page').forEach(p=>p.classList.toggle('active',p.dataset.page===page));document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('active',t.dataset.page===page));if(page==='add'&&!document.querySelector('#formRoot .card'))renderForm();if(page==='history')renderOverview();if(page==='manage')renderManager();if(page==='lists')renderLists();if(page==='search')syncListFilter();}
 function renderAll(){syncFilters();renderResults();renderDetail();renderOverview();renderManager();renderVisualSearch();renderLists()}
@@ -1886,7 +2010,7 @@ function download(filename,text,type='application/json'){const a=document.create
 function exportData(){download(`肌力訓練備份_${new Date().toISOString().slice(0,10)}.json`,JSON.stringify({version:1,exportedAt:new Date().toISOString(),exercises:state.exercises},null,2));toast('備份檔已匯出')}
 function importData(file){const r=new FileReader();r.onload=()=>{try{const data=JSON.parse(r.result);if(!data||!Array.isArray(data.exercises))throw Error('格式錯誤');state.exercises=migrateExercises(data.exercises);state.selectedId=null;save();renderAll();toast('備份資料已匯入')}catch(e){alert('無法匯入：檔案格式不正確')}};r.readAsText(file)}
 
-document.addEventListener('DOMContentLoaded',()=>{load();const muscleMapDialog=document.querySelector('#muscleMapDialog');document.querySelector('#openMuscleMap').onclick=()=>{if(!muscleMapDialog.open){muscleMapDialog.showModal();renderVisualSearch();}};document.querySelector('#closeMuscleMap').onclick=()=>muscleMapDialog.close();muscleMapDialog.addEventListener('click',e=>{if(e.target!==muscleMapDialog)return;const b=muscleMapDialog.getBoundingClientRect();if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)muscleMapDialog.close();});document.querySelector('#visualIncludeSecondary').onchange=()=>{renderResults();renderVisualSearch()};document.querySelector('#equipmentFilter').onchange=e=>applyEquipmentFilter(e.target.value);document.querySelector('#muscleFilter').onchange=e=>{state.filters.muscle=e.target.value;chosenVisualMuscle=e.target.value;renderResults();renderVisualSearch()};document.querySelector('#clearMuscleSelection').onclick=()=>{state.filters.muscle='';chosenVisualMuscle='';syncFilters();renderResults();renderVisualSearch()};document.querySelector('#keyword').oninput=e=>{state.filters.q=e.target.value;renderResults()};bindLists();document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>{if(t.dataset.page==='add')renderForm();showPage(t.dataset.page)});document.querySelectorAll('[data-export]').forEach(b=>b.onclick=exportData);document.querySelectorAll('[data-import]').forEach(b=>b.onclick=()=>document.querySelector('#importFile').click());document.querySelector('#importFile').onchange=e=>{if(e.target.files[0])importData(e.target.files[0]);e.target.value=''};document.querySelector('#resetData').onclick=()=>{if(window.CloudTraining?.configured)return toast('共用動作庫不可用 Excel 一鍵重設，避免恢復已刪除動作');if(confirm('這會用 Excel 原始資料取代目前紀錄；如果已登入且連線，這些變更也會同步到雲端。請先匯出 JSON 備份。確定嗎？')){state.exercises=migrateExercises(clone(INITIAL_DATA));state.selectedId=null;save();renderAll();toast('已還原 Excel 初始資料')}};document.querySelector('#recordEditForm').addEventListener('submit',event=>{event.preventDefault();saveRecordEditor();});
+document.addEventListener('DOMContentLoaded',()=>{load();const muscleMapDialog=document.querySelector('#muscleMapDialog');document.querySelector('#openMuscleMap').onclick=()=>{if(!muscleMapDialog.open){muscleMapDialog.showModal();renderVisualSearch();}};muscleMapDialog.querySelectorAll('[data-muscle-side]').forEach(b=>b.onclick=()=>{mobileMuscleSide=b.dataset.muscleSide;renderVisualSearch();});document.querySelector('#closeMuscleMap').onclick=()=>muscleMapDialog.close();muscleMapDialog.addEventListener('click',e=>{if(e.target!==muscleMapDialog)return;const b=muscleMapDialog.getBoundingClientRect();if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)muscleMapDialog.close();});document.querySelector('#visualIncludeSecondary').onchange=()=>{renderResults();renderVisualSearch()};document.querySelector('#equipmentFilter').onchange=e=>applyEquipmentFilter(e.target.value);document.querySelector('#muscleFilter').onchange=e=>{state.filters.muscle=e.target.value;chosenVisualMuscle=e.target.value;renderResults();renderVisualSearch()};document.querySelector('#clearMuscleSelection').onclick=()=>{state.filters.muscle='';chosenVisualMuscle='';syncFilters();renderResults();renderVisualSearch()};document.querySelector('#keyword').oninput=e=>{state.filters.q=e.target.value;renderResults()};bindLists();document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>{if(t.dataset.page==='add')renderForm();showPage(t.dataset.page)});document.querySelectorAll('[data-export]').forEach(b=>b.onclick=exportData);document.querySelectorAll('[data-import]').forEach(b=>b.onclick=()=>document.querySelector('#importFile').click());document.querySelector('#importFile').onchange=e=>{if(e.target.files[0])importData(e.target.files[0]);e.target.value=''};document.querySelector('#resetData').onclick=()=>{if(window.CloudTraining?.configured)return toast('共用動作庫不可用 Excel 一鍵重設，避免恢復已刪除動作');if(confirm('這會用 Excel 原始資料取代目前紀錄；如果已登入且連線，這些變更也會同步到雲端。請先匯出 JSON 備份。確定嗎？')){state.exercises=migrateExercises(clone(INITIAL_DATA));state.selectedId=null;save();renderAll();toast('已還原 Excel 初始資料')}};document.querySelector('#recordEditForm').addEventListener('submit',event=>{event.preventDefault();saveRecordEditor();});
 document.querySelector('#cancelRecordEdit').onclick=()=>document.querySelector('#recordEditDialog').close();const recordDialog=document.querySelector('#recordEditDialog');recordDialog.addEventListener('close',unlockRecordScroll);bindNativeReset(document.querySelector('#recordEditDate'),todayTaipei);bindNativeReset(document.querySelector('#recordEditTime'),recordTime);
 document.querySelector('#selectAllRecords').onclick=()=>{selectedRecordKeys=new Set(state.exercises.flatMap(e=>(e.history||[]).map(h=>recordKey(e.id,h.id))));renderOverview()};
 document.querySelector('#clearSelectedRecords').onclick=()=>{selectedRecordKeys.clear();renderOverview()};
@@ -1914,7 +2038,7 @@ async function check(){
 function start(){el('mf-current-version').textContent=current.slice(0,10);el('mf-check').onclick=()=>check();el('mf-reload').onclick=reload;}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});else start();
 })();
-</script><script src="assets/fedb-zh-Hant-v2.js" defer></script><script src="assets/myfitlog-language-fedb-zh-v2.js?v=20261218-lists1" defer></script><script id="cfitlog-header-controls">(function(){
+</script><script src="assets/fedb-zh-Hant-v2.js" defer></script><script src="assets/myfitlog-language-fedb-zh-v2.js?v=20261218-mobile-muscle1" defer></script><script id="cfitlog-header-controls">(function(){
 const $=id=>document.getElementById(id),account=$('cfitAccountOpen'),menu=$('cfitAccountMenu'),language=$('cfitLanguageDialog'),legacy=$('mf-language-switch'),cloudUser=$('cloudUser'),login=$('googleLogin'),logout=$('googleLogout');
 const setText=(el,value)=>{if(el.textContent!==value)el.textContent=value;};
 const en=()=>document.documentElement.lang==='en';
