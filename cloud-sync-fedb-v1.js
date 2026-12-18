@@ -1,5 +1,5 @@
 /* MyFitLog, isolated catalogs v2.
- * Guests: catalog/exercises/items (public, read only).
+ * Guests: versioned public JSON assets on GitHub Pages (no Firestore).
  * Admin: edits same public catalog; private workout records.
  * Members: users/{uid}/personalExercises (a one-time independent copy);
  *          users/{uid}/records (private workout logs).
@@ -7,6 +7,9 @@
  */
 const $ = q => document.querySelector(q);
 const cfg = window.FIREBASE_CONFIG || {};
+// Versioned URLs are changed only when the public snapshot is refreshed.
+const publicCatalogFiles = ["assets/public-catalog-5cbf0065ae7ed615-1.json", "assets/public-catalog-5cbf0065ae7ed615-2.json", "assets/public-catalog-5cbf0065ae7ed615-3.json", "assets/public-catalog-5cbf0065ae7ed615-4.json", "assets/public-catalog-5cbf0065ae7ed615-5.json", "assets/public-catalog-5cbf0065ae7ed615-6.json"];
+let publicCatalogRequest;
 const adminEmail = String(window.FIREBASE_ADMIN_EMAIL || '').trim().toLowerCase();
 const configured = Boolean(cfg.apiKey && cfg.projectId && cfg.appId && cfg.authDomain);
 const login = $('#googleLogin'), logout = $('#googleLogout');
@@ -20,24 +23,7 @@ let shared=new Map(),personal=new Map(),records=new Map(),recovery=new Map();
 let personalLoaded=false,recordsLoaded=false;
 let unsubs=[],generation=0,pendingShared=new Map(),pendingPersonal=new Map(),pendingRecords=new Map();
 let timer=null,writing=false,lastError=null,migrating=false;
-let guestRefreshTimer=null,confirmedSettings=null;
-const PUBLIC_CACHE_TTL=120000;
-const PUBLIC_CACHE_SCHEMA=1;
-const publicCacheKey=()=>`cfitlog.publicCatalog.v${PUBLIC_CACHE_SCHEMA}:${cfg.projectId||''}`;
-// Cache only confirmed PUBLIC catalog documents, never any private data.
-function clearPublicCache(){try{localStorage.removeItem(publicCacheKey());}catch{}}
-function readPublicCache(){
- try{
-  const value=JSON.parse(localStorage.getItem(publicCacheKey())||'null'),age=Date.now()-value?.checkedAt;
-  if(value?.schema!==PUBLIC_CACHE_SCHEMA||!Number.isFinite(age)||age<0||age>=PUBLIC_CACHE_TTL||!Array.isArray(value.rows)||!value.rows.length)return null;
-  if(value.rows.some(e=>!e||typeof e!=='object'||!validThumbnailId(e.id))||new Set(value.rows.map(e=>e.id)).size!==value.rows.length)return null;
-  return {rows:value.rows.map(withoutHistory),remaining:PUBLIC_CACHE_TTL-age};
- }catch{return null;}
-}
-function savePublicCache(rows){
- if(user||!catalogReady||!rows.length)return;
- try{const value=JSON.stringify({schema:PUBLIC_CACHE_SCHEMA,checkedAt:Date.now(),rows:rows.map(withoutHistory)});if(value.length<=2000000)localStorage.setItem(publicCacheKey(),value);}catch{}
-}
+let confirmedSettings=null;
 const ownHistory=e=>Array.isArray(e.history)?copy(e.history):[];
 function withoutHistory(e){const out=copy(e);delete out.history;delete out.rpe;return out;}
 function isReady(){return Boolean(user&&catalogReady&&recordsLoaded&&(isAdmin?publicLoaded:personalLoaded));}
@@ -236,7 +222,39 @@ function errorText(e){
  if(e?.code==='auth/popup-blocked')return '登入視窗被封鎖';
  return e?.message||'未知錯誤';
 }
-function stopListeners(){generation++;clearTimeout(timer);clearTimeout(guestRefreshTimer);guestRefreshTimer=null;for(const f of unsubs)try{f();}catch{}unsubs=[];}
+function stopListeners(){generation++;clearTimeout(timer);for(const f of unsubs)try{f();}catch{}unsubs=[];}
+function getPublishedCatalog(){
+ if(publicCatalogRequest)return publicCatalogRequest;
+ publicCatalogRequest=Promise.all(publicCatalogFiles.map(async path=>{
+  const response=await fetch(new URL(path,import.meta.url),{credentials:'omit'});
+  if(!response.ok)throw Error('Public catalog HTTP '+response.status);
+  const rows=await response.json();
+  if(!Array.isArray(rows)||!rows.length)throw Error('Invalid public catalog');
+  return rows;
+ })).then(groups=>{
+  const catalog=new Map();
+  for(const row of groups.flat()){
+   if(!row||!validThumbnailId(row.id)||typeof row.name!=='string'||!row.name.trim()||catalog.has(row.id)
+      ||Object.hasOwn(row,'history')||Object.hasOwn(row,'rpe'))throw Error('Invalid public exercise');
+   catalog.set(row.id,row);
+  }
+  return catalog;
+ }).catch(error=>{publicCatalogRequest=undefined;throw error;});
+ return publicCatalogRequest;
+}
+async function showGuestCatalog(g){
+ try{
+  const rows=await getPublishedCatalog();
+  if(g!==generation||user)return;
+  shared=rows;publicLoaded=true;
+  refresh();
+  status('訪客模式：只能讀取公用動作，沒有任何私人紀錄');
+ }catch(e){
+  if(g!==generation||user)return;
+  console.error('Public exercise catalog',e);
+  status('公用動作庫暫時無法載入，請稍後重新整理。');
+ }
+}
 function publicListener(){
  const g=generation;
  const unsub=sdk.onSnapshot(sdk.collection(sdk.db,'catalog','exercises','items'),{includeMetadataChanges:true},snap=>{
@@ -245,19 +263,10 @@ function publicListener(){
    if(user&&!isAdmin)return;
    if(snap.metadata.fromCache&&(!publicLoaded||!user))return;
    shared=new Map(snap.docs.map(d=>[d.id,{...d.data(),id:d.id}]));publicLoaded=true;
-   if(!user&&!snap.metadata.fromCache&&!snap.metadata.hasPendingWrites){if(shared.size)savePublicCache([...shared.values()]);else clearPublicCache();}
    refresh();
    if(!snap.metadata.fromCache&&!writing)status(catalogReady?'共用動作庫已載入':'共用動作庫尚未發布');
  },e=>status('公用動作載入失敗：'+errorText(e)));
  unsubs.push(unsub);
-}
-function startGuestCatalog(){
- const g=generation,cached=catalogReady?readPublicCache():null;
- if(!cached){publicListener();return;}
- shared=new Map(cached.rows.map(e=>[e.id,e]));publicLoaded=true;refresh();
- status('訪客模式：使用近期公用動作快取，稍後確認更新');
- // Short cache window; then resume the original realtime public listener.
- guestRefreshTimer=setTimeout(()=>{guestRefreshTimer=null;if(g===generation&&!user)publicListener();},cached.remaining);
 }
 function personalListener(){
  const uid=user.uid,g=generation;
@@ -353,13 +362,12 @@ async function loadSession(u){
  pendingShared.clear();pendingPersonal.clear();pendingRecords.clear();writing=false;lastError=null;
  roleUI();refresh();busy(true,'正在載入資料與確認帳號…');
  const g=generation;
- if(isAdmin)clearPublicCache();
  const settingsInitial=u?thumbnailListener():null;
  try{
+  if(!u){await showGuestCatalog(g);return;}
   await loadCatalogMetadata();if(g!==generation)return;
   if(settingsInitial){await settingsInitial;if(g!==generation)return;}
-   if(!u){status('訪客模式：只能讀取公用動作，沒有任何私人紀錄');startGuestCatalog();}
-  else if(isAdmin){
+  if(isAdmin){
    if(!catalogReady)await legacyAdminPreview(u,g);
    if(g!==generation)return;
    if(catalogReady)publicListener();
@@ -585,6 +593,6 @@ else{
    await signOut(auth);
   }catch(e){status('登出失敗：'+errorText(e));}finally{logout.disabled=false;}};
   const publish=$('#publishCatalog');if(publish)publish.onclick=seedFromAdmin;
-  onAuthStateChanged(auth,loadSession,e=>status('登入狀態異常：'+errorText(e)));
- }catch(e){status('Firebase SDK 載入失敗：'+errorText(e));}
+  onAuthStateChanged(auth,loadSession,e=>{if(!user)void loadSession(null);else status('登入狀態異常：'+errorText(e));});
+ }catch(e){void loadSession(null);console.error('Firebase 載入失敗',e);}
 }
