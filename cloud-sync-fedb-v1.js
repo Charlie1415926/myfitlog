@@ -89,7 +89,7 @@ const thumbnailPrefix='exercise-thumbnail-';
 const validThumbnailId=id=>typeof id==='string'&&/^[A-Za-z0-9_-]{1,180}$/.test(id);
 function safeThumbnail(value){
  if(typeof value!=='string'||value.length>140000)return '';
- if(/^data:image\/webp;base64,[A-Za-z0-9+/]+={0,2}$/.test(value))return value;
+ if(/^data:image\/(?:webp|jpeg);base64,[A-Za-z0-9+/]+={0,2}$/.test(value))return value;
  try{const u=new URL(value);return u.protocol==='https:'&&!u.username&&!u.password?u.href:'';}catch{return '';}
 }
 let thumbnailError='';

@@ -1,7 +1,7 @@
 ---
 layout: null
 ---
-{% raw %}<!doctype html><html lang="zh-Hant"><head><meta name="myfitlog-version" content="{% endraw %}{% if site.github.build_revision %}{{ site.github.build_revision }}{% else %}{{ site.time | date: "%s" }}{% endif %}{% raw %}"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#f5f7fb"><meta name="referrer" content="strict-origin-when-cross-origin"><title>CFitLog</title><meta name="apple-mobile-web-app-title" content="CFitLog"><link id="myfitlog-touch-icon" rel="apple-touch-icon" sizes="180x180" href="assets/cfitlog-icon-light.png"><link id="myfitlog-favicon" rel="icon" type="image/svg+xml" href="assets/cfitlog-icon-light.svg"><style>
+{% raw %}<!doctype html><html lang="zh-Hant"><head><meta name="myfitlog-version" content="{% endraw %}{% if site.github.build_revision %}{{ site.github.build_revision }}{% else %}{{ site.time | date: "%s" }}{% endif %}{% raw %}"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><meta name="theme-color" content="#f5f7fb"><meta name="referrer" content="strict-origin-when-cross-origin"><title>CFitLog</title><meta name="apple-mobile-web-app-title" content="CFitLog"><link id="myfitlog-touch-icon" rel="apple-touch-icon" sizes="180x180" href="assets/cfitlog-icon-light.png"><link id="myfitlog-favicon" rel="icon" type="image/svg+xml" href="assets/cfitlog-icon-light.svg"><style>
 .myfitlog-brand-icon{display:inline-block;width:44px;height:44px;flex:none;border-radius:12px;background:center/cover no-repeat url('assets/cfitlog-icon-light.svg')}html[data-theme=dark] .myfitlog-brand-icon{background-image:url('assets/cfitlog-icon-dark.svg')}
 :root{--bg:#f5f7fb;--card:#fff;--ink:#172033;--muted:#667085;--line:#e4e7ec;--brand:#2563eb;--brand2:#1d4ed8;--primary:#ef4444;--secondary:#f59e0b;--soft:#eff6ff;--success:#16a34a;--shadow:0 12px 30px rgba(16,24,40,.08);font-family:Inter,"Noto Sans TC","Microsoft JhengHei",system-ui,-apple-system,sans-serif}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink)}button,input,select,textarea{font:inherit}button{cursor:pointer}.app{max-width:1280px;margin:auto;padding:24px 24px 100px}.topbar{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:20px}.brand h1{font-size:26px;margin:0 0 4px}.brand p{margin:0;color:var(--muted);font-size:14px}.top-actions{display:flex;gap:8px;flex-wrap:wrap}.btn{border:1px solid var(--line);background:white;color:var(--ink);border-radius:12px;padding:10px 14px;font-weight:700}.btn:hover{background:#f9fafb}.btn.primary{background:var(--brand);color:white;border-color:var(--brand)}.btn.danger{color:#b42318}.btn.small{padding:7px 10px;border-radius:9px;font-size:13px}.grid{display:grid;grid-template-columns:360px minmax(0,1fr);gap:20px}.card{background:var(--card);border:1px solid #edf0f5;border-radius:20px;box-shadow:var(--shadow);padding:18px}.filters{position:sticky;top:16px;height:max-content}.label{font-size:12px;font-weight:800;color:#475467;margin:0 0 7px}.field{margin-bottom:14px}.input,.select,.textarea{width:100%;border:1px solid #d0d5dd;border-radius:12px;background:white;padding:11px 12px;outline:none}.textarea{min-height:140px;resize:vertical;line-height:1.65}.input:focus,.select:focus,.textarea:focus{border-color:#84adff;box-shadow:0 0 0 4px #eff4ff}.result-list{display:flex;flex-direction:column;gap:8px;max-height:56vh;overflow:auto;padding-right:4px}.result{padding:12px;border:1px solid var(--line);border-radius:12px;background:#fff;text-align:left}.result:hover{border-color:#9db8ff;background:#f8faff}.result.active{border-color:var(--brand);background:#eff6ff}.result-name{font-weight:800}.result-meta{font-size:12px;color:var(--muted);margin-top:4px}.count{font-size:12px;color:var(--muted);margin:10px 0}.empty{color:var(--muted);text-align:center;padding:36px 12px}.exercise-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:16px}.exercise-head h2{margin:0;font-size:26px}.crumb{font-size:13px;color:var(--brand);font-weight:800;margin-bottom:6px}.detail-grid{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(320px,.95fr);gap:18px}.section{border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:14px}.section h3{font-size:15px;margin:0 0 12px}.badges{display:flex;flex-wrap:wrap;gap:8px}.badge{padding:7px 10px;border-radius:999px;background:#f2f4f7;font-size:13px;font-weight:700}.badge.primary{background:#fee2e2;color:#991b1b}.badge.secondary{background:#fef3c7;color:#92400e}.pre{white-space:pre-wrap;line-height:1.75;color:#344054}.model-wrap{display:grid;grid-template-columns:1fr 1fr;gap:8px;background:#fafafa;border-radius:16px;padding:10px}.human{width:100%;height:auto}.silhouette{fill:#e8ebf1;stroke:#cbd2dc;stroke-width:1.5}.muscle{fill:transparent;stroke:transparent;stroke-width:1.5;transition:.2s}.muscle.primary{fill:rgba(239,68,68,.82);stroke:#b91c1c}.muscle.secondary{fill:rgba(245,158,11,.75);stroke:#b45309}.model-legend{display:flex;gap:14px;justify-content:center;color:var(--muted);font-size:12px;margin-top:10px}.dot{width:10px;height:10px;border-radius:99px;display:inline-block;margin-right:5px}.history-list{display:flex;flex-direction:column;gap:9px;max-height:340px;overflow:auto}.history-item{display:grid;grid-template-columns:100px 1fr auto;gap:10px;align-items:start;padding:11px;border:1px solid var(--line);border-radius:12px}.history-date{font-weight:800;font-size:13px;color:#344054}.history-content{white-space:pre-wrap;line-height:1.55;font-size:14px}.history-add{display:grid;grid-template-columns:150px 1fr auto;gap:8px;margin-top:12px}.toast{position:fixed;right:24px;bottom:92px;background:#101828;color:white;padding:12px 16px;border-radius:12px;box-shadow:var(--shadow);opacity:0;transform:translateY(8px);pointer-events:none;transition:.2s;z-index:50}.toast.show{opacity:1;transform:none}.tabs{position:fixed;bottom:14px;left:50%;transform:translateX(-50%);display:flex;justify-content:center;gap:8px;background:rgba(255,255,255,.94);backdrop-filter:blur(14px);padding:8px;border:1px solid var(--line);border-radius:18px;box-shadow:0 14px 35px rgba(16,24,40,.14);z-index:40}.tab{border:0;background:transparent;border-radius:12px;padding:9px 16px;font-weight:800;color:#667085;min-width:110px}.tab.active{background:#eff6ff;color:var(--brand)}.page{display:none}.page.active{display:block}.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}.full{grid-column:1/-1}.muscle-picker{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.checkchip{display:flex;gap:7px;align-items:center;border:1px solid var(--line);border-radius:11px;padding:9px 10px;background:#fff;font-size:13px}.checkchip input{accent-color:var(--brand)}.toolbar{display:flex;gap:8px;flex-wrap:wrap}.history-overview{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.history-card{border:1px solid var(--line);border-radius:14px;padding:13px}.history-card .date{font-weight:900}.history-card .name{font-weight:800;color:var(--brand);margin:4px 0}.notice{background:#fffbeb;border:1px solid #fde68a;color:#854d0e;border-radius:14px;padding:12px 14px;line-height:1.55;font-size:13px}.muted{color:var(--muted)}
@@ -895,7 +895,8 @@ html[data-theme=dark] :is(.cfit-folder-exercise-copy,.cfit-folder-match) strong{
 .unified-search .filter-row{grid-template-columns:repeat(2,minmax(0,1fr)) minmax(0,1.35fr)}
 @media(max-width:950px){.unified-search .filter-row{grid-template-columns:repeat(2,minmax(0,1fr))}.unified-search .filter-row .field:last-child{grid-column:1/-1}}
 @media(max-width:440px){.cfit-folder-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.cfit-folder-open{padding:12px 30px 12px 12px}.cfit-folder-menu{right:3px;top:3px;padding:5px}.cfit-folder-row-tools .btn{min-width:26px;padding:5px}.cfit-list-dialog{padding:12px}}
-</style></head><body><svg aria-hidden="true" width="0" height="0" style="position:absolute;pointer-events:none" xmlns="http://www.w3.org/2000/svg"><defs><filter id="muscle-light-alpha" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="0 0 0 0 0.12  0 0 0 0 0.14  0 0 0 0 0.22  -0.3189 -1.0728 -0.1083 0 1.25"/></filter><filter id="lava-neon-palette" color-interpolation-filters="sRGB"><feComponentTransfer><feFuncR type="table" tableValues="0.025 0.075 0.20 0.43 0.77 1 1"/><feFuncG type="table" tableValues="0.025 0.033 0.045 0.09 0.19 0.40 0.69"/><feFuncB type="table" tableValues="0.032 0.035 0.04 0.035 0.025 0.035 0.20"/></feComponentTransfer></filter><filter id="muscle-dark-alpha" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  -0.3189 -1.0728 -0.1083 0 1.25"/></filter></defs></svg><div class="app"><header class="topbar"><div class="brand" style="display:flex;align-items:center;gap:10px"><span class="myfitlog-brand-icon" aria-hidden="true"></span><h1>CFitLog</h1></div><div class="top-actions cfit-header-actions"><button type="button" id="mf-language-switch" hidden tabindex="-1" aria-hidden="true">EN</button><div class="cfit-header-controls"><button type="button" class="cfit-language-trigger" id="cfitLanguageOpen" aria-label="選擇語言" aria-haspopup="dialog"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg><span id="cfitLanguageCode">中文</span></button><button type="button" id="cfitAccountOpen" class="cfit-account-trigger" aria-expanded="false" aria-controls="cfitAccountMenu"><span id="cfitAccountName">訪客</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="7" r="3"/><path d="M5 21v-3a7 7 0 0 1 14 0v3"/></svg><svg class="cfit-account-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></div><div id="cfitAccountMenu" class="cfit-account-menu" hidden><div class="cfit-account-menu-title" id="cfitAccountMenuTitle">訪客</div><p class="muted" id="cfitAccountHint">登入後即可儲存及同步個人訓練紀錄。</p><button type="button" class="btn small primary" id="googleLogin" hidden>使用 Google 登入</button><button type="button" class="btn small" id="googleLogout" hidden>登出</button><div class="cloudbar" id="cloudBar"><div><strong>☁ 雲端同步</strong> <span id="cloudUser" class="username"></span></div><span id="cloudStatus" class="status" role="status" aria-live="polite">正在確認設定…</span><div class="actions"><button type="button" class="btn small" id="publishCatalog" hidden>發布管理員動作庫</button><a id="cloudSetup" class="btn small" href="SETUP.md" hidden>Firebase 設定教學</a></div></div></div></div></header>
+</style><style>@media(pointer:coarse){html,body{touch-action:pan-x pan-y} input:not([type=checkbox]):not([type=radio]),textarea,select,[contenteditable=true]{font-size:16px!important}.qh-scrub-overlay{touch-action:none}}
+#workoutDraftPrompt{width:min(420px,calc(100% - 32px));padding:20px}#workoutDraftPrompt .toolbar{justify-content:flex-end;flex-wrap:wrap}</style></head><body><svg aria-hidden="true" width="0" height="0" style="position:absolute;pointer-events:none" xmlns="http://www.w3.org/2000/svg"><defs><filter id="muscle-light-alpha" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="0 0 0 0 0.12  0 0 0 0 0.14  0 0 0 0 0.22  -0.3189 -1.0728 -0.1083 0 1.25"/></filter><filter id="lava-neon-palette" color-interpolation-filters="sRGB"><feComponentTransfer><feFuncR type="table" tableValues="0.025 0.075 0.20 0.43 0.77 1 1"/><feFuncG type="table" tableValues="0.025 0.033 0.045 0.09 0.19 0.40 0.69"/><feFuncB type="table" tableValues="0.032 0.035 0.04 0.035 0.025 0.035 0.20"/></feComponentTransfer></filter><filter id="muscle-dark-alpha" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  -0.3189 -1.0728 -0.1083 0 1.25"/></filter></defs></svg><div class="app"><header class="topbar"><div class="brand" style="display:flex;align-items:center;gap:10px"><span class="myfitlog-brand-icon" aria-hidden="true"></span><h1>CFitLog</h1></div><div class="top-actions cfit-header-actions"><button type="button" id="mf-language-switch" hidden tabindex="-1" aria-hidden="true">EN</button><div class="cfit-header-controls"><button type="button" class="cfit-language-trigger" id="cfitLanguageOpen" aria-label="選擇語言" aria-haspopup="dialog"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg><span id="cfitLanguageCode">中文</span></button><button type="button" id="cfitAccountOpen" class="cfit-account-trigger" aria-expanded="false" aria-controls="cfitAccountMenu"><span id="cfitAccountName">訪客</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="7" r="3"/><path d="M5 21v-3a7 7 0 0 1 14 0v3"/></svg><svg class="cfit-account-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></div><div id="cfitAccountMenu" class="cfit-account-menu" hidden><div class="cfit-account-menu-title" id="cfitAccountMenuTitle">訪客</div><p class="muted" id="cfitAccountHint">登入後即可儲存及同步個人訓練紀錄。</p><button type="button" class="btn small primary" id="googleLogin" hidden>使用 Google 登入</button><button type="button" class="btn small" id="googleLogout" hidden>登出</button><div class="cloudbar" id="cloudBar"><div><strong>☁ 雲端同步</strong> <span id="cloudUser" class="username"></span></div><span id="cloudStatus" class="status" role="status" aria-live="polite">正在確認設定…</span><div class="actions"><button type="button" class="btn small" id="publishCatalog" hidden>發布管理員動作庫</button><a id="cloudSetup" class="btn small" href="SETUP.md" hidden>Firebase 設定教學</a></div></div></div></div></header>
 <div id="currentUserUid" class="cloud-uid"></div><div id="cloudBusy" class="cloud-busy" hidden><div><div style="font-size:36px;margin-bottom:12px">☁</div><div id="cloudBusyText">正在讀取雲端紀錄…</div></div></div>
 <main>
 <section class="page active" data-page="search"><div class="search-stack"><div class="card filters unified-search" id="searchFilters">
@@ -980,7 +981,7 @@ function save(){
   if(!window.CloudTraining?.configured){
     localStorage.setItem(STORAGE_KEY,JSON.stringify({version:1,updatedAt:new Date().toISOString(),exercises:state.exercises}));
   }
-  window.CloudTraining?.onLocalSave?.();
+  return window.CloudTraining?.onLocalSave?.()!==false;
 }
 function toast(msg){const el=document.querySelector('#toast');el.textContent=msg;el.classList.add('show');clearTimeout(window._tt);window._tt=setTimeout(()=>el.classList.remove('show'),1800)}
 function esc(s=''){return String(s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]))}
@@ -1418,20 +1419,25 @@ const MUSCLE_MODEL_MARKUP="<svg class=\"interactive-gray-model\" viewBox=\"0 0 1
 function createMuscleModel(){const template=document.createElement('template');template.innerHTML=MUSCLE_MODEL_MARKUP;return template.content.firstElementChild;}
 
 async function compressPrivateThumbnail(file){
- if(!file||!/^image\/(jpeg|png|webp|gif|avif|heic|heif)$/.test(file.type)||file.size>15*1024*1024)throw Error('請選擇 15 MB 以下的圖片');
+ const en=document.documentElement.lang==='en',t=(zh,eng)=>en?eng:zh;
+ if(!file||!(/^image\/(jpeg|jpg|png|webp|gif|avif|heic|heif|heic-sequence|heif-sequence)$/i.test(file.type)||/\.(jpe?g|png|webp|gif|avif|heic|heif)$/i.test(file.name||'')))throw Error(t('請選擇圖片檔案','Please select an image file'));
+ if(file.size>60*1024*1024)throw Error(t('圖片超過 60 MB，請先縮小原始照片','Image exceeds 60 MB; reduce its original size'));
  const objectUrl=URL.createObjectURL(file);
  try{
- const image=new Image();image.src=objectUrl;await image.decode();
- if(!image.naturalWidth||!image.naturalHeight)throw Error('無法解碼圖片');
- const canvas=document.createElement('canvas'),ratio=Math.min(1,1000/image.naturalWidth,800/image.naturalHeight);
- canvas.width=Math.max(1,Math.round(image.naturalWidth*ratio));canvas.height=Math.max(1,Math.round(image.naturalHeight*ratio));
- const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(image,0,0,canvas.width,canvas.height);
- for(let attempt=0;attempt<4;attempt++){
-  for(const q of [.85,.7,.55,.4,.25]){const v=canvas.toDataURL('image/webp',q);if(v.startsWith('data:image/webp;base64,')&&v.length<=60000)return v;}
-  const tmp=document.createElement('canvas');tmp.width=Math.max(1,Math.round(canvas.width*.8));tmp.height=Math.max(1,Math.round(canvas.height*.8));tmp.getContext('2d').drawImage(canvas,0,0,tmp.width,tmp.height);
-  canvas.width=tmp.width;canvas.height=tmp.height;canvas.getContext('2d').drawImage(tmp,0,0);
- }
- throw Error('圖片無法壓縮至儲存容量限制，請選擇較小圖片');
+  const image=new Image();image.src=objectUrl;
+  try{await image.decode();}catch{throw Error(t('此瀏覽器無法讀取照片格式；若為 HEIC/HEIF，請轉為 JPEG 後再上傳','This browser cannot decode the photo. Convert HEIC/HEIF to JPEG and retry.'));}
+  if(!image.naturalWidth||!image.naturalHeight)throw Error(t('無法解碼圖片','Unable to decode image'));
+  const canvas=document.createElement('canvas'),ratio=Math.min(1,1200/Math.max(image.naturalWidth,image.naturalHeight));
+  canvas.width=Math.max(1,Math.round(image.naturalWidth*ratio));canvas.height=Math.max(1,Math.round(image.naturalHeight*ratio));
+  const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(image,0,0,canvas.width,canvas.height);
+  // Keep ten compressed uploads below the existing Firestore document budget.
+  const mime=canvas.toDataURL('image/webp',.5).startsWith('data:image/webp;')?'image/webp':'image/jpeg';
+  for(let attempt=0;attempt<8;attempt++){
+   for(const q of [.88,.76,.64,.52,.4,.28]){const v=canvas.toDataURL(mime,q);if(v.startsWith('data:'+mime+';base64,')&&v.length<=90000)return v;}
+   const tmp=document.createElement('canvas');tmp.width=Math.max(1,Math.round(canvas.width*.78));tmp.height=Math.max(1,Math.round(canvas.height*.78));tmp.getContext('2d').drawImage(canvas,0,0,tmp.width,tmp.height);
+   canvas.width=tmp.width;canvas.height=tmp.height;canvas.getContext('2d').drawImage(tmp,0,0);
+  }
+  throw Error(t('圖片無法壓縮，請選擇其他照片','Unable to compress image; choose another photo'));
  }finally{URL.revokeObjectURL(objectUrl);}
 }
 const galleryPreview=new Map();
@@ -1447,7 +1453,7 @@ function renderThumbnailEditor(e,p){
  const preview=document.createElement('img');preview.alt=e.name;preview.referrerPolicy='no-referrer';preview.style.cssText='display:block;width:min(100%,500px);max-height:340px;object-fit:contain;background:#fff;border-radius:8px;margin-bottom:8px';
  const strip=document.createElement('div');strip.style.cssText='display:flex;gap:8px;overflow-x:auto;padding:4px 0 8px';
  const actions=document.createElement('div');actions.className='toolbar';
- const file=document.createElement('input');file.type='file';file.accept='image/*';file.hidden=true;
+ const file=document.createElement('input');file.type='file';file.accept='image/*,.heic,.heif';file.hidden=true;
  const ready=!!cloud?.thumbnailReady&&systemGalleryReady;
  let busy=false;
  function button(parent,label,fn,disabled=false){const b=document.createElement('button');b.type='button';b.className='btn small';b.textContent=label;b.disabled=disabled;b.onclick=fn;parent.append(b);return b;}
@@ -1472,7 +1478,7 @@ function renderThumbnailEditor(e,p){
   note.textContent=ready?t('圖片'+items.length+'/10  (自行新增圖片僅自己可見)','Images '+items.length+'/10  (Custom images are visible only to you)'):cloud.thumbnailError||(systemGalleryError?t('預設圖片資訊讀取失敗，請重新載入網頁。','Default image list unavailable. Reload the page.'):t('正在讀取圖片設定與預設圖片資訊…','Loading private and default images…'));
   const add=url=>save({type:'add',id:crypto.randomUUID(),url});
   button(bar,t('新增圖片','Add image'),()=>file.click(),!ready||items.length>=10);
-  file.onchange=async()=>{try{if(!file.files[0])return;const url=await compressPrivateThumbnail(file.files[0]);if(!wrap.isConnected)throw Error('畫面已變更，請重新選擇');await add(url);}catch(err){note.textContent=err.message;}finally{file.value='';}};
+  file.onchange=async()=>{const source=file.files[0],owner=cloud?.favoriteScope;if(!source||!owner||busy)return;busy=true;note.textContent=t('正在壓縮照片…','Compressing photo…');try{const url=await compressPrivateThumbnail(source);if(cloud.favoriteScope!==owner||!cloud.hasUser)throw Error(t('帳號已變更，請重新選擇圖片','Account changed; select the photo again'));await cloud.mutateGallery(e.id,{type:'add',id:crypto.randomUUID(),url});toast(t('圖片已新增','Image added'));}catch(err){note.textContent=err.message;toast(err.message);}finally{busy=false;file.value='';}};
   button(bar,t('圖片網址','Image URL'),()=>{const v=prompt(t('貼上 HTTPS 圖片網址','Enter HTTPS image URL'));if(v?.trim())add(v.trim());},!ready||items.length>=10);
   button(bar,t('恢復預設封面','Restore default images'),()=>{
    const needed=Math.max(0,g.personal.images.length+g.defaults.length-10);
@@ -1543,7 +1549,7 @@ function createQuickWidget({initial,previous,onReuse,onChange}={}){
   }onChange?.(value());
  }
  function append(b={kg:'',reps:'12',sets:'3'},confirmed=false){
-  const row=document.createElement('div');row.className='qh-row';row.dataset.blockId=uid('block');row.dataset.confirmed=String(confirmed);row.dataset.dirty='false';
+  const row=document.createElement('div');row.className='qh-row';row.dataset.blockId=b.blockId||uid('block');row.dataset.confirmed=String(confirmed);row.dataset.dirty=String(!confirmed&&!!b.dirty);
   for(const [key,label,step] of [['kg','重量 kg',0.5],['reps','次數',1],['sets','組數',1]]){
    const cell=document.createElement('div');cell.className='qh-cell';const lab=document.createElement('label'),caption=document.createElement('span');caption.textContent=label;if(key==='reps')caption.className='qh-unit-label';lab.append(caption);
    const input=document.createElement('input');input.className='input';input.type='number';if(key!=='kg'){input.inputMode='numeric';input.min='1';}input.step=key==='kg'?'0.5':'1';input.dataset.field=key;input.value=b[key]??'';lab.append(input);cell.append(lab);
@@ -1554,7 +1560,7 @@ function createQuickWidget({initial,previous,onReuse,onChange}={}){
   const del=document.createElement('button');del.type='button';del.className='btn small danger qh-delete';del.textContent='×';del.setAttribute('aria-label','移除這組');del.title='移除這組';del.onclick=()=>{if(row.dataset.confirmed==='true'){row.remove();if(!rows.children.length)append();}else if(!confirmRow(row))return;refresh();};row.append(del);
   const note=document.createElement('div');note.className='qh-assist';row.append(note);rows.append(row);refresh();
  }
- function load(v){side.value=v?.side||'normal';unit.value=v?.unit||'reps';rows.replaceChildren();if(v?.blocks?.length)v.blocks.forEach(b=>append(b,true));else append();refresh();}
+ function load(v){side.value=v?.side||'normal';unit.value=v?.unit||'reps';rows.replaceChildren();if(v?.blocks?.length)v.blocks.forEach(b=>append(b,true));if(Array.isArray(v?.pending))v.pending.forEach(b=>append(b,false));if(!rows.children.length)append();refresh();}
  side.onchange=unit.onchange=refresh;
  panel.querySelector('.qh-add').onclick=()=>{const drafts=[...rows.children].filter(row=>row.dataset.confirmed==='false');if(drafts.some(row=>!validRow(row)))return toast('請先填寫有效次數與組數');drafts.forEach(confirmRow);const last=rows.lastElementChild;append(last?readRow(last):undefined);refresh();};
  reuse.hidden=!onReuse;reuse.disabled=!previous;reuse.title=previous?'帶入最近一筆完整紀錄':'最近一筆不是可辨識的數字紀錄';
@@ -1597,7 +1603,7 @@ function createUnifiedEditor(record){
  }
  function restore(rec,v){sync(v);const numeric=parseQuickRecord(rec),n=v.blocks.length;const notes=legacyNotes(rec,numeric?n:0);const mapped=Array(n+1).fill('');notes.forEach((x,i)=>{mapped[Math.min(i,n)]+=x;});rebuild(mapped,v.blocks.map(b=>b.blockId));sync(v);}
  function activeSlot(){const sel=window.getSelection();if(!sel?.rangeCount)return null;const r=sel.getRangeAt(0);return slots.find(x=>x.contains(r.startContainer)&&x.contains(r.endContainer))||null;}
- function putText(text){const slot=activeSlot();if(!slot)return;const sel=window.getSelection(),r=sel.getRangeAt(0);r.deleteContents();const node=document.createTextNode(text);r.insertNode(node);r.setStartAfter(node);r.collapse(true);sel.removeAllRanges();sel.addRange(r);}
+ function putText(text){const slot=activeSlot();if(!slot)return;const sel=window.getSelection(),r=sel.getRangeAt(0);r.deleteContents();const node=document.createTextNode(text);r.insertNode(node);r.setStartAfter(node);r.collapse(true);sel.removeAllRanges();sel.addRange(r);editor.dispatchEvent(new Event('input',{bubbles:true}));}
  function focusSlot(slot,end){if(!slot)return;editor.focus();const sel=window.getSelection(),r=document.createRange();r.selectNodeContents(slot);r.collapse(!end);sel.removeAllRanges();sel.addRange(r);}
  editor.addEventListener('click',ev=>{const t=ev.target.closest('.qh-token-row');if(t){const i=tokens.indexOf(t),rect=t.getBoundingClientRect();if(ev.clientX<rect.left+rect.width/2)focusSlot(slots[i],true);else focusSlot(slots[i+1],false);}else if(ev.target===editor&&!activeSlot())focusSlot(slots.at(-1),true);});
  editor.addEventListener('beforeinput',ev=>{const slot=activeSlot();if(!slot){ev.preventDefault();return;}if(['insertParagraph','insertLineBreak'].includes(ev.inputType)){ev.preventDefault();putText('\n');return;}const r=window.getSelection().getRangeAt(0);if(r.collapsed&&['deleteContentBackward','deleteContentForward'].includes(ev.inputType)){const x=document.createRange();x.selectNodeContents(slot);if(ev.inputType==='deleteContentBackward')x.setEnd(r.startContainer,r.startOffset);else x.setStart(r.startContainer,r.startOffset);if(!x.toString().replace(/\u200b/g,''))ev.preventDefault();}});
@@ -1605,7 +1611,7 @@ function createUnifiedEditor(record){
  editor.addEventListener('cut',ev=>{if(!activeSlot())ev.preventDefault();});editor.addEventListener('drop',ev=>ev.preventDefault());
  function result(v){const notes=slots.map(read),numeric=quickValid(v);let content='';if(numeric){v.blocks.forEach((b,i)=>{content+=(notes[i]||'')+quickContent({...v,blocks:[b]});});content+=notes[v.blocks.length]||'';}else content=notes.join('');return {content:content.trim(),notesInline:true,notesBetween:numeric?notes:[content],noteBefore:notes[0]||'',noteAfter:notes.at(-1)||'',...(numeric?{workout:quickPayload(v)}:{})};}
  rebuild([''],[]);box.append(title,editor);
- return {box,sync,result,restore};
+ return {box,sync,result,restore,notes:()=>slots.map(read),restoreNotes:(notes,v)=>{rebuild(notes,v.blocks.map(b=>b.blockId));sync(v);}};
 }
 function quickDraftValid(v){return !(v.pending||[]).some(b=>b.dirty)&&(!v.blocks.length||quickValid(v));}
 
@@ -1648,14 +1654,78 @@ function unlockRecordScroll(){
  window.scrollTo(lock.x,lock.y);
 }
 
+// Unsaved workout drafts stay on this device and are isolated by account/exercise.
+const WORKOUT_DRAFT_IDLE_MS=20*60*1000;
+const workoutDraftMemory=new Map();
+let activeWorkoutDraft=null,workoutDraftTimer=0,workoutDraftPrompt=null;
+function workoutDraftScope(){
+ const cloud=window.CloudTraining;
+ return cloud?.favoriteScope||(!cloud?.configured&&!window.FIREBASE_CONFIG?.projectId?'local':null);
+}
+function workoutDraftKey(eid){const scope=workoutDraftScope();return scope?'cfitlog-workout-draft-v1:'+JSON.stringify([scope,String(eid)]):null;}
+function readWorkoutDraft(key){if(!key)return null;try{return JSON.parse(localStorage.getItem(key)||'null');}catch{return workoutDraftMemory.get(key)||null;}}
+function writeWorkoutDraft(key,draft){if(!key)return;if(draft)workoutDraftMemory.set(key,draft);else workoutDraftMemory.delete(key);try{if(draft)localStorage.setItem(key,JSON.stringify(draft));else localStorage.removeItem(key);}catch{}}
+function closeWorkoutDraftPrompt(){if(workoutDraftPrompt?.open)workoutDraftPrompt.close();}
+function scheduleWorkoutDraft(){
+ clearTimeout(workoutDraftTimer);
+ const d=activeWorkoutDraft;if(!d||!d.key||d.key!==workoutDraftKey(d.eid)||state.page!=='search'||document.hidden)return;
+ const draft=readWorkoutDraft(d.key);if(!draft)return;
+ workoutDraftTimer=setTimeout(checkWorkoutDraft,Math.max(0,draft.at+WORKOUT_DRAFT_IDLE_MS-Date.now()));
+}
+function checkWorkoutDraft(){
+ const d=activeWorkoutDraft;if(!d||d.key!==workoutDraftKey(d.eid)||state.page!=='search'||document.hidden)return;
+ const draft=readWorkoutDraft(d.key);if(!draft)return;
+ if(Date.now()-draft.at<WORKOUT_DRAFT_IDLE_MS){scheduleWorkoutDraft();return;}
+ if(workoutDraftPrompt?.open)return;
+ if(document.querySelector('dialog[open]')){workoutDraftTimer=setTimeout(checkWorkoutDraft,3000);return;}
+ const en=document.documentElement.lang==='en',t=(zh,eng)=>en?eng:zh;
+ const dlg=document.createElement('dialog');dlg.id='workoutDraftPrompt';dlg.setAttribute('aria-labelledby','workoutDraftHeading');
+ const h=document.createElement('h3');h.id='workoutDraftHeading';h.textContent=t('繼續這筆訓練紀錄？','Continue this workout record?');
+ const msg=document.createElement('p');msg.textContent=t('已超過 20 分鐘未操作，訓練內容仍完整保留。','Inactive for 20 minutes. Your workout draft is still intact.');
+ const bar=document.createElement('div');bar.className='toolbar';
+ const keep=document.createElement('button');keep.type='button';keep.className='btn primary';keep.textContent=t('繼續紀錄','Continue');keep.autofocus=true;
+ const discard=document.createElement('button');discard.type='button';discard.className='btn danger';discard.textContent=t('捨棄草稿','Discard draft');
+ const renew=()=>{if(activeWorkoutDraft===d&&d.key===workoutDraftKey(d.eid)){const current=readWorkoutDraft(d.key);if(current)writeWorkoutDraft(d.key,{...current,at:Date.now()});scheduleWorkoutDraft();}dlg.close();};
+ keep.onclick=renew;discard.onclick=()=>{if(activeWorkoutDraft===d&&d.key===workoutDraftKey(d.eid)){d.clear();dlg.close();renderDetail();}else dlg.close();};
+ dlg.addEventListener('cancel',ev=>{ev.preventDefault();renew();});
+ dlg.addEventListener('close',()=>{dlg.remove();if(workoutDraftPrompt===dlg)workoutDraftPrompt=null;},{once:true});
+ bar.append(discard,keep);dlg.append(h,msg,bar);document.body.append(dlg);workoutDraftPrompt=dlg;dlg.showModal();
+}
+function detachWorkoutDraft(){if(activeWorkoutDraft)activeWorkoutDraft.capture(false);activeWorkoutDraft=null;clearTimeout(workoutDraftTimer);closeWorkoutDraftPrompt();}
+function attachWorkoutDraft(e,widget,unified,date,time,rpe){
+ const eid=String(e.id),key=workoutDraftKey(eid);
+ let stopped=false,restoring=true,lastSignature='';
+ const snapshot=()=>({v:widget.value(),notes:unified.notes(),date:date.value,time:time.value,rpe:rpe.value});
+ const meaningful=s=>s.v.blocks.length||s.v.pending.some(b=>b.dirty)||s.notes.some(n=>n.length)||s.rpe||s.v.side!=='normal'||s.v.unit!=='reps';
+ // Ignore random row identifiers in change detection; IDs only map note slots during restoration.
+ const signature=s=>JSON.stringify(s);
+ const d={eid,key,capture(activity=true){
+  if(!key||stopped||restoring||key!==workoutDraftKey(eid))return;
+  const s=snapshot(),sig=signature(s);
+  if(sig===lastSignature)return;
+  lastSignature=sig;
+  if(!meaningful(s)){writeWorkoutDraft(key,null);clearTimeout(workoutDraftTimer);return;}
+  const old=readWorkoutDraft(key);writeWorkoutDraft(key,{...s,at:activity||!old?Date.now():old.at});scheduleWorkoutDraft();
+ },clear(){stopped=true;writeWorkoutDraft(key,null);clearTimeout(workoutDraftTimer);}};
+ const saved=readWorkoutDraft(key);
+ if(saved?.v&&Array.isArray(saved.notes)){widget.load(saved.v);unified.restoreNotes(saved.notes,widget.value());date.value=saved.date;time.value=saved.time;rpe.value=saved.rpe;date.dispatchEvent(new Event('change'));time.dispatchEvent(new Event('change'));}
+ lastSignature=signature(snapshot());restoring=false;activeWorkoutDraft=d;
+ for(const el of [widget.panel,unified.box,date,time,rpe])for(const event of ['input','change','click'])el.addEventListener(event,()=>d.capture());
+ scheduleWorkoutDraft();return d;
+}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)activeWorkoutDraft?.capture(false);else scheduleWorkoutDraft();});
+window.addEventListener('pagehide',()=>activeWorkoutDraft?.capture(false));
+window.addEventListener('pageshow',scheduleWorkoutDraft);
+window.addEventListener('focus',scheduleWorkoutDraft);
+if(matchMedia('(pointer:coarse)').matches){for(const name of ['gesturestart','gesturechange'])document.addEventListener(name,e=>e.preventDefault(),{passive:false});}
 function bindQuickHistory(e,prior){
  const area=document.querySelector('.history-add'),submit=document.querySelector('#addHist'),rpe=document.querySelector('#histRpe');
  const unified=createUnifiedEditor(null);
  const prevRecord=prior[0],previous=prevRecord?(parseQuickRecord(prevRecord)||{side:'normal',unit:'reps',blocks:[]}):null;
- const widget=createQuickWidget({previous,onChange:unified.sync,onReuse:()=>{unified.restore(prevRecord,widget.value());rpe.value=rpeValue(prevRecord);}});
+ let draft=null;const widget=createQuickWidget({previous,onChange:v=>{unified.sync(v);draft?.capture();},onReuse:()=>{unified.restore(prevRecord,widget.value());rpe.value=rpeValue(prevRecord);draft?.capture();}});
  const time=document.createElement('input');time.type='time';time.className='input qh-time-input';time.value=recordTime();time.setAttribute('aria-label','訓練時間');const timeLabel=document.createElement('label');timeLabel.className='qh-time-label';const timeDisplay=document.createElement('span');timeDisplay.className='qh-mobile-time';timeDisplay.setAttribute('aria-hidden','true');const updateTimeDisplay=()=>{const [h,m]=time.value.split(':');timeDisplay.textContent=h===undefined||m===undefined?'選擇時間':`${Number(h)<12?'上午':'下午'}${Number(h)%12||12}:${m}`;};bindNativeReset(time,recordTime,updateTimeDisplay);updateTimeDisplay();timeLabel.append(timeDisplay,time);area.querySelector('.history-date-wrap').after(timeLabel);area.before(widget.panel,unified.box);area.classList.add('qh-numeric');submit.textContent='儲存為一筆紀錄';
- rpe.options[0].textContent='總 RPE';rpe.setAttribute('aria-label','總 RPE（1～10，可留空）');
- submit.onclick=()=>{if(window.CloudTraining?.configured&&(!window.CloudTraining?.hasUser||!window.CloudTraining?.ready))return toast('請先登入並等待雲端同步');const date=document.querySelector('#histDate').value,v=widget.value(),rating=rpe.value.trim();if(!date||!quickDraftValid(v)||!rpeValid(rating))return toast('請確認所有已修改的組別（✓），並填日期；總 RPE 限 1～10');const data=unified.result(v);if(!data.content)return toast('請輸入訓練數值或文字');e.history=e.history||[];e.history.push({id:uid('hist'),date,time:time.value||recordTime(),createdAt:new Date().toISOString(),...data,...(rating===''?{}:{rpe:Number(rating)})});save();renderDetail();toast('已新增一筆紀錄，等待雲端確認');};
+ rpe.options[0].textContent='總 RPE';rpe.setAttribute('aria-label','總 RPE（1～10，可留空）');draft=attachWorkoutDraft(e,widget,unified,document.querySelector('#histDate'),time,rpe);
+ submit.onclick=()=>{if(window.CloudTraining?.configured&&(!window.CloudTraining?.hasUser||!window.CloudTraining?.ready))return toast('請先登入並等待雲端同步');const date=document.querySelector('#histDate').value,v=widget.value(),rating=rpe.value.trim();if(!date||!quickDraftValid(v)||!rpeValid(rating))return toast('請確認所有已修改的組別（✓），並填日期；總 RPE 限 1～10');const data=unified.result(v);if(!data.content)return toast('請輸入訓練數值或文字');if(draft.key!==workoutDraftKey(e.id))return toast('帳號已變更，請重新開啟動作');e.history=e.history||[];e.history.push({id:uid('hist'),date,time:time.value||recordTime(),createdAt:new Date().toISOString(),...data,...(rating===''?{}:{rpe:Number(rating)})});if(save()===false)return toast('尚未儲存，草稿仍保留');draft.clear();renderDetail();toast('已新增一筆紀錄，等待雲端確認');};
 }
 function setupQuickRecordEditor(record){
  const text=document.querySelector('#recordEditContent'),label=text.closest('label');document.querySelector('#recordEditQuickHost')?.remove();
@@ -2222,9 +2292,9 @@ function updateChosenMuscleHint(){
  const chosen=MUSCLES.find(m=>m.id===activeVisualMuscle());
  const label=document.querySelector('#visualChosenLabel');if(label)label.textContent=chosen?'目前選擇：'+chosen.label:'可點選人體上的肌群或名稱';
 }
-function showPage(page){if(page!=='lists'){cancelListDrag?.();closeFolderSearch();listEdit=null;}if(page==='history' && window.CloudTraining?.configured && !window.CloudTraining?.hasUser){toast('登入 Google 才能查看私人訓練紀錄');page='search';}if(page==='add' && window.CloudTraining?.configured && !window.CloudTraining?.hasUser){toast('請先登入才能新增個人動作');page='search';}if(page==='manage' && window.CloudTraining?.configured && !window.CloudTraining?.hasUser){toast('請先登入 Google 才能備份自己的紀錄');page='search';}state.page=page;document.querySelectorAll('.page').forEach(p=>p.classList.toggle('active',p.dataset.page===page));document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('active',t.dataset.page===page));if(page==='add'&&!document.querySelector('#formRoot .card'))renderForm();if(page==='history')renderOverview();if(page==='manage')renderManager();if(page==='lists')renderLists();}
+function showPage(page){if(page!=='lists'){cancelListDrag?.();closeFolderSearch();listEdit=null;}if(page==='history' && window.CloudTraining?.configured && !window.CloudTraining?.hasUser){toast('登入 Google 才能查看私人訓練紀錄');page='search';}if(page==='add' && window.CloudTraining?.configured && !window.CloudTraining?.hasUser){toast('請先登入才能新增個人動作');page='search';}if(page==='manage' && window.CloudTraining?.configured && !window.CloudTraining?.hasUser){toast('請先登入 Google 才能備份自己的紀錄');page='search';}state.page=page;if(page==='search')scheduleWorkoutDraft();else{activeWorkoutDraft?.capture(false);clearTimeout(workoutDraftTimer);closeWorkoutDraftPrompt();}document.querySelectorAll('.page').forEach(p=>p.classList.toggle('active',p.dataset.page===page));document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('active',t.dataset.page===page));if(page==='add'&&!document.querySelector('#formRoot .card'))renderForm();if(page==='history')renderOverview();if(page==='manage')renderManager();if(page==='lists')renderLists();}
 function renderAll(){syncFilters();renderResults();renderDetail();renderOverview();renderManager();renderVisualSearch();refreshLists()}
-const renderDetailOriginal=renderDetail;renderDetail=function(){renderDetailOriginal();const e=getSelected(),p=document.querySelector('#detailPanel');if(e&&p&&!p.hidden)renderThumbnailEditor(e,p);};
+const renderDetailOriginal=renderDetail;renderDetail=function(){detachWorkoutDraft();renderDetailOriginal();const e=getSelected(),p=document.querySelector('#detailPanel');if(e&&p&&!p.hidden)renderThumbnailEditor(e,p);};
 window.StrengthApp={
  refreshThumbnails:()=>{renderResults();renderDetail();refreshLists();},
  refreshLists,
@@ -2248,7 +2318,7 @@ document.querySelector('#restorePublicCatalog').onclick=openCatalogRestore;
 document.querySelector('#cancelCatalogRestore').onclick=()=>document.querySelector('#restoreCatalogDialog').close();
 document.querySelector('#confirmCatalogRestore').onclick=submitCatalogRestore;
 renderAll()});
-</script><script type="module" src="cloud-sync-fedb-v1.js?v=20261218-overlay-reader2"></script><script id="myfitlog-update-check">
+</script><script type="module" src="cloud-sync-fedb-v1.js?v=20261221-phone-hotfix1"></script><script id="myfitlog-update-check">
 (function(){
 'use strict';
 const current=document.querySelector('meta[name="myfitlog-version"]').content;
