@@ -72,7 +72,8 @@ const copy = x => JSON.parse(JSON.stringify(x));
 const key = x => String(x.id);
 const same = (a,b) => JSON.stringify(a)===JSON.stringify(b);
 let sdk=null,user=null,isAdmin=false,catalogReady=false,publicLoaded=false;
-let authPhase='connecting',guestCatalogError=false,authProblem='';
+let authPhase='connecting',guestCatalogError=false,authProblem='',loginInProgress=false;
+let loginDiagnostic={phase:'idle',code:null};
 const startupT=(zh,en)=>document.documentElement?.lang==='en'?en:zh;
 function guestStatus(){
  const catalog=guestCatalogError?startupT('公用動作庫讀取失敗，請重新整理。','Public catalog unavailable. Reload to retry.'):
@@ -81,7 +82,7 @@ function guestStatus(){
  const auth=authPhase==='ready'?'':authPhase==='failed'?startupT(' Google 登入服務無法連線，請重新連線。',' Google sign-in unavailable. Reconnect to retry.'):
   authPhase==='timeout'?startupT(' Google 登入連線較慢，可稍後重試。',' Google sign-in is taking longer than expected. Retry shortly.'):
   startupT(' 正在確認登入服務…',' Checking sign-in service…');
- return catalog+auth;
+ return loginInProgress?catalog+startupT(' 等待 Google 授權結果…',' Waiting for Google authorization…'):catalog+auth;
 }
 let shared=new Map(),personal=new Map(),records=new Map(),recovery=new Map();
 let personalLoaded=false,recordsLoaded=false;
@@ -89,7 +90,7 @@ let unsubs=[],generation=0,pendingShared=new Map(),pendingPersonal=new Map(),pen
 let timer=null,writing=false,lastError=null,migrating=false;
 let recordBaselines=new Map(),lastPresented=null,lastPresentationContext=null;
 const perf={publicShardFetches:0,publicShardReuses:0,serverReadsRequested:0,listenerSnapshots:0,listenerDocumentsChanged:0,duplicateRendersSkipped:0,renders:0,recordTransactionAttempts:0};
-const metrics=()=>({...perf,mode:!user?'guest':isAdmin?'admin':overlayMode?'overlay-v3':'snapshot-v2',pendingRecords:pendingRecords.size});
+const metrics=()=>({...perf,mode:!user?'guest':isAdmin?'admin':overlayMode?'overlay-v3':'snapshot-v2',pendingRecords:pendingRecords.size,authPhase,loginPhase:loginDiagnostic.phase,loginCode:loginDiagnostic.code});
 function serverDoc(ref){perf.serverReadsRequested++;return sdk.getDocFromServer(ref);}
 function serverDocs(ref){perf.serverReadsRequested++;return sdk.getDocsFromServer(ref);}
 // A server snapshot may follow ignored cache or local-write snapshots. Reconcile
@@ -339,7 +340,7 @@ function refresh(force=false){
 function errorText(e){
  console.error('Firebase',e);
  if(e?.code==='permission-denied')return 'Firestore 權限不足，請先發布此版本的 firestore.rules';
- if(e?.code==='auth/unauthorized-domain')return 'Netlify 網域尚未加入 Firebase 授權';
+ if(e?.code==='auth/unauthorized-domain')return '目前網站網域尚未加入 Firebase 授權清單';
  if(e?.code==='auth/popup-blocked')return '登入視窗被封鎖';
  return e?.message||'未知錯誤';
 }
@@ -855,10 +856,25 @@ async function loadFirebaseModules(){
   import(`https://www.gstatic.com/firebasejs/${v}/firebase-firestore.js`)
  ]);
 }
+function loginErrorMessage(error){
+ const raw=String(error?.code||'auth/unknown'),code=/^auth\/[a-z0-9-]+$/i.test(raw)?raw:'auth/unknown';
+ const messages={
+  'auth/popup-closed-by-user':['Google 視窗已關閉，但未收到登入結果。請重新登入；也可換一個瀏覽器測試。','The Google window closed before returning a result. Retry or test another browser.'],
+  'auth/popup-blocked':['瀏覽器封鎖 Google 登入視窗，請允許此網站的彈出視窗。','The browser blocked the Google sign-in popup. Allow popups for this site.'],
+  'auth/network-request-failed':['Google 或 Firebase 網路連線失敗，請切換網路或瀏覽器後重試。','Google or Firebase network request failed. Retry using another network or browser.'],
+  'auth/unauthorized-domain':['此網站尚未列入 Firebase Authentication 的授權網域。','This website is not an authorized Firebase Authentication domain.'],
+  'auth/web-storage-unsupported':['瀏覽器無法使用登入所需的網站儲存空間；請使用一般瀏覽器視窗重試。','Required browser storage is unavailable. Retry in a normal browser window.'],
+  'auth/operation-not-allowed':['Firebase 尚未啟用 Google 登入方式。','Google sign-in is not enabled in Firebase.'],
+  'auth/cancelled-popup-request':['前一次登入已取消，請使用最新的 Google 視窗。','Previous sign-in cancelled. Use the latest Google popup.'],
+  'auth/account-exists-with-different-credential':['這個電子郵件已使用其他方式註冊，請使用原本的登入方式。','This email is associated with another sign-in method. Use the original provider.'],
+  'auth/internal-error':['Google 授權回傳發生錯誤，請重新登入或換瀏覽器測試。','Google authorization could not be completed. Retry or test another browser.']
+ };
+ const pair=messages[code]||['Google 登入未完成，請重試。','Google sign-in did not complete. Retry.'];
+ loginDiagnostic={phase:'error',code};return startupT(pair[0],pair[1])+' ('+code+')';
+}
 async function startCloud(loadModules=loadFirebaseModules){
  if(!configured){status('Firebase 尚未設定');const link=$('#cloudSetup');if(link)link.hidden=false;return;}
  document.body.classList.add('cloud-guest');
- // Static browsing must work even while Firebase SDK loading or auth is stalled.
  roleUI();status(guestStatus());
  if(login){login.disabled=true;login.textContent=startupT('正在連線…','Connecting…');}
  const guestGeneration=generation;
@@ -866,11 +882,11 @@ async function startCloud(loadModules=loadFirebaseModules){
  const reconnect=()=>{
   if(login){login.disabled=false;login.textContent=startupT('重新連線','Reconnect');login.onclick=()=>location.reload();}
  };
- let initialAuth=false;
+ let initialAuth=false,loginAttempt=0,popupTimer=null;
  const watchdog=setTimeout(()=>{
   if(initialAuth)return;
   authPhase='timeout';
-  if(!user)status(guestStatus());
+  if(!user&&!loginInProgress)status(guestStatus());
   if(!sdk)reconnect();
  },12000);
  try{
@@ -880,27 +896,67 @@ async function startCloud(loadModules=loadFirebaseModules){
   sdk={db,auth,doc,collection,getDocsFromServer,getDocFromServer,onSnapshot,writeBatch,setDoc,runTransaction,query,limit};
   authPhase='checking';
   if(!user)status(guestStatus());
-  if(login){login.disabled=false;login.textContent=startupT('使用 Google 登入','Sign in with Google');login.onclick=async()=>{try{status('正在選擇 Google 帳號…');const provider=new GoogleAuthProvider();provider.setCustomParameters({prompt:'select_account'});await signInWithPopup(auth,provider);}catch(e){status('登入失敗：'+errorText(e));}};}
+  const normalLogin=()=>{if(login){login.disabled=false;login.textContent=startupT('使用 Google 登入','Sign in with Google');}};
+  const receiveUser=(u,source)=>{
+   initialAuth=true;clearTimeout(watchdog);authPhase='ready';authProblem='';
+   if(!u){
+    if(!user){roleUI();if(!loginInProgress)status(guestStatus());busy(false);return;}
+    void loadSession(null).catch(e=>status('雲端載入失敗：'+errorText(e)));
+    return;
+   }
+   clearTimeout(popupTimer);loginInProgress=false;loginDiagnostic={phase:'authenticated',code:null,source};
+   normalLogin();
+   // Both the Firebase auth observer and the successful popup result may report
+   // the same account. Load it only once; never use mere Google account hints.
+   if(user?.uid===u.uid)return;
+   status(startupT('Google 已授權，正在載入私人資料…','Google authorized. Loading private data…'));
+   void loadSession(u).catch(e=>{status('雲端載入失敗：'+errorText(e));});
+  };
+  if(login){
+   normalLogin();
+   login.onclick=async()=>{
+    if(loginInProgress)return;
+    const attempt=++loginAttempt;
+    loginInProgress=true;loginDiagnostic={phase:'popup-pending',code:null};
+    login.disabled=true;login.textContent=startupT('等待 Google 授權…','Waiting for Google…');
+    status(startupT('正在選擇 Google 帳號，等待授權結果…','Select your Google account and wait for authorization…'));
+    clearTimeout(popupTimer);
+    popupTimer=setTimeout(()=>{
+     if(attempt!==loginAttempt||user)return;
+     loginInProgress=false;loginDiagnostic={phase:'popup-timeout',code:'auth/popup-timeout'};
+     login.disabled=false;login.textContent=startupT('重試 Google 登入','Retry Google sign-in');
+     status(startupT('尚未收到 Google 授權結果（25 秒）。若小視窗已關閉，請重試或換一個瀏覽器。','No Google authorization result after 25 seconds. If the popup closed, retry or try another browser.'));
+    },25000);
+    try{
+     const provider=new GoogleAuthProvider();provider.setCustomParameters({prompt:'select_account'});
+     const result=await signInWithPopup(auth,provider);
+     if(attempt!==loginAttempt)return;
+     // The verified UserCredential is a second authoritative completion path.
+     // Firebase can resolve it even if the UI has not processed the auth observer.
+     if(result?.user&&(!auth.currentUser||auth.currentUser.uid===result.user.uid))receiveUser(result.user,'popup-result');
+     else if(!user){loginDiagnostic={phase:'no-user-result',code:'auth/no-user-result'};status(startupT('Google 登入未回傳 Firebase 使用者，請重試。','Google sign-in returned no Firebase user. Retry.'));}
+    }catch(e){
+     if(attempt===loginAttempt&&!user)status(loginErrorMessage(e));
+    }finally{
+     if(attempt===loginAttempt){clearTimeout(popupTimer);loginInProgress=false;normalLogin();}
+    }
+   };
+  }
   if(logout)logout.onclick=async()=>{logout.disabled=true;try{
    while(writing)await new Promise(r=>setTimeout(r,100));
    if(pendingShared.size||pendingPersonal.size||pendingRecords.size){if(!await flush())throw Error('尚有未完成寫入，請稍後重試');}
    await signOut(auth);
   }catch(e){status('登出失敗：'+errorText(e));}finally{logout.disabled=false;}};
   const publish=$('#publishCatalog');if(publish)publish.onclick=seedFromAdmin;
-  onAuthStateChanged(auth,u=>{
-   initialAuth=true;clearTimeout(watchdog);authPhase='ready';authProblem='';
-   // The initial anonymous auth notification must not clear the already loaded public catalog.
-   if(!u&&!user){roleUI();status(guestStatus());busy(false);return;}
-   void loadSession(u);
-  },e=>{
-   initialAuth=true;clearTimeout(watchdog);authPhase='failed';authProblem=errorText(e);
-   if(!user){status(guestStatus()+' '+authProblem);if(login){login.disabled=false;}}
+  onAuthStateChanged(auth,u=>receiveUser(u,'auth-observer'),e=>{
+   initialAuth=true;clearTimeout(watchdog);authPhase='failed';authProblem=loginErrorMessage(e);
+   if(!user){status(authProblem);if(login){login.disabled=false;}}
    else status('登入狀態異常：'+authProblem);
   });
  }catch(e){
-  clearTimeout(watchdog);authPhase='failed';authProblem=errorText(e);
+  clearTimeout(watchdog);authPhase='failed';authProblem=loginErrorMessage(e);
   if(!user){status(guestStatus());reconnect();}
-  console.error('Firebase 載入失敗',e);
+  console.error('Firebase 載入失敗',e?.code||e?.name||'unknown');
  }
 }
 void startCloud();
