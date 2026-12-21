@@ -13,7 +13,7 @@ async function verifyLogin(source){
  let start=source.indexOf('async function loadSession(u){'),end=source.indexOf('async function publishCatalog(',start);
  assert(start>=0&&end>start,'session boundary found');
  const body=(source.slice(0,start)+'async function loadSession(u){user=u;sessions.push(u?.uid||null);roleUI();}'+source.slice(end)).replaceAll('import.meta.url',"'https://example.test/cloud-sync.js'").replace('void startCloud();','return {startCloud,metrics};');
- const api=new Function('window','document','fetch','setTimeout','clearTimeout','URL','location','sessions',body)(window,document,fetch,(f,ms)=>{let id=++tid;timers.set(id,{f,ms});return id;},id=>timers.delete(id),class{constructor(path){this.pathname=path;}},{reload(){}},sessions);
+ const api=new Function('window','document','fetch','setTimeout','clearTimeout','URL','location','sessions',"'use strict';\n"+body)(window,document,fetch,(f,ms)=>{let id=++tid;timers.set(id,{f,ms});return id;},id=>timers.delete(id),class{constructor(path){this.pathname=path;}},{reload(){}},sessions);
  const loader=async()=>[{initializeApp:()=>({})},{getAuth:()=>auth,GoogleAuthProvider:class{setCustomParameters(){}},signInWithPopup:()=>popupResult,signOut:async()=>{},onAuthStateChanged:(auth,cb)=>{observer=cb;}},{getFirestore:()=>({})}];
  await api.startCloud(loader);observer(null);
  for(let i=0;i<10;i++)await Promise.resolve();

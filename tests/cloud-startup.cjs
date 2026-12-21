@@ -11,7 +11,7 @@ async function verifyStartup(source){
  const fetch=async u=>({ok:true,json:async()=>[{id:'demo-'+u.pathname.match(/(\d)\.json$/)?.[1]+'-'+u.pathname.split('/').pop().replace('.json',''),name:'Public exercise'}]});
  let resolveSdk,rejectSdk;const sdkPromise=new Promise((resolve,reject)=>{resolveSdk=resolve;rejectSdk=reject});
  const code=source.replaceAll('import.meta.url',"'https://example.test/cloud-sync.js'").replace('void startCloud();','return {startCloud,metrics};');
- const api=new Function('window','document','fetch','setTimeout','clearTimeout','URL','location',code)(win,doc,fetch,(f,ms)=>{const id=++count;timers.set(id,{f,ms});return id;},id=>timers.delete(id),class{constructor(path){this.pathname=path;}},{reload(){reloads++}});
+ const api=new Function('window','document','fetch','setTimeout','clearTimeout','URL','location',"'use strict';\n"+code)(win,doc,fetch,(f,ms)=>{const id=++count;timers.set(id,{f,ms});return id;},id=>timers.delete(id),class{constructor(path){this.pathname=path;}},{reload(){reloads++}});
  const run=api.startCloud(()=>sdkPromise);
  for(let i=0;i<12;i++)await Promise.resolve();
  assert(rendered.length===7,'all public shards render before Firebase SDK resolves');

@@ -86,6 +86,8 @@ function guestStatus(){
 }
 let shared=new Map(),personal=new Map(),records=new Map(),recovery=new Map();
 let personalLoaded=false,recordsLoaded=false;
+// Server-confirmed settings are scoped to the current auth generation.
+let confirmedSettings=null;
 let unsubs=[],generation=0,pendingShared=new Map(),pendingPersonal=new Map(),pendingRecords=new Map();
 let timer=null,writing=false,lastError=null,migrating=false;
 let recordBaselines=new Map(),lastPresented=null,lastPresentationContext=null;

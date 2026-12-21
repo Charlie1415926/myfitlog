@@ -4,16 +4,16 @@ async function verify(cloudSource,indexSource){
  const assert=(ok,msg)=>{if(!ok)throw Error(msg)},equal=(a,b,msg)=>assert(JSON.stringify(a)===JSON.stringify(b),msg);
  const body=cloudSource.slice(0,cloudSource.indexOf('window.CloudTraining={')).replaceAll('import.meta.url',"'https://example.test/cloud-sync-fedb-v1.js'");
  for(const m of indexSource.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g))if(m[2].trim())new Function(m[2]);
- new (Object.getPrototypeOf(async function(){}).constructor)(cloudSource.replaceAll('import.meta.url',"'https://example.test/cloud-sync-fedb-v1.js'"));
+ new (Object.getPrototypeOf(async function(){}).constructor)("'use strict';\n"+cloudSource.replaceAll('import.meta.url',"'https://example.test/cloud-sync-fedb-v1.js'"));
  const doc=(id,data)=>({id,data:()=>data,exists:()=>data!==undefined});
  const snapshot=(docs,changes=docs.map(doc=>({doc,type:'added'})),metadata={})=>({docs,empty:!docs.length,metadata:{fromCache:false,hasPendingWrites:false,...metadata},docChanges:()=>changes});
  const data=new Map(),listeners=new Map();let live=[],fetches=0,reads=0,normalizations=0,writes=0,midTransaction=null,slowSettings=false;const timers=new Map();let timerId=0;
- const win={FIREBASE_CONFIG:{apiKey:'mock',projectId:'mock',appId:'mock',authDomain:'mock'},StrengthApp:{normalizeCatalogExercise:e=>{normalizations++;return e;},getExercises:()=>live,replaceExercises:e=>{live=JSON.parse(JSON.stringify(e));},showSearch(){},refreshLists(){},refreshThumbnails(){},notifySyncError(){}}};
+ const win={FIREBASE_ADMIN_EMAIL:'admin@example.test',FIREBASE_CONFIG:{apiKey:'mock',projectId:'mock',appId:'mock',authDomain:'mock'},StrengthApp:{normalizeCatalogExercise:e=>{normalizations++;return e;},getExercises:()=>live,replaceExercises:e=>{live=JSON.parse(JSON.stringify(e));},showSearch(){},refreshLists(){},refreshThumbnails(){},notifySyncError(){}}};
  const document={querySelector:()=>null,body:{classList:{toggle(){},remove(){}}}};
  const children=path=>[...data].filter(([k])=>k.startsWith(path+'/')&&k.split('/').length===path.split('/').length+1).map(([k,v])=>doc(k.split('/').pop(),v));
  const sdk={db:{},doc:(_,...p)=>p.join('/'),collection:(_,...p)=>p.join('/'),getDocFromServer:async p=>{reads++;return doc(p.split('/').pop(),data.get(p));},getDocsFromServer:async p=>{reads++;return snapshot(children(p));},onSnapshot(p,opts,cb){listeners.set(p,cb);if(!(slowSettings&&p==='users/slow/settings'))cb(snapshot(children(p)));return ()=>listeners.delete(p);},runTransaction:async(_,fn)=>{const ops=[];const result=await fn({get:async p=>doc(p.split('/').pop(),data.get(p)),set:(p,v)=>ops.push([p,v]),delete:p=>ops.push([p,null])});if(midTransaction){const f=midTransaction;midTransaction=null;await f();}for(const [p,v] of ops){writes++;if(v===null)data.delete(p);else data.set(p,v);}return result;},query:r=>r,limit:()=>1};
  const fetch=async u=>{fetches++;return {ok:true,json:async()=>u.pathname.endsWith('catalog-storage-v3.json')?{schema:3,files:['assets/public-catalog-aaaaaaaaaaaaaaaa-1.json'],count:1,enrollAfter:'2026-12-18T09:09:01Z'}:[{id:'base-1',name:'Base'}]};};
- const api=new Function('window','document','fetch','setTimeout','clearTimeout','URL','TextEncoder',body+'\nreturn {mergeRecordHistory,confirmedSnapshotMap,patchSnapshotMap,loadSession,onLocalSave,flush,metrics,loadPublicFiles,refresh,setSdk:v=>sdk=v,getPending:()=>[...pendingRecords],ready:()=>isReady()};')(win,document,fetch,(f,ms)=>{const id=++timerId;timers.set(id,{f,ms});return id;},id=>timers.delete(id),class{constructor(path){this.pathname=path;}},class{encode(s){return {length:s.length};}});
+ const api=new Function('window','document','fetch','setTimeout','clearTimeout','URL','TextEncoder',"'use strict';\n"+body+'\nreturn {mergeRecordHistory,confirmedSnapshotMap,patchSnapshotMap,loadSession,onLocalSave,flush,metrics,loadPublicFiles,refresh,setSdk:v=>sdk=v,getPending:()=>[...pendingRecords],ready:()=>isReady()};')(win,document,fetch,(f,ms)=>{const id=++timerId;timers.set(id,{f,ms});return id;},id=>timers.delete(id),class{constructor(path){this.pathname=path;}},class{encode(s){return {length:s.length};}});
  api.setSdk(sdk);
  const a={id:'a',content:'1'},b={id:'b',content:'2'},c={id:'c',content:'3'};
  equal(api.mergeRecordHistory([a],[a,b],[a,c]),[a,c,b],'concurrent append preserves both records');
@@ -43,6 +43,15 @@ async function verify(cloudSource,indexSource){
  equal(reads,0,'established accounts skip public metadata read');
  marker('slow');slowSettings=true;const pending=api.loadSession({uid:'slow',email:'slow'});const fallback=[...timers.values()].filter(x=>x.ms===8000).at(-1);assert(fallback,'fallback timer exists');fallback.f();await pending;assert(api.ready(),'fallback snapshot supports login');equal(reads,1,'exactly one fallback server read');slowSettings=false;
  data.set('catalog/exercises',{initialized:true});const beforeEnrollWrites=writes;await api.loadSession({uid:'new',email:'new',metadata:{creationTime:'2026-12-21T00:00:00Z'}});assert(api.ready()&&live[0].id==='base-1','new member uses overlay');equal(writes-beforeEnrollWrites,2,'new member only writes two initialization markers');assert(!data.has('users/new/personalExercises/base-1'),'public item not copied for new member');
+ // The owner/admin uses the public Firestore catalog but only their own logs.
+ data.set('catalog/exercises/items/base-1',{id:'base-1',name:'Admin public action'});
+ data.set('users/admin/settings/migration',{done:true});
+ data.set('users/admin/records/base-1',{history:[{id:'admin-only',content:'private'}]});
+ const beforeAdminWrites=writes;
+ await api.loadSession({uid:'admin',email:'admin@example.test',emailVerified:true,providerData:[{providerId:'google.com'}]});
+ assert(api.ready()&&api.metrics().mode==='admin','administrator session initializes in strict module mode');
+ equal(live[0].history.map(x=>x.id),['admin-only'],'admin only receives own private history');
+ equal(writes,beforeAdminWrites,'established admin login performs no migration writes');
  // Verify selective front-end replacement retains editor object identity.
  const start=indexSource.indexOf('  replaceExercises:(items,{full=true}={})=>{'),end=indexSource.indexOf('\n};',start);
  assert(start>=0&&end>start,'selective UI replacement present');
