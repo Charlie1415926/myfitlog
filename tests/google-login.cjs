@@ -10,7 +10,7 @@ async function verifyLogin(source){
  const timers=new Map();let tid=0;
  const fetch=async u=>({ok:true,json:async()=>[{id:u.pathname.split('/').pop().replace('.json',''),name:'Public exercise'}]});
  // Spy on the session boundary independently of the actual Firestore tests.
- let start=source.indexOf('async function loadSession(u){'),end=source.indexOf('async function publishCatalog(',start);
+ let start=source.indexOf('async function loadSession(u,'),end=source.indexOf('async function publishCatalog(',start);
  assert(start>=0&&end>start,'session boundary found');
  const body=(source.slice(0,start)+'async function loadSession(u){user=u;sessions.push(u?.uid||null);roleUI();}'+source.slice(end)).replaceAll('import.meta.url',"'https://example.test/cloud-sync.js'").replace('void startCloud();','return {startCloud,metrics};');
  const api=new Function('window','document','fetch','setTimeout','clearTimeout','URL','location','sessions',"'use strict';\n"+body)(window,document,fetch,(f,ms)=>{let id=++tid;timers.set(id,{f,ms});return id;},id=>timers.delete(id),class{constructor(path){this.pathname=path;}},{reload(){}},sessions);

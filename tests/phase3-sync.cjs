@@ -12,8 +12,8 @@ async function verify(cloudSource,indexSource){
  const document={querySelector:()=>null,body:{classList:{toggle(){},remove(){}}}};
  const children=path=>[...data].filter(([k])=>k.startsWith(path+'/')&&k.split('/').length===path.split('/').length+1).map(([k,v])=>doc(k.split('/').pop(),v));
  const sdk={db:{},doc:(_,...p)=>p.join('/'),collection:(_,...p)=>p.join('/'),getDocFromServer:async p=>{reads++;return doc(p.split('/').pop(),data.get(p));},getDocsFromServer:async p=>{reads++;return snapshot(children(p));},onSnapshot(p,opts,cb){listeners.set(p,cb);if(!(slowSettings&&p==='users/slow/settings'))cb(snapshot(children(p)));return ()=>listeners.delete(p);},runTransaction:async(_,fn)=>{const ops=[];const result=await fn({get:async p=>doc(p.split('/').pop(),data.get(p)),set:(p,v)=>ops.push([p,v]),delete:p=>ops.push([p,null])});if(midTransaction){const f=midTransaction;midTransaction=null;await f();}for(const [p,v] of ops){writes++;if(v===null)data.delete(p);else data.set(p,v);}return result;},query:r=>r,limit:()=>1};
- const fetch=async u=>{fetches++;return {ok:true,json:async()=>u.pathname.endsWith('catalog-storage-v3.json')?{schema:3,files:['assets/public-catalog-aaaaaaaaaaaaaaaa-1.json'],count:1,enrollAfter:'2026-12-18T09:09:01Z'}:[{id:'base-1',name:'Base'}]};};
- const api=new Function('window','document','fetch','setTimeout','clearTimeout','URL','TextEncoder',"'use strict';\n"+body+'\nreturn {mergeRecordHistory,confirmedSnapshotMap,patchSnapshotMap,loadSession,onLocalSave,flush,metrics,loadPublicFiles,refresh,setSdk:v=>sdk=v,getPending:()=>[...pendingRecords],ready:()=>isReady()};')(win,document,fetch,(f,ms)=>{const id=++timerId;timers.set(id,{f,ms});return id;},id=>timers.delete(id),class{constructor(path){this.pathname=path;}},class{encode(s){return {length:s.length};}});
+ const fetch=async u=>{fetches++;return {ok:true,json:async()=>u.pathname.endsWith('catalog-storage-v3.json')?{schema:3,files:['assets/public-catalog-aaaaaaaaaaaaaaaa-1.json'],count:3,enrollAfter:'2026-12-18T09:09:01Z'}:[{id:'base-1',name:'Base'},{id:'base-2',name:'Base two'},{id:'base-3',name:'Base three'}]};};
+ const api=new Function('window','document','fetch','setTimeout','clearTimeout','URL','TextEncoder',"'use strict';\n"+body+'\nreturn {previewLegacyMigration,applyLegacyMigration,rollbackLegacyMigration,setAdminMode,migrationPlan,mergeRecordHistory,confirmedSnapshotMap,patchSnapshotMap,loadSession,onLocalSave,flush,metrics,loadPublicFiles,refresh,setSdk:v=>sdk=v,getPending:()=>[...pendingRecords],ready:()=>isReady()};')(win,document,fetch,(f,ms)=>{const id=++timerId;timers.set(id,{f,ms});return id;},id=>timers.delete(id),class{constructor(path){this.pathname=path;}},class{encode(s){return {length:s.length};}});
  api.setSdk(sdk);
  const a={id:'a',content:'1'},b={id:'b',content:'2'},c={id:'c',content:'3'};
  equal(api.mergeRecordHistory([a],[a,b],[a,c]),[a,c,b],'concurrent append preserves both records');
@@ -49,9 +49,40 @@ async function verify(cloudSource,indexSource){
  data.set('users/admin/records/base-1',{history:[{id:'admin-only',content:'private'}]});
  const beforeAdminWrites=writes;
  await api.loadSession({uid:'admin',email:'admin@example.test',emailVerified:true,providerData:[{providerId:'google.com'}]});
- assert(api.ready()&&api.metrics().mode==='admin','administrator session initializes in strict module mode');
+ assert(api.ready()&&api.metrics().mode==='admin-daily','administrator session initializes in strict module mode');
  equal(live[0].history.map(x=>x.id),['admin-only'],'admin only receives own private history');
  equal(writes,beforeAdminWrites,'established admin login performs no migration writes');
+ assert(!listeners.has('catalog/exercises/items')&&live[0].name==='Base','admin daily uses static and no catalog listener');
+ live[0].name='accidental edit';assert(!api.onLocalSave(),'admin daily blocks catalog writes');equal(live[0].name,'Base','admin daily restores definition');
+ live[0].history.push({id:'admin-new',content:'new'});assert(api.onLocalSave({recordIds:['base-1']})&&await api.flush(),'admin daily can save own workouts');
+ await api.setAdminMode('manage');assert(api.ready()&&api.metrics().mode==='admin-manage'&&listeners.has('catalog/exercises/items'),'admin live mode available');equal(live[0].name,'Admin public action','admin live catalog loaded');
+ await api.setAdminMode('daily');assert(api.ready()&&!listeners.has('catalog/exercises/items'),'daily mode releases live listener');
+ // Real migration code, mocked Firestore, including exact copy, private edit, hidden and custom.
+ const u='migrate',prefix='users/'+u+'/',mref=prefix+'settings/private-catalog-v2',recordsRef=prefix+'records/base-1',listRef=prefix+'settings/exercise-lists-v1',galleryRef=prefix+'settings/exercise-thumbnail-base-1';
+ const initialMarker={initialized:true,count:3};
+ data.set(mref,initialMarker);data.set(prefix+'settings/migration',{done:true});
+ const originals=[['base-1',{id:'base-1',name:'Base'}],['base-2',{id:'base-2',name:'My private edit',extra:'keep'}],['custom-a',{id:'custom-a',name:'My custom exercise'}]];
+ for(const [id,v] of originals)data.set(prefix+'personalExercises/'+id,v);
+ data.set(recordsRef,{history:[{id:'saved-history',content:'20 kg'}]});data.set(listRef,{lists:[{id:'my-list',name:'Yoga',icon:'yoga',exerciseIds:['base-1','custom-a']}]});data.set(galleryRef,{images:[],cover:'',hiddenSystem:[]});
+ const protectedBefore=[recordsRef,listRef,galleryRef,'users/A/records/base-1','catalog/exercises/items/base-1'].map(k=>JSON.stringify(data.get(k)));
+ await api.loadSession({uid:u,email:'member'});assert(api.ready(),'legacy ready for migration');
+ const beforePreview=writes,preview=await api.previewLegacyMigration();
+ equal(preview.summary,{publicCount:3,oldCount:3,identical:1,custom:1,modified:1,hidden:1,remaining:3},'conservative preview');equal(writes,beforePreview,'preview must have zero writes');
+ let blocked=false;try{await api.applyLegacyMigration({...preview.backup,uid:'other'});}catch{blocked=true;}assert(blocked&&writes===beforePreview,'wrong account backup rejected');
+ const stale=JSON.parse(JSON.stringify(preview.backup));stale.documents[0].data.name='wrong';
+ blocked=false;try{await api.applyLegacyMigration(stale);}catch{blocked=true;}assert(blocked&&writes===beforePreview,'stale backup rejected');
+ const migrated=await api.applyLegacyMigration(preview.backup);equal(migrated.removed,1,'only exact duplicate removed');assert(api.ready()&&api.metrics().mode==='overlay-v3','legacy switched to overlay');
+ assert(!data.has(prefix+'personalExercises/base-1')&&data.get(prefix+'personalExercises/base-3')._cfitHidden===true,'duplicate removed and hidden preserved');
+ equal(live.map(e=>e.id).sort(),originals.map(x=>x[0]).sort(),'IDs unchanged');equal(live.find(e=>e.id==='base-1').history[0].id,'saved-history','history remains linked');
+ equal(data.get(prefix+'personalExercises/base-2'),originals[1][1],'private raw fields retained');
+ equal([recordsRef,listRef,galleryRef,'users/A/records/base-1','catalog/exercises/items/base-1'].map(k=>JSON.stringify(data.get(k))),protectedBefore,'records, lists, gallery, other user and public unchanged');
+ const back=await api.rollbackLegacyMigration(preview.backup);equal(back.restored,3,'rollback restores all original docs');
+ equal(data.get(mref),initialMarker,'original marker restored');assert(!data.has(prefix+'personalExercises/base-3'),'generated hidden marker removed');
+ for(const [id,v] of originals)equal(data.get(prefix+'personalExercises/'+id),v,'exact original document restored');
+ assert(api.metrics().mode==='snapshot-v2'&&api.ready(),'snapshot usable after rollback');
+ equal([recordsRef,listRef,galleryRef,'users/A/records/base-1','catalog/exercises/items/base-1'].map(k=>JSON.stringify(data.get(k))),protectedBefore,'rollback leaves protected data untouched');
+ // A retained unknown field cannot be optimized away.
+ const plan=api.migrationPlan(new Map([['base-1',{id:'base-1',name:'Base'}]]),[{id:'base-1',data:{id:'base-1',name:'Base',unknown:'important'}}]);equal(plan.identical.length,0,'unknown fields preserved');
  // Verify selective front-end replacement retains editor object identity.
  const start=indexSource.indexOf('  replaceExercises:(items,{full=true}={})=>{'),end=indexSource.indexOf('\n};',start);
  assert(start>=0&&end>start,'selective UI replacement present');

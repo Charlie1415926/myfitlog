@@ -16,6 +16,8 @@ const publicShardRequests=new Map();
 const OVERLAY_MODE='overlay-v3';
 const OVERLAY_MANIFEST='assets/catalog-storage-v3.json';
 let overlayMode=false,overlayBase=new Map();
+let adminDaily=false,modeSwitching=false,legacyMigrationRunning=false,migrationBlocked=false;
+let missingAdminIds=new Set();
 function stable(v){
  if(Array.isArray(v))return v.map(stable);
  if(v&&typeof v==='object')return Object.fromEntries(Object.keys(v).sort().map(k=>[k,stable(v[k])]));
@@ -92,7 +94,7 @@ let unsubs=[],generation=0,pendingShared=new Map(),pendingPersonal=new Map(),pen
 let timer=null,writing=false,lastError=null,migrating=false;
 let recordBaselines=new Map(),lastPresented=null,lastPresentationContext=null;
 const perf={publicShardFetches:0,publicShardReuses:0,serverReadsRequested:0,listenerSnapshots:0,listenerDocumentsChanged:0,duplicateRendersSkipped:0,renders:0,recordTransactionAttempts:0};
-const metrics=()=>({...perf,mode:!user?'guest':isAdmin?'admin':overlayMode?'overlay-v3':'snapshot-v2',pendingRecords:pendingRecords.size,authPhase,loginPhase:loginDiagnostic.phase,loginCode:loginDiagnostic.code});
+const metrics=()=>({...perf,mode:!user?'guest':isAdmin?(adminDaily?'admin-daily':'admin-manage'):overlayMode?'overlay-v3':'snapshot-v2',pendingRecords:pendingRecords.size,authPhase,loginPhase:loginDiagnostic.phase,loginCode:loginDiagnostic.code});
 function serverDoc(ref){perf.serverReadsRequested++;return sdk.getDocFromServer(ref);}
 function serverDocs(ref){perf.serverReadsRequested++;return sdk.getDocsFromServer(ref);}
 // A server snapshot may follow ignored cache or local-write snapshots. Reconcile
@@ -133,7 +135,7 @@ function patchSnapshotMap(current,changes,full,decode){
 }
 const ownHistory=e=>Array.isArray(e.history)?copy(e.history):[];
 function withoutHistory(e){const out=copy(e);delete out.history;delete out.rpe;return out;}
-function isReady(){return Boolean(user&&catalogReady&&recordsLoaded&&(isAdmin?publicLoaded:personalLoaded));}
+function isReady(){return Boolean(user&&catalogReady&&!migrationBlocked&&!legacyMigrationRunning&&recordsLoaded&&(isAdmin?publicLoaded:personalLoaded));}
 function busy(show,notice='正在載入資料…'){
   if(!cloudBusy)return;cloudBusy.hidden=!show;
   if(show){const el=$('#cloudBusyText');if(el)el.textContent=notice;}
@@ -239,6 +241,9 @@ function thumbnailListener(){
   });
   entries=result.next;
   const marker=entries.get('private-catalog-v2');
+  if(!isAdmin&&personalLoaded&&!legacyMigrationRunning&&!migrationBlocked&&marker?.initialized===true&&((marker.mode===OVERLAY_MODE)!==overlayMode)){
+   migrationBlocked=true;lastError=Error('私人儲存模式已變更');status('私人儲存模式已變更，請重新整理；為保護資料已暫停寫入');
+  }
   confirmedSettings={privateInitialized:marker?.initialized===true,storageMode:marker?.mode,
    markerPresent:entries.has('private-catalog-v2'),settingsEmpty:snap.empty,recordsMigrated:entries.get('migration')?.done===true};
   if(result.changed||!thumbnailReady){
@@ -315,8 +320,9 @@ function roleUI(){
  document.body.classList.remove('cloud-viewer');
  if(login)login.hidden=!!user;if(logout)logout.hidden=!user;
  if(cloudUser)cloudUser.textContent=!user?'訪客（只讀公用動作）':
-   (user.displayName||user.email||'Google 使用者')+(isAdmin?' · 管理員（公用動作）':overlayMode?' · 共用動作庫（私人差異）':' · 獨立私人動作庫');
- const publish=$('#publishCatalog');if(publish)publish.hidden=!user||!isAdmin||catalogReady;
+   (user.displayName||user.email||'Google 使用者')+(isAdmin?(adminDaily?' · 管理員（日常訓練）':' · 管理員（公用動作管理）'):overlayMode?' · 共用動作庫（私人差異）':' · 獨立私人動作庫');
+ const publish=$('#publishCatalog');if(publish)publish.hidden=!user||!isAdmin||adminDaily||catalogReady;
+ const mode=$('#adminModeSwitch');if(mode){mode.hidden=!user||!isAdmin;mode.disabled=modeSwitching;mode.textContent=adminDaily?startupT('進入管理員模式','Enter admin mode'):startupT('切回日常訓練','Return to workout mode');}
  const note=$('#currentUserUid');if(note){note.textContent='';note.hidden=true;}
 }
 function merged(base,pending){const out=new Map(base);for(const [id,v] of pending){if(v===null)out.delete(id);else out.set(id,v);}return out;}
@@ -403,8 +409,8 @@ function personalListener(){
   if(!active())return;
   const result=patchSnapshotMap(personal,changes,full,d=>({...d.data(),id:d.id}));
   personal=result.next;personalLoaded=true;
-  if(result.changed||first)refresh();
-  if(!writing&&!lastError&&!pendingShared.size&&!pendingPersonal.size&&!pendingRecords.size)status(overlayMode?'共用動作庫與私人差異已同步':'獨立私人動作庫已同步');
+  if(!legacyMigrationRunning&&(result.changed||first))refresh();
+  if(!migrationBlocked&&!legacyMigrationRunning&&!writing&&!lastError&&!pendingShared.size&&!pendingPersonal.size&&!pendingRecords.size)status(overlayMode?'共用動作庫與私人差異已同步':'獨立私人動作庫已同步');
  });
  const unsub=sdk.onSnapshot(sdk.collection(sdk.db,'users',uid,'personalExercises'),{includeMetadataChanges:true},snap=>{if(active())receive(snap);},e=>{if(active())status('私人動作讀取失敗：'+errorText(e));});
  unsubs.push(unsub);
@@ -414,9 +420,10 @@ function recordListener(){
  const receive=confirmedSnapshotMap((changes,full,first)=>{
   if(!active())return;
   const result=patchSnapshotMap(records,changes,full,d=>{const v=d.data();return Array.isArray(v.history)?v.history:[];});
-  records=result.next;recordsLoaded=true;
-  if(result.changed||first)refresh();
-  if(!writing&&!lastError&&!pendingShared.size&&!pendingPersonal.size&&!pendingRecords.size)status('私人訓練紀錄已同步');
+  records=result.next;
+  const finish=()=>{if(!active())return;recordsLoaded=true;if(!legacyMigrationRunning&&(result.changed||first||adminDaily))refresh();if(!migrationBlocked&&!legacyMigrationRunning&&!writing&&!lastError&&!pendingShared.size&&!pendingPersonal.size&&!pendingRecords.size)status(adminDaily?'日常訓練模式：私人紀錄已同步':'私人訓練紀錄已同步');};
+  if(adminDaily){const needed=adminReferenceIds();if(needed.length){void loadAdminReferences(needed,g,uid).then(finish).catch(e=>{if(active()){recordsLoaded=false;status('部分動作資料讀取失敗：'+errorText(e)+'；請切換管理員模式');}});return;}}
+  finish();
  });
  const unsub=sdk.onSnapshot(sdk.collection(sdk.db,'users',uid,'records'),{includeMetadataChanges:true},snap=>{if(active())receive(snap);},e=>{if(active())status('私人訓練紀錄讀取失敗：'+errorText(e));});
  unsubs.push(unsub);
@@ -532,8 +539,30 @@ async function legacyAdminPreview(u,g){
  recovery=new Map(snap.docs.map(d=>[d.id,withoutHistory({...d.data(),id:d.id})]));
  if(recovery.size){refresh();status(`管理員舊版救援：讀取 ${recovery.size} 個動作。請先匯出備份再發布共用庫。`);}
 }
-async function loadSession(u){
- stopListeners();overlayMode=false;overlayBase=new Map();confirmedSettings=null;thumbnailOverrides.clear();exerciseLists=[];thumbnailReady=false;thumbnailError='';user=u;isAdmin=Boolean(u&&u.emailVerified===true&&u.providerData?.some(p=>p.providerId==='google.com')&&String(u.email||'').trim().toLowerCase()===adminEmail);
+// The daily administrator uses the same static public catalog as overlay users.
+function adminReferenceIds(){
+ return [...new Set([...records.keys(),...thumbnailOverrides.keys(),...exerciseLists.flatMap(x=>x.exerciseIds||[])])].filter(id=>validThumbnailId(id)&&!shared.has(id)&&!missingAdminIds.has(id));
+}
+async function loadAdminReferences(ids,g,uid){
+ for(let i=0;i<ids.length;i+=20){
+  const docs=await Promise.all(ids.slice(i,i+20).map(id=>serverDoc(sdk.doc(sdk.db,'catalog','exercises','items',id))));
+  if(g!==generation||user?.uid!==uid||!adminDaily)return;
+  for(const d of docs){if(d.exists())shared.set(d.id,withoutHistory({...d.data(),id:d.id}));else missingAdminIds.add(d.id);}
+ }
+}
+async function setAdminMode(mode){
+ if(!user||!isAdmin||modeSwitching||legacyMigrationRunning)throw Error('請使用管理員帳號');
+ if(!['daily','manage'].includes(mode))throw Error('無效模式');
+ if(adminDaily===(mode==='daily'))return true;
+ if(writing||pendingShared.size||pendingPersonal.size||pendingRecords.size)throw Error('尚有未完成的同步，請稍後再切換');
+ const uid=user.uid,g=generation;
+ modeSwitching=true;roleUI();
+ try{await loadSession(user,{adminMode:mode});return user?.uid===uid&&generation===g+1;}
+ finally{modeSwitching=false;roleUI();}
+}
+async function loadSession(u,{adminMode='daily'}={}){
+ stopListeners();overlayMode=false;overlayBase=new Map();confirmedSettings=null;migrationBlocked=false;missingAdminIds=new Set();thumbnailOverrides.clear();exerciseLists=[];thumbnailReady=false;thumbnailError='';user=u;isAdmin=Boolean(u&&u.emailVerified===true&&u.providerData?.some(p=>p.providerId==='google.com')&&String(u.email||'').trim().toLowerCase()===adminEmail);
+ adminDaily=isAdmin&&adminMode==='daily';
  catalogReady=false;publicLoaded=false;personalLoaded=false;recordsLoaded=false;guestCatalogError=false;
  shared=new Map();personal=new Map();records=new Map();recovery=new Map();
  pendingShared.clear();pendingPersonal.clear();pendingRecords.clear();recordBaselines.clear();writing=false;lastError=null;
@@ -548,9 +577,9 @@ async function loadSession(u){
   if(!isAdmin&&confirmedSettings?.privateInitialized&&confirmedSettings?.recordsMigrated)catalogReady=true;
   else {await loadCatalogMetadata(g);if(g!==generation)return;}
   if(isAdmin){
-   if(!catalogReady)await legacyAdminPreview(u,g);
+   if(!catalogReady){adminDaily=false;await legacyAdminPreview(u,g);}
    if(g!==generation)return;
-   if(catalogReady)publicListener();
+   if(catalogReady){if(adminDaily){const base=await getOverlayBase();if(g!==generation)return;shared=new Map(base);publicLoaded=true;}else publicListener();}
    if(catalogReady){await migrateRecords(u,g);if(g!==generation)return;recordListener();}
    else status('共用動作庫尚未發布，管理員可先備份舊資料並發布');
   }else{
@@ -566,7 +595,7 @@ async function loadSession(u){
  finally{if(g===generation)busy(false);}
 }
 async function publishCatalog(rows){
- if(!user||!isAdmin||!sdk||catalogReady||migrating)return;
+ if(!user||!isAdmin||adminDaily||!sdk||catalogReady||migrating)return;
  const list=rows.map(withoutHistory);if(!list.length){status('沒有可發布的動作');return;}
  if(!confirm(`發布 ${list.length} 個管理員動作到公用庫？\n訓練紀錄不會公開；其他已登入會員的獨立動作庫不會改變。`))return;
  migrating=true;busy(true,'正在發布公用動作庫…');const g=generation;
@@ -587,7 +616,7 @@ async function publishCatalog(rows){
  finally{migrating=false;if(g===generation)busy(false);}
 }
 async function seedFromAdmin(){
- if(!isAdmin||!user)return;
+ if(!isAdmin||adminDaily||!user)return;
  busy(true,'正在讀取管理員舊版資料…');
  try{const snap=await serverDocs(sdk.collection(sdk.db,'users',user.uid,'exercises'));
   const rows=snap.docs.map(d=>({...d.data(),id:d.id}));
@@ -652,7 +681,8 @@ function collectChanges(hint){
 }
 function onLocalSave(hint){
  if(!user){status('訪客不能修改；請先登入');refresh(true);return false;}
- if(!isReady()){status('私人資料尚未載入，沒有儲存！');refresh(true);return false;}
+ if(!isReady()){status('私人資料尚未載入或遷移中，沒有儲存！');refresh(true);return false;}
+ if(adminDaily&&(!Array.isArray(hint?.recordIds)||!hint.recordIds.every(id=>typeof id==='string'&&shared.has(id)&&window.StrengthApp.getExercises().some(e=>key(e)===id)))){status('請先進入管理員模式再修改公用動作');refresh(true);return false;}
  collectChanges(hint);
  if(!pendingShared.size&&!pendingPersonal.size&&!pendingRecords.size)return true;
  status('已排入同步，等待 Firestore 確認…');
@@ -667,7 +697,7 @@ async function flush(){
  const active=()=>g===generation&&user?.uid===uid;
  status('正在寫入 Firestore…');
  try{
-  if(cat.size&&!isAdmin)throw Error('非管理員不可修改公用庫');
+  if(cat.size&&(!isAdmin||adminDaily))throw Error('請先進入管理員模式再修改公用庫');
   const defs=[...[...cat].map(([id,val])=>({type:'shared',id,val})),...[...priv].map(([id,val])=>({type:'personal',id,val}))];
   for(let i=0;i<defs.length;i+=150){
    if(!active())return false;
@@ -819,7 +849,7 @@ async function restorePersonalFromPublic({removeCustom=false}={}){
 
 
 async function importBaseCatalog(rows,progress=()=>{}){
- if(!user||!isAdmin||!isReady())throw Error('請以管理員登入並等待雲端同步');
+ if(!user||!isAdmin||adminDaily||!isReady())throw Error('請進入管理員模式並等待雲端同步');
  if(!Array.isArray(rows)||rows.length!==887||new Set(rows.map(x=>x.id)).size!==887||rows.some(x=>!x.id.startsWith('fedb-')||x.externalSource?.provider!=='Free Exercise DB'))throw Error('基礎動作庫資料驗證失敗');
  if(writing||pendingShared.size||pendingPersonal.size||pendingRecords.size)throw Error('尚有同步作業，請稍後再試');
  const g=generation,uid=user.uid;writing=true;let added=0,skipped=0;
@@ -845,11 +875,174 @@ async function importBaseCatalog(rows,progress=()=>{}){
  }finally{writing=false;if(pendingShared.size||pendingPersonal.size||pendingRecords.size){clearTimeout(timer);timer=setTimeout(flush,250);}}
 }
 
-window.CloudTraining={getPerformanceStats:metrics,get thumbnailError(){return thumbnailError;},get thumbnailReady(){return !!user&&thumbnailReady;},getGallery:id=>user?copy(thumbnailOverrides.get(id)||emptyGallery()):emptyGallery(),mutateGallery,getLists:()=>user?copy(exerciseLists):[],mutateLists,get listsReady(){return !!user&&thumbnailReady;},importBaseCatalog,onLocalSave,flushNow:flush,syncExerciseFromPublic,inspectPublicRestore,restorePersonalFromPublic,
+
+/* Phase 3B: owner-authorized, previewed snapshot migration. No record,
+ * gallery, list, legacy or public document is written by these functions.
+ * Backup is downloaded and re-selected locally; it never leaves this user session.
+ */
+const backupSchema='cfitlog-snapshot-backup-v1';
+const migrationMarkerPath='private-catalog-v2';
+function jsonDefinition(value){
+ if(value===null||typeof value==='string'||typeof value==='boolean'||(typeof value==='number'&&Number.isFinite(value)))return true;
+ if(Array.isArray(value))return value.every(jsonDefinition);
+ if(value&&Object.getPrototypeOf(value)===Object.prototype)return Object.values(value).every(jsonDefinition);
+ return false;
+}
+function migrationPlan(base,documents){
+ if(!Array.isArray(documents)||!documents.length)throw Error('舊動作庫為空或格式不明；已停止遷移');
+ const raw=new Map();
+ for(const entry of documents){
+  const id=entry?.id,data=entry?.data;
+  if(!validThumbnailId(id)||raw.has(id)||!data||!jsonDefinition(data)||typeof data.name!=='string'||!data.name.trim()
+    ||Object.hasOwn(data,'history')||Object.hasOwn(data,'rpe')||Object.hasOwn(data,'_cfitHidden')||(Object.hasOwn(data,'id')&&data.id!==id))
+    throw Error('舊動作資料格式不符，已停止遷移：'+String(id||''));
+  raw.set(id,data);
+ }
+ const original=new Map([...raw].map(([id,data])=>[id,{...data,id}]));
+ // Only exact definitions are redundant. Even an unknown field must be retained.
+ const identical=[...original].filter(([id,row])=>base.has(id)&&structurallySame(base.get(id),row)).map(([id])=>id);
+ const custom=[...original.keys()].filter(id=>!base.has(id));
+ const hidden=[...base.keys()].filter(id=>!original.has(id));
+ if(hidden.length>350)throw Error('隱藏動作過多，需分批專案遷移；未寫入任何資料');
+ const sparse=new Map(original);
+ for(const id of identical)sparse.delete(id);
+ for(const id of hidden)sparse.set(id,{id,_cfitHidden:true});
+ if(!sameCatalog(original,overlayCatalog(base,sparse)))throw Error('模擬遷移核對失敗');
+ return {raw,original,identical,custom,hidden,retained:original.size-identical.length,sparseSize:sparse.size};
+}
+function sameCatalog(a,b){
+ return a.size===b.size&&[...a].every(([id,row])=>b.has(id)&&structurallySame(row,b.get(id)));
+}
+function migrationSummary(p,base){return {publicCount:base.size,oldCount:p.original.size,identical:p.identical.length,custom:p.custom.length,modified:p.retained-p.custom.length,hidden:p.hidden.length,remaining:p.sparseSize};}
+function migrationRefs(uid){
+ return {marker:sdk.doc(sdk.db,'users',uid,'settings',migrationMarkerPath),
+  recordsMarker:sdk.doc(sdk.db,'users',uid,'settings','migration'),
+  collection:sdk.collection(sdk.db,'users',uid,'personalExercises'),
+  doc:id=>sdk.doc(sdk.db,'users',uid,'personalExercises',id)};
+}
+function migrationContext(){
+ if(!user||isAdmin||!isReady()||legacyMigrationRunning)throw Error('請以一般會員登入，並等待私人資料同步完成');
+ if(writing||pendingShared.size||pendingPersonal.size||pendingRecords.size)throw Error('尚有未完成的同步，請稍後再試');
+ const uid=user.uid,g=generation;
+ const active=()=>{if(g!==generation||user?.uid!==uid)throw Error('帳號已變更，已停止遷移');};
+ return {uid,g,active,...migrationRefs(uid)};
+}
+function snapshotDocuments(snap){return snap.docs.map(d=>({id:d.id,data:d.data()}));}
+function rawCatalog(snap){return new Map(snapshotDocuments(snap).map(x=>[x.id,x.data]));}
+function backupMarkerAllowed(m){return m?.initialized===true&&(!m.mode||m.mode==='snapshot-v2')&&jsonDefinition(m);}
+function switchedMarker(backup){return {...backup.marker,mode:OVERLAY_MODE,source:'legacy-snapshot-phase3b',phase3b:{backupAt:backup.createdAt,baseFiles:backup.baseFiles}};}
+function validateMigrationBackup(backup,ctx,manifest,base){
+ if(backup?.schema!==backupSchema||backup.uid!==ctx.uid||!backupMarkerAllowed(backup.marker)||typeof backup.createdAt!=='string'||!Number.isFinite(Date.parse(backup.createdAt))
+   ||!structurallySame(backup.baseFiles,manifest.files))throw Error('備份帳號、版本或共用庫版本不符；未修改資料');
+ return migrationPlan(base,backup.documents);
+}
+async function previewLegacyMigration(){
+ const ctx=migrationContext();
+ if(overlayMode)throw Error('此帳號已採用共用動作庫');
+ const [manifest,base,old,mark,rec]=await Promise.all([getOverlayManifest(),getOverlayBase(),serverDocs(ctx.collection),serverDoc(ctx.marker),serverDoc(ctx.recordsMarker)]);
+ ctx.active();
+ if(!backupMarkerAllowed(mark.data())||rec.data()?.done!==true)throw Error('舊版初始化或訓練紀錄遷移尚未完成');
+ const documents=snapshotDocuments(old),p=migrationPlan(base,documents);
+ return {summary:migrationSummary(p,base),backup:{schema:backupSchema,uid:ctx.uid,createdAt:new Date().toISOString(),baseFiles:manifest.files,marker:mark.data(),documents}};
+}
+function exactHidden(id){return {id,_cfitHidden:true};}
+async function readTxDocs(tx,ctx,ids){
+ const rows=new Map();
+ for(let i=0;i<ids.length;i+=40){
+  const snaps=await Promise.all(ids.slice(i,i+40).map(id=>tx.get(ctx.doc(id))));
+  for(const d of snaps)if(d.exists())rows.set(d.id,d.data());
+ }
+ return rows;
+}
+async function applyLegacyMigration(backup){
+ const ctx=migrationContext();
+ if(overlayMode)throw Error('此帳號已採用共用動作庫，若清理未完成請使用同一備份重新核對');
+ legacyMigrationRunning=true;busy(true,'正在核對並遷移私人動作庫…');
+ let switched=false,removed=0;
+ try{
+  const [manifest,base]=await Promise.all([getOverlayManifest(),getOverlayBase()]);
+  const p=validateMigrationBackup(backup,ctx,manifest,base),nextMarker=switchedMarker(backup);
+  const [old,mark,rec]=await Promise.all([serverDocs(ctx.collection),serverDoc(ctx.marker),serverDoc(ctx.recordsMarker)]);
+  ctx.active();
+  if(!structurallySame(mark.data(),backup.marker)||rec.data()?.done!==true||!sameCatalog(rawCatalog(old),p.raw))throw Error('備份後資料已有變更，請重新預覽及備份');
+  // Switch atomically with hidden markers. No duplicates are deleted in this transaction.
+  await sdk.runTransaction(sdk.db,async tx=>{
+   ctx.active();const m=await tx.get(ctx.marker),r=await tx.get(ctx.recordsMarker);
+   if(!structurallySame(m.data(),backup.marker)||r.data()?.done!==true)throw Error('遷移狀態已變更');
+   const all=await readTxDocs(tx,ctx,[...p.raw.keys(),...p.hidden]);
+   ctx.active();if(!sameCatalog(all,p.raw))throw Error('其他裝置已修改動作，已取消遷移');
+   for(const id of p.hidden)tx.set(ctx.doc(id),exactHidden(id));
+   tx.set(ctx.marker,nextMarker);
+  });
+  switched=true;ctx.active();
+  // Confirm the full catalog before removing anything.
+  const after=rawCatalog(await serverDocs(ctx.collection));ctx.active();
+  const expanded=new Map([...after].map(([id,data])=>[id,{...data,id}]));
+  if(!sameCatalog(overlayCatalog(base,expanded),p.original))throw Error('遷移後動作核對不一致，未刪除任何舊定義，請保留備份並聯絡管理者');
+  // A duplicate may be removed only if the marker and this exact document
+  // remain unchanged. An interrupted cleanup leaves a valid overlay.
+  for(let i=0;i<p.identical.length;i+=100){
+   ctx.active();const ids=p.identical.slice(i,i+100);
+   removed+=await sdk.runTransaction(sdk.db,async tx=>{
+    ctx.active();const m=await tx.get(ctx.marker);
+    if(!structurallySame(m.data(),nextMarker))throw Error('儲存模式已變更，已停止清理');
+    const current=await readTxDocs(tx,ctx,ids);ctx.active();
+    let n=0;for(const id of ids){if(current.has(id)&&structurallySame(current.get(id),p.raw.get(id))){tx.delete(ctx.doc(id));n++;}}
+    return n;
+   });
+  }
+  ctx.active();
+  const final=rawCatalog(await serverDocs(ctx.collection));ctx.active();
+  if(!sameCatalog(overlayCatalog(base,new Map([...final].map(([id,data])=>[id,{...data,id}]))),p.original))throw Error('遷移期間資料已有變更，請核對備份；未覆寫新修改');
+  return {...migrationSummary(p,base),removed,actualRemaining:final.size};
+ }catch(e){if(switched)throw Error('共用模式已切換；保留備份，若清理中斷，原有相同定義仍可正常使用。'+errorText(e));throw e;}
+ finally{legacyMigrationRunning=false;if(ctx.g===generation&&user?.uid===ctx.uid){await loadSession(user);}}
+}
+async function rollbackLegacyMigration(backup){
+ const ctx=migrationContext();
+ if(!overlayMode)throw Error('此帳號目前不是共用模式，不需要復原');
+ legacyMigrationRunning=true;busy(true,'正在核對並復原舊動作庫…');
+ try{
+  const [manifest,base]=await Promise.all([getOverlayManifest(),getOverlayBase()]);
+  const p=validateMigrationBackup(backup,ctx,manifest,base),expected=switchedMarker(backup);
+  const [mark,snap]=await Promise.all([serverDoc(ctx.marker),serverDocs(ctx.collection)]);ctx.active();
+  if(!structurallySame(mark.data(),expected))throw Error('只可使用此帳號對應的遷移備份復原');
+  const current=rawCatalog(snap),hidden=new Set(p.hidden),identical=new Set(p.identical);
+  // Do not overwrite later edits, new exercises or changed hidden markers.
+  for(const [id,data] of current){if(p.raw.has(id)?!structurallySame(data,p.raw.get(id)):!hidden.has(id)||!structurallySame(data,exactHidden(id)))throw Error('遷移後已有動作修改，為避免覆蓋，已取消復原');}
+  for(const id of p.hidden)if(!current.has(id))throw Error('隱藏狀態已變更，已取消復原');
+  for(const id of p.raw.keys())if(!current.has(id)&&!identical.has(id))throw Error('私人動作已變更，已取消復原');
+  const missing=p.identical.filter(id=>!current.has(id));
+  // Restore identical definitions while the overlay is still active.
+  for(let i=0;i<missing.length;i+=100){
+   const ids=missing.slice(i,i+100);
+   await sdk.runTransaction(sdk.db,async tx=>{
+    ctx.active();const m=await tx.get(ctx.marker);
+    if(!structurallySame(m.data(),expected))throw Error('儲存模式已變更');
+    const rows=await readTxDocs(tx,ctx,ids);ctx.active();
+    for(const id of ids){if(rows.has(id)&&!structurallySame(rows.get(id),p.raw.get(id)))throw Error('此動作已修改');if(!rows.has(id))tx.set(ctx.doc(id),p.raw.get(id));}
+   });
+  }
+  const restored=rawCatalog(await serverDocs(ctx.collection));ctx.active();
+  const expectedRows=new Map([...p.raw,...p.hidden.map(id=>[id,exactHidden(id)])]);
+  if(!sameCatalog(restored,expectedRows))throw Error('復原前核對失敗，仍使用共用模式');
+  await sdk.runTransaction(sdk.db,async tx=>{
+   ctx.active();const m=await tx.get(ctx.marker);
+   if(!structurallySame(m.data(),expected))throw Error('儲存模式已變更');
+   const all=await readTxDocs(tx,ctx,[...expectedRows.keys()]);ctx.active();
+   if(!sameCatalog(all,expectedRows))throw Error('其他裝置已修改動作，仍使用共用模式');
+   for(const id of p.hidden)tx.delete(ctx.doc(id));
+   tx.set(ctx.marker,backup.marker);
+  });
+  return {restored:p.raw.size};
+ }finally{legacyMigrationRunning=false;if(ctx.g===generation&&user?.uid===ctx.uid){await loadSession(user);}}
+}
+
+window.CloudTraining={previewLegacyMigration,applyLegacyMigration,rollbackLegacyMigration,setAdminMode,get adminDailyMode(){return !!user&&isAdmin&&adminDaily;},get storageMode(){return !user?'guest':isAdmin?(adminDaily?'admin-daily':'admin-manage'):overlayMode?'overlay-v3':'snapshot-v2';},getPerformanceStats:metrics,get thumbnailError(){return thumbnailError;},get thumbnailReady(){return !!user&&thumbnailReady;},getGallery:id=>user?copy(thumbnailOverrides.get(id)||emptyGallery()):emptyGallery(),mutateGallery,getLists:()=>user?copy(exerciseLists):[],mutateLists,get listsReady(){return !!user&&thumbnailReady;},importBaseCatalog,onLocalSave,flushNow:flush,syncExerciseFromPublic,inspectPublicRestore,restorePersonalFromPublic,
  get hasUser(){return !!user;},get isAdmin(){return isAdmin;},get configured(){return configured;},get favoriteScope(){return user?.uid||null;},
  get ready(){return isReady();},get recovery(){return Boolean(user&&isAdmin&&!catalogReady&&recovery.size);}
 };
-window.addEventListener('beforeunload',event=>{if(user&&(writing||pendingShared.size||pendingPersonal.size||pendingRecords.size)){event.preventDefault();event.returnValue='';}});
+window.addEventListener('beforeunload',event=>{if(user&&(legacyMigrationRunning||writing||pendingShared.size||pendingPersonal.size||pendingRecords.size)){event.preventDefault();event.returnValue='';}});
 async function loadFirebaseModules(){
  const v='12.19.0';
  return Promise.all([
@@ -945,11 +1138,13 @@ async function startCloud(loadModules=loadFirebaseModules){
    };
   }
   if(logout)logout.onclick=async()=>{logout.disabled=true;try{
+   if(legacyMigrationRunning||modeSwitching)throw Error('請等待遷移或模式切換完成');
    while(writing)await new Promise(r=>setTimeout(r,100));
    if(pendingShared.size||pendingPersonal.size||pendingRecords.size){if(!await flush())throw Error('尚有未完成寫入，請稍後重試');}
    await signOut(auth);
   }catch(e){status('登出失敗：'+errorText(e));}finally{logout.disabled=false;}};
   const publish=$('#publishCatalog');if(publish)publish.onclick=seedFromAdmin;
+  const mode=$('#adminModeSwitch');if(mode)mode.onclick=async()=>{try{if(await setAdminMode(adminDaily?'manage':'daily'))window.StrengthApp?.showSearch?.();}catch(e){status(errorText(e));}};
   onAuthStateChanged(auth,u=>receiveUser(u,'auth-observer'),e=>{
    initialAuth=true;clearTimeout(watchdog);authPhase='failed';authProblem=loginErrorMessage(e);
    if(!user){status(authProblem);if(login){login.disabled=false;}}
