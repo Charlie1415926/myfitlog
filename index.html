@@ -968,7 +968,7 @@ function uid(prefix='id'){return `${prefix}-${Date.now().toString(36)}-${Math.ra
 function clone(x){return JSON.parse(JSON.stringify(x))}
 function load(){
   // Never display historical records while Firebase is checking authentication.
-  if(window.FIREBASE_CONFIG?.projectId){state.exercises=[];state.selectedId=null;return;}
+  if(window.FIREBASE_CONFIG?.projectId){if(!window.CloudTraining){state.exercises=[];state.selectedId=null;}return;}
   try{const saved=JSON.parse(localStorage.getItem(STORAGE_KEY)); if(saved&&Array.isArray(saved.exercises)){state.exercises=migrateExercises(saved.exercises);}else state.exercises=migrateExercises(clone(INITIAL_DATA))}catch(e){state.exercises=migrateExercises(clone(INITIAL_DATA))}
   state.selectedId=null;
 }
@@ -2340,7 +2340,14 @@ document.querySelector('#restorePublicCatalog').onclick=openCatalogRestore;
 document.querySelector('#cancelCatalogRestore').onclick=()=>document.querySelector('#restoreCatalogDialog').close();
 document.querySelector('#confirmCatalogRestore').onclick=submitCatalogRestore;
 renderAll()});
-</script><script type="module" src="cloud-sync-fedb-v1.js?v=20261221-phase3-sync1"></script><script id="myfitlog-update-check">
+</script><script type="module" src="cloud-sync-fedb-v1.js?v=20261221-startup-hotfix2"></script><script id="cfitlog-startup-watchdog">(function(){
+const status=document.getElementById('cloudStatus'),button=document.getElementById('googleLogin');
+if(!status||!button)return;
+setTimeout(()=>{if(window.CloudTraining)return;
+status.textContent=document.documentElement.lang==='en'?'Startup script unavailable. Reload to retry.':'網站啟動程式讀取失敗，請重新載入。';
+button.hidden=false;button.disabled=false;button.textContent=document.documentElement.lang==='en'?'Reload':'重新載入';button.onclick=()=>location.reload();
+},12000);
+})();</script><script id="myfitlog-update-check">
 (function(){
 'use strict';
 const current=document.querySelector('meta[name="myfitlog-version"]').content;

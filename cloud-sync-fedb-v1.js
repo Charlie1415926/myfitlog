@@ -72,6 +72,17 @@ const copy = x => JSON.parse(JSON.stringify(x));
 const key = x => String(x.id);
 const same = (a,b) => JSON.stringify(a)===JSON.stringify(b);
 let sdk=null,user=null,isAdmin=false,catalogReady=false,publicLoaded=false;
+let authPhase='connecting',guestCatalogError=false,authProblem='';
+const startupT=(zh,en)=>document.documentElement?.lang==='en'?en:zh;
+function guestStatus(){
+ const catalog=guestCatalogError?startupT('公用動作庫讀取失敗，請重新整理。','Public catalog unavailable. Reload to retry.'):
+  publicLoaded?startupT('訪客模式：可瀏覽公用動作。','Guest mode: public exercises available.'):
+  startupT('正在讀取公用動作庫…','Loading public exercises…');
+ const auth=authPhase==='ready'?'':authPhase==='failed'?startupT(' Google 登入服務無法連線，請重新連線。',' Google sign-in unavailable. Reconnect to retry.'):
+  authPhase==='timeout'?startupT(' Google 登入連線較慢，可稍後重試。',' Google sign-in is taking longer than expected. Retry shortly.'):
+  startupT(' 正在確認登入服務…',' Checking sign-in service…');
+ return catalog+auth;
+}
 let shared=new Map(),personal=new Map(),records=new Map(),recovery=new Map();
 let personalLoaded=false,recordsLoaded=false;
 let unsubs=[],generation=0,pendingShared=new Map(),pendingPersonal=new Map(),pendingRecords=new Map();
@@ -363,13 +374,12 @@ async function showGuestCatalog(g){
  try{
   const rows=await getPublishedCatalog();
   if(g!==generation||user)return;
-  shared=rows;publicLoaded=true;
-  refresh();
-  status('訪客模式：只能讀取公用動作，沒有任何私人紀錄');
+  shared=rows;publicLoaded=true;guestCatalogError=false;
+  refresh();status(guestStatus());
  }catch(e){
   if(g!==generation||user)return;
-  console.error('Public exercise catalog',e);
-  status('公用動作庫暫時無法載入，請稍後重新整理。');
+  console.error('Public exercise catalog',e);guestCatalogError=true;
+  status(guestStatus());
  }
 }
 function publicListener(){
@@ -521,7 +531,7 @@ async function legacyAdminPreview(u,g){
 }
 async function loadSession(u){
  stopListeners();overlayMode=false;overlayBase=new Map();confirmedSettings=null;thumbnailOverrides.clear();exerciseLists=[];thumbnailReady=false;thumbnailError='';user=u;isAdmin=Boolean(u&&u.emailVerified===true&&u.providerData?.some(p=>p.providerId==='google.com')&&String(u.email||'').trim().toLowerCase()===adminEmail);
- catalogReady=false;publicLoaded=false;personalLoaded=false;recordsLoaded=false;
+ catalogReady=false;publicLoaded=false;personalLoaded=false;recordsLoaded=false;guestCatalogError=false;
  shared=new Map();personal=new Map();records=new Map();recovery=new Map();
  pendingShared.clear();pendingPersonal.clear();pendingRecords.clear();recordBaselines.clear();writing=false;lastError=null;
  roleUI();refresh();busy(true,'正在載入資料與確認帳號…');
@@ -837,27 +847,60 @@ window.CloudTraining={getPerformanceStats:metrics,get thumbnailError(){return th
  get ready(){return isReady();},get recovery(){return Boolean(user&&isAdmin&&!catalogReady&&recovery.size);}
 };
 window.addEventListener('beforeunload',event=>{if(user&&(writing||pendingShared.size||pendingPersonal.size||pendingRecords.size)){event.preventDefault();event.returnValue='';}});
-if(!configured){status('Firebase 尚未設定');const link=$('#cloudSetup');if(link)link.hidden=false;}
-else{
+async function loadFirebaseModules(){
+ const v='12.19.0';
+ return Promise.all([
+  import(`https://www.gstatic.com/firebasejs/${v}/firebase-app.js`),
+  import(`https://www.gstatic.com/firebasejs/${v}/firebase-auth.js`),
+  import(`https://www.gstatic.com/firebasejs/${v}/firebase-firestore.js`)
+ ]);
+}
+async function startCloud(loadModules=loadFirebaseModules){
+ if(!configured){status('Firebase 尚未設定');const link=$('#cloudSetup');if(link)link.hidden=false;return;}
  document.body.classList.add('cloud-guest');
+ // Static browsing must work even while Firebase SDK loading or auth is stalled.
+ roleUI();status(guestStatus());
+ if(login){login.disabled=true;login.textContent=startupT('正在連線…','Connecting…');}
+ const guestGeneration=generation;
+ void showGuestCatalog(guestGeneration);
+ const reconnect=()=>{
+  if(login){login.disabled=false;login.textContent=startupT('重新連線','Reconnect');login.onclick=()=>location.reload();}
+ };
+ let initialAuth=false;
+ const watchdog=setTimeout(()=>{
+  if(initialAuth)return;
+  authPhase='timeout';
+  if(!user)status(guestStatus());
+  if(!sdk)reconnect();
+ },12000);
  try{
-  const v='12.19.0';
   const [{initializeApp},{getAuth,GoogleAuthProvider,signInWithPopup,signOut,onAuthStateChanged},
-   {getFirestore,doc,collection,getDocsFromServer,getDocFromServer,onSnapshot,writeBatch,setDoc,runTransaction,query,limit}]=await Promise.all([
-   import(`https://www.gstatic.com/firebasejs/${v}/firebase-app.js`),
-   import(`https://www.gstatic.com/firebasejs/${v}/firebase-auth.js`),
-   import(`https://www.gstatic.com/firebasejs/${v}/firebase-firestore.js`)
-  ]);
+   {getFirestore,doc,collection,getDocsFromServer,getDocFromServer,onSnapshot,writeBatch,setDoc,runTransaction,query,limit}]=await loadModules();
   const app=initializeApp(cfg),auth=getAuth(app),db=getFirestore(app);
   sdk={db,auth,doc,collection,getDocsFromServer,getDocFromServer,onSnapshot,writeBatch,setDoc,runTransaction,query,limit};
-  login.onclick=async()=>{try{status('正在選擇 Google 帳號…');const provider=new GoogleAuthProvider();provider.setCustomParameters({prompt:'select_account'});await signInWithPopup(auth,provider);}catch(e){status('登入失敗：'+errorText(e));}};
-  logout.onclick=async()=>{logout.disabled=true;try{
+  authPhase='checking';
+  if(!user)status(guestStatus());
+  if(login){login.disabled=false;login.textContent=startupT('使用 Google 登入','Sign in with Google');login.onclick=async()=>{try{status('正在選擇 Google 帳號…');const provider=new GoogleAuthProvider();provider.setCustomParameters({prompt:'select_account'});await signInWithPopup(auth,provider);}catch(e){status('登入失敗：'+errorText(e));}};}
+  if(logout)logout.onclick=async()=>{logout.disabled=true;try{
    while(writing)await new Promise(r=>setTimeout(r,100));
    if(pendingShared.size||pendingPersonal.size||pendingRecords.size){if(!await flush())throw Error('尚有未完成寫入，請稍後重試');}
    await signOut(auth);
   }catch(e){status('登出失敗：'+errorText(e));}finally{logout.disabled=false;}};
   const publish=$('#publishCatalog');if(publish)publish.onclick=seedFromAdmin;
-  onAuthStateChanged(auth,loadSession,e=>{if(!user)void loadSession(null);else status('登入狀態異常：'+errorText(e));});
- }catch(e){void loadSession(null);console.error('Firebase 載入失敗',e);}
+  onAuthStateChanged(auth,u=>{
+   initialAuth=true;clearTimeout(watchdog);authPhase='ready';authProblem='';
+   // The initial anonymous auth notification must not clear the already loaded public catalog.
+   if(!u&&!user){roleUI();status(guestStatus());busy(false);return;}
+   void loadSession(u);
+  },e=>{
+   initialAuth=true;clearTimeout(watchdog);authPhase='failed';authProblem=errorText(e);
+   if(!user){status(guestStatus()+' '+authProblem);if(login){login.disabled=false;}}
+   else status('登入狀態異常：'+authProblem);
+  });
+ }catch(e){
+  clearTimeout(watchdog);authPhase='failed';authProblem=errorText(e);
+  if(!user){status(guestStatus());reconnect();}
+  console.error('Firebase 載入失敗',e);
+ }
 }
-
+void startCloud();
