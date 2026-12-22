@@ -171,6 +171,9 @@ layout: null
 .history-day-header{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:12px;padding-bottom:10px;border-bottom:1px solid var(--line)}
 .history-day-header .date{font-size:17px;font-weight:900;color:#253047}
 .history-day-count{color:var(--muted);font-size:12px;font-weight:700}
+.history-day-meta{display:flex;gap:8px;align-items:center;justify-content:flex-end;flex-wrap:wrap;text-align:right}
+.history-day-meta .history-time-sort{font-size:12px;min-height:34px;white-space:nowrap;padding:4px 8px}
+@media(pointer:coarse){.history-day-meta .history-time-sort{min-height:44px}}
 .history-day-entries{display:flex;flex-direction:column;gap:10px}
 .history-day-entry{display:grid;grid-template-columns:minmax(150px,.8fr) minmax(0,2fr) auto;align-items:start;gap:14px;padding:12px;background:#f8fafc;border:1px solid #edf0f5;border-radius:12px}
 .history-entry-title{font-weight:800;color:var(--brand);overflow-wrap:anywhere}
@@ -2189,26 +2192,67 @@ function removeRecords(keys){let deleted=0;const perExercise=new Map();for(const
 function openExerciseFromRecord(eid,hid){
  openExerciseHistoryDialog(eid,hid);
 }
-// 未排序的舊紀錄仍按原本畫面順序顯示；一旦拖曳，就以 sequence 永久記錄當日順序。
+// Without an explicit drag order, show each day in training time order.
+ // Deterministic tie-breakers avoid reshuffling when cloud snapshots arrive.
+function manualRecordSequence(record){
+ return Number.isSafeInteger(record.sequence)&&record.sequence>=0?record.sequence:Number.POSITIVE_INFINITY;
+}
+function trainingTimeValue(record){
+ const match=String(record.time||'').trim().match(/^([01]?\d|2[0-3]):([0-5]\d)(?::([0-5]\d))?$/);
+ return match?Number(match[1])*3600+Number(match[2])*60+Number(match[3]||0):Number.POSITIVE_INFINITY;
+}
+function creationTimeValue(record){
+ const time=typeof record.createdAt==='string'?Date.parse(record.createdAt):NaN;
+ return Number.isFinite(time)?time:Number.POSITIVE_INFINITY;
+}
+function compareChronologicalDayEntries(a,b){
+ const time=trainingTimeValue(a.record)-trainingTimeValue(b.record);
+ if(time)return time;
+ const created=creationTimeValue(a.record)-creationTimeValue(b.record);
+ if(created)return created;
+ const ka=recordKey(a.exercise.id,a.record.id),kb=recordKey(b.exercise.id,b.record.id);
+ return ka<kb?-1:ka>kb?1:0;
+}
 function orderedDayEntries(entries){
- return entries.map((entry,i)=>({...entry,_originalIndex:i})).sort((a,b)=>{
-  const va=Number.isFinite(a.record.sequence)?a.record.sequence:Number.POSITIVE_INFINITY;
-  const vb=Number.isFinite(b.record.sequence)?b.record.sequence:Number.POSITIVE_INFINITY;
-  return va-vb||a._originalIndex-b._originalIndex;
+ // After an intentional reorder, retain those positions; new unranked
+ // records follow them in chronological order. Never write during rendering.
+ return [...entries].sort((a,b)=>{
+  const order=manualRecordSequence(a.record)-manualRecordSequence(b.record);
+  return order||compareChronologicalDayEntries(a,b);
  });
 }
-function persistRecordOrder(date,fromKey,toKey,after){
+function entriesForRecordDate(date){
  const entries=[];
  state.exercises.forEach(e=>(e.history||[]).forEach(h=>{if((h.date||'未標日期')===date)entries.push({exercise:e,record:h})}));
- const list=orderedDayEntries(entries),beforeKeys=list.map(({exercise:e,record:h})=>recordKey(e.id,h.id)),from=list.findIndex(({exercise:e,record:h})=>recordKey(e.id,h.id)===fromKey),to=list.findIndex(({exercise:e,record:h})=>recordKey(e.id,h.id)===toKey);
+ return entries;
+}
+function resetDayRecordOrder(date){
+ if(window.CloudTraining?.configured&&(!window.CloudTraining?.hasUser||!window.CloudTraining?.ready))return false;
+ const entries=entriesForRecordDate(date).filter(({record})=>Number.isFinite(manualRecordSequence(record)));
+ if(!entries.length)return false;
+ if(!confirm(listT('恢復這一天依時間排列？只會清除手動排序，不會刪除任何訓練紀錄。','Restore chronological order for this day? Only the manual order will be cleared; no training records will be deleted.')))return false;
+ const previous=entries.map(({record})=>record.sequence);
+ entries.forEach(({record})=>delete record.sequence);
+ if(save({recordIds:[...new Set(entries.map(({exercise})=>String(exercise.id)))]})===false){
+  entries.forEach(({record},i)=>record.sequence=previous[i]);renderOverview();return false;
+ }
+ renderOverview();toast(listT('已恢復依時間排序','Chronological order restored'));return true;
+}
+function persistRecordOrder(date,fromKey,toKey,after){
+ if(window.CloudTraining?.configured&&(!window.CloudTraining?.hasUser||!window.CloudTraining?.ready))return false;
+ const list=orderedDayEntries(entriesForRecordDate(date)),beforeKeys=list.map(({exercise:e,record:h})=>recordKey(e.id,h.id)),from=list.findIndex(({exercise:e,record:h})=>recordKey(e.id,h.id)===fromKey),to=list.findIndex(({exercise:e,record:h})=>recordKey(e.id,h.id)===toKey);
  if(from<0||to<0||from===to)return false;
  const moved=list.splice(from,1)[0];let dest=list.findIndex(({exercise:e,record:h})=>recordKey(e.id,h.id)===toKey);
  if(dest<0)return false;
  if(after)dest++;
  list.splice(dest,0,moved);
  if(list.every((item,i)=>recordKey(item.exercise.id,item.record.id)===beforeKeys[i]))return false;
+ const previous=list.map(({record})=>({exists:Object.hasOwn(record,'sequence'),value:record.sequence}));
  list.forEach(({record},i)=>record.sequence=i);
- save({recordIds:[...new Set(list.map(({exercise})=>String(exercise.id)))]});renderOverview();toast('當日訓練順序已更新，等待雲端確認');return true;
+ if(save({recordIds:[...new Set(list.map(({exercise})=>String(exercise.id)))]})===false){
+  list.forEach(({record},i)=>{if(previous[i].exists)record.sequence=previous[i].value;else delete record.sequence;});renderOverview();return false;
+ }
+ renderOverview();toast('當日訓練順序已更新，等待雲端確認');return true;
 }
 let cancelOverviewDrag=null;
 function enableRecordDragging(root){
@@ -2381,8 +2425,12 @@ function renderOverview(){
  selectedRecordKeys=new Set([...selectedRecordKeys].filter(k=>allKeys.has(k)));
  root.innerHTML=dates.length?dates.map(date=>{
   const entries=orderedDayEntries(byDate.get(date));
-  return `<div class="history-day-card" data-date="${esc(date)}"><div class="history-day-header"><div class="date">${esc(date)}</div><span class="history-day-count">${entries.length} 筆訓練</span></div><div class="history-day-entries">${entries.map(({exercise:e,record:h},idx)=>`<div class="history-day-entry record-navigate" data-eid="${esc(e.id)}" data-hid="${esc(h.id)}" title="${listT('點擊查看訓練紀錄','View training history')}"><label class="record-checkbox-cell" title="勾選此筆訓練紀錄"><input type="checkbox" aria-label="選擇 ${esc(e.name)} 的訓練紀錄" class="record-check" data-eid="${esc(e.id)}" data-hid="${esc(h.id)}" ${selectedRecordKeys.has(recordKey(e.id,h.id))?'checked':''}></label><div class="history-entry-name history-entry-with-thumb">${exerciseThumb(e)}<div class="history-entry-name-text"><span class="record-position">${String(idx+1).padStart(2,'0')}.</span> <button type="button" class="history-entry-title record-open-button" data-eid="${esc(e.id)}" data-hid="${esc(h.id)}" aria-label="查看 ${esc(e.name)} 的訓練紀錄">${esc(e.name)}</button><div class="history-entry-category"><span>${esc(primaryTrainingSummary(e))}</span>${h.time?` <span class="history-entry-time">· ${esc(h.time)}</span>`:''}</div></div></div><div class="history-entry-content">${nl(h.content)}</div><span class="record-rpe-cell" data-eid="${esc(e.id)}" data-hid="${esc(h.id)}">${rpeField(h,'overview-rpe')}</span></div>`).join('')}</div></div>`;
+  const hasManualOrder=entries.some(({record})=>Number.isFinite(manualRecordSequence(record)));
+  const canReset=!window.CloudTraining?.configured||(window.CloudTraining.hasUser&&window.CloudTraining.ready);
+  const reset=hasManualOrder?`<button type="button" class="btn small history-time-sort" data-record-sort-date="${esc(date)}" ${canReset?'':'disabled'}>${listT('時間排序','Sort by time')}</button>`:'';
+  return `<div class="history-day-card" data-date="${esc(date)}"><div class="history-day-header"><div class="date">${esc(date)}</div><div class="history-day-meta">${reset}<span class="history-day-count">${entries.length} 筆訓練</span></div></div><div class="history-day-entries">${entries.map(({exercise:e,record:h},idx)=>`<div class="history-day-entry record-navigate" data-eid="${esc(e.id)}" data-hid="${esc(h.id)}" title="${listT('點擊查看訓練紀錄','View training history')}"><label class="record-checkbox-cell" title="勾選此筆訓練紀錄"><input type="checkbox" aria-label="選擇 ${esc(e.name)} 的訓練紀錄" class="record-check" data-eid="${esc(e.id)}" data-hid="${esc(h.id)}" ${selectedRecordKeys.has(recordKey(e.id,h.id))?'checked':''}></label><div class="history-entry-name history-entry-with-thumb">${exerciseThumb(e)}<div class="history-entry-name-text"><span class="record-position">${String(idx+1).padStart(2,'0')}.</span> <button type="button" class="history-entry-title record-open-button" data-eid="${esc(e.id)}" data-hid="${esc(h.id)}" aria-label="查看 ${esc(e.name)} 的訓練紀錄">${esc(e.name)}</button><div class="history-entry-category"><span>${esc(primaryTrainingSummary(e))}</span>${h.time?` <span class="history-entry-time">· ${esc(h.time)}</span>`:''}</div></div></div><div class="history-entry-content">${nl(h.content)}</div><span class="record-rpe-cell" data-eid="${esc(e.id)}" data-hid="${esc(h.id)}">${rpeField(h,'overview-rpe')}</span></div>`).join('')}</div></div>`;
  }).join(''):'<div class="empty">尚無訓練紀錄</div>';
+ root.querySelectorAll('[data-record-sort-date]').forEach(btn=>btn.onclick=()=>resetDayRecordOrder(btn.dataset.recordSortDate));
  root.querySelectorAll('.record-check').forEach(inp=>inp.onchange=()=>{const k=recordKey(inp.dataset.eid,inp.dataset.hid);if(inp.checked)selectedRecordKeys.add(k);else selectedRecordKeys.delete(k);updateRecordSelectionToolbar();});
  root.querySelectorAll('.record-edit-button').forEach(btn=>btn.onclick=()=>showRecordEditor(btn.dataset.eid,btn.dataset.hid));
  root.querySelectorAll('.record-open-button').forEach(btn=>btn.onclick=()=>openExerciseFromRecord(btn.dataset.eid,btn.dataset.hid));
@@ -2792,7 +2840,7 @@ function download(filename,text,type='application/json'){const a=document.create
 function exportData(){download(`肌力訓練備份_${new Date().toISOString().slice(0,10)}.json`,JSON.stringify({version:1,exportedAt:new Date().toISOString(),exercises:state.exercises},null,2));toast('備份檔已匯出')}
 function importData(file){if(window.CloudTraining?.adminDailyMode)return toast(migrationT('請先切換管理員模式再匯入備份','Enter admin mode before importing'));const r=new FileReader();r.onload=()=>{try{const data=JSON.parse(r.result);if(!data||!Array.isArray(data.exercises))throw Error('格式錯誤');state.exercises=migrateExercises(data.exercises);state.selectedId=null;save();renderAll();toast('備份資料已匯入')}catch(e){alert('無法匯入：檔案格式不正確')}};r.readAsText(file)}
 
-document.addEventListener('DOMContentLoaded',()=>{load();bindSearchHeaderSize();document.getElementById('detailBack').onclick=returnFromExerciseDetail;let detailLanguage=document.documentElement.lang;new MutationObserver(()=>{const next=document.documentElement.lang;if(next===detailLanguage)return;detailLanguage=next;detailBackLabel();refreshExerciseHistoryDialog();}).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});const muscleMapDialog=document.querySelector('#muscleMapDialog');document.querySelector('#openMuscleMap').onclick=()=>openVisualMuscleMap('main');muscleMapDialog.addEventListener('close',()=>{if(!muscleMapDialog.open)visualMuscleTarget='main';});muscleMapDialog.querySelectorAll('[data-muscle-side]').forEach(b=>b.onclick=()=>{mobileMuscleSide=b.dataset.muscleSide;renderVisualSearch();});document.querySelector('#closeMuscleMap').onclick=()=>muscleMapDialog.close();muscleMapDialog.addEventListener('click',e=>{if(e.target!==muscleMapDialog)return;const b=muscleMapDialog.getBoundingClientRect();if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)muscleMapDialog.close();});document.querySelector('#visualIncludeSecondary').onchange=()=>{resetSearchScroll();renderResults();renderVisualSearch();renderFolderSearch()};document.querySelector('#equipmentFilter').onchange=e=>applyEquipmentFilter(e.target.value);document.querySelector('#muscleFilter').onchange=e=>{state.filters.muscle=e.target.value;chosenVisualMuscle=e.target.value;resetSearchScroll();renderResults();renderVisualSearch()};document.querySelector('#keyword').oninput=e=>{state.filters.q=e.target.value;resetSearchScroll();renderResults()};bindLists();bindLegacyMigration();document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>{detailEditId=null;if(t.dataset.page==='add')renderForm();showPage(t.dataset.page)});document.querySelectorAll('[data-export]').forEach(b=>b.onclick=exportData);document.querySelectorAll('[data-import]').forEach(b=>b.onclick=()=>document.querySelector('#importFile').click());document.querySelector('#importFile').onchange=e=>{if(e.target.files[0])importData(e.target.files[0]);e.target.value=''};document.querySelector('#resetData').onclick=()=>{if(window.CloudTraining?.configured)return toast('共用動作庫不可用 Excel 一鍵重設，避免恢復已刪除動作');if(confirm('這會用 Excel 原始資料取代目前紀錄；如果已登入且連線，這些變更也會同步到雲端。請先匯出 JSON 備份。確定嗎？')){state.exercises=migrateExercises(clone(INITIAL_DATA));state.selectedId=null;save();renderAll();toast('已還原 Excel 初始資料')}};document.querySelector('#recordEditForm').addEventListener('submit',event=>{event.preventDefault();saveRecordEditor();});
+document.addEventListener('DOMContentLoaded',()=>{load();bindSearchHeaderSize();document.getElementById('detailBack').onclick=returnFromExerciseDetail;let detailLanguage=document.documentElement.lang;new MutationObserver(()=>{const next=document.documentElement.lang;if(next===detailLanguage)return;detailLanguage=next;detailBackLabel();refreshExerciseHistoryDialog();document.querySelectorAll('[data-record-sort-date]').forEach(btn=>btn.textContent=listT('時間排序','Sort by time'));}).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});const muscleMapDialog=document.querySelector('#muscleMapDialog');document.querySelector('#openMuscleMap').onclick=()=>openVisualMuscleMap('main');muscleMapDialog.addEventListener('close',()=>{if(!muscleMapDialog.open)visualMuscleTarget='main';});muscleMapDialog.querySelectorAll('[data-muscle-side]').forEach(b=>b.onclick=()=>{mobileMuscleSide=b.dataset.muscleSide;renderVisualSearch();});document.querySelector('#closeMuscleMap').onclick=()=>muscleMapDialog.close();muscleMapDialog.addEventListener('click',e=>{if(e.target!==muscleMapDialog)return;const b=muscleMapDialog.getBoundingClientRect();if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)muscleMapDialog.close();});document.querySelector('#visualIncludeSecondary').onchange=()=>{resetSearchScroll();renderResults();renderVisualSearch();renderFolderSearch()};document.querySelector('#equipmentFilter').onchange=e=>applyEquipmentFilter(e.target.value);document.querySelector('#muscleFilter').onchange=e=>{state.filters.muscle=e.target.value;chosenVisualMuscle=e.target.value;resetSearchScroll();renderResults();renderVisualSearch()};document.querySelector('#keyword').oninput=e=>{state.filters.q=e.target.value;resetSearchScroll();renderResults()};bindLists();bindLegacyMigration();document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>{detailEditId=null;if(t.dataset.page==='add')renderForm();showPage(t.dataset.page)});document.querySelectorAll('[data-export]').forEach(b=>b.onclick=exportData);document.querySelectorAll('[data-import]').forEach(b=>b.onclick=()=>document.querySelector('#importFile').click());document.querySelector('#importFile').onchange=e=>{if(e.target.files[0])importData(e.target.files[0]);e.target.value=''};document.querySelector('#resetData').onclick=()=>{if(window.CloudTraining?.configured)return toast('共用動作庫不可用 Excel 一鍵重設，避免恢復已刪除動作');if(confirm('這會用 Excel 原始資料取代目前紀錄；如果已登入且連線，這些變更也會同步到雲端。請先匯出 JSON 備份。確定嗎？')){state.exercises=migrateExercises(clone(INITIAL_DATA));state.selectedId=null;save();renderAll();toast('已還原 Excel 初始資料')}};document.querySelector('#recordEditForm').addEventListener('submit',event=>{event.preventDefault();saveRecordEditor();});
 document.querySelector('#cancelRecordEdit').onclick=()=>document.querySelector('#recordEditDialog').close();const recordDialog=document.querySelector('#recordEditDialog');recordDialog.addEventListener('close',unlockRecordScroll);bindNativeReset(document.querySelector('#recordEditDate'),todayTaipei);bindNativeReset(document.querySelector('#recordEditTime'),recordTime);
 document.querySelector('#selectAllRecords').onclick=()=>{selectedRecordKeys=new Set(state.exercises.flatMap(e=>(e.history||[]).map(h=>recordKey(e.id,h.id))));renderOverview()};
 document.querySelector('#clearSelectedRecords').onclick=()=>{selectedRecordKeys.clear();renderOverview()};
