@@ -898,44 +898,36 @@ html[data-theme=dark] :is(.cfit-folder-exercise-copy,.cfit-folder-match) strong{
 </style><style>@media(pointer:coarse){html,body{touch-action:pan-x pan-y} input:not([type=checkbox]):not([type=radio]),textarea,select,[contenteditable=true]{font-size:16px!important}.qh-scrub-overlay{touch-action:none}}
 #workoutDraftPrompt{width:min(420px,calc(100% - 32px));padding:20px}#workoutDraftPrompt .toolbar{justify-content:flex-end;flex-wrap:wrap}</style>
 <style id="cfitlog-search-page-navigation">
-/* Only the main search view owns a viewport-sized scrolling region. Other
-   pages and dialogs retain their original native document/modal scrolling. */
-html[data-cfit-page="search"],html[data-cfit-page="search"] body{overflow:hidden;overscroll-behavior:none}
-html[data-cfit-page="search"] .app{display:flex;flex-direction:column;height:100vh;height:100dvh;padding-bottom:max(90px,calc(82px + env(safe-area-inset-bottom,0px)));min-height:0}
-html[data-cfit-page="search"] .app>.topbar{flex:none}
-html[data-cfit-page="search"] .app>main{flex:1 1 0;min-height:0;display:flex;flex-direction:column}
-html[data-cfit-page="search"] main>.page[data-page="search"].active,
-html[data-cfit-page="search"] .search-stack,
-html[data-cfit-page="search"] #searchFilters{display:flex;flex-direction:column;flex:1 1 0;min-height:0;min-width:0;margin:0}
-html[data-cfit-page="search"] #searchFilters .filter-row,
-html[data-cfit-page="search"] #searchFilters .visual-map-toolbar,
-html[data-cfit-page="search"] #resultCount{flex:none}
-html[data-cfit-page="search"] #searchFilters .result-strip{display:flex!important;flex-direction:column;flex:1 1 0;min-height:0;min-width:0}
-html[data-cfit-page="search"] #resultList{flex:1 1 0;min-height:0;max-height:none;overflow-x:hidden;overflow-y:auto;overscroll-behavior-y:contain;align-content:start;grid-auto-rows:max-content;scrollbar-gutter:stable;overflow-anchor:none}
+/* The browser document is the only scroll container for main search.
+   Keep just the brand/account and filter controls above the flowing results. */
+html[data-cfit-page="search"]{overflow-anchor:none;scroll-padding-top:var(--cfit-search-sticky-height,240px)}
+html[data-cfit-page="search"] .app{padding-top:0;padding-bottom:max(100px,calc(90px + env(safe-area-inset-bottom,0px)))}
+html[data-cfit-page="search"] #cfitSearchHeader{position:sticky;top:0;z-index:35;padding-top:24px;padding-bottom:10px;background:var(--bg);background:color-mix(in srgb,var(--bg) 92%,transparent);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+html[data-cfit-page="search"] #searchFilters{position:static;height:auto;min-width:0;margin:0}
+html:not([data-cfit-page="search"]) #searchFilters{display:none!important}
+#searchResultsPanel .result-strip{display:block!important;border-top:0;padding:0;margin:0}
+html[data-cfit-page="search"] #resultList{max-height:none;overflow:visible;align-content:start;grid-auto-rows:max-content;scrollbar-gutter:auto;overflow-anchor:none}
 html[data-cfit-page="search"] #resultList>.empty{grid-column:1/-1}
 #detailBack{display:inline-flex;align-items:center;gap:7px;min-height:44px;margin-bottom:12px;color:var(--brand);font-weight:700}
 #detailBack svg{flex:none}
+@media(max-width:900px){html[data-cfit-page="search"] #cfitSearchHeader{padding-top:16px}}
 @media(max-height:510px) and (min-width:601px){
- html[data-cfit-page="search"] .app{padding-top:7px;padding-bottom:max(76px,calc(76px + env(safe-area-inset-bottom,0px)))}
+ html[data-cfit-page="search"] #cfitSearchHeader{padding-top:7px;padding-bottom:6px}
  html[data-cfit-page="search"] .topbar{margin-bottom:7px}
  html[data-cfit-page="search"] #searchFilters{padding:9px}
  html[data-cfit-page="search"] #searchFilters .filter-row{grid-template-columns:repeat(2,minmax(0,1fr)) minmax(0,1.35fr);gap:8px}
  html[data-cfit-page="search"] #searchFilters .filter-row .field:last-child{grid-column:auto}
  html[data-cfit-page="search"] #searchFilters .visual-map-toolbar{margin-top:6px}
- html[data-cfit-page="search"] #searchFilters .result-strip{margin-top:6px;padding-top:6px}
 }
 @media(max-height:600px) and (max-width:600px){
- html[data-cfit-page="search"] .app{padding-top:8px;padding-bottom:max(76px,calc(76px + env(safe-area-inset-bottom,0px)))}
+ html[data-cfit-page="search"] #cfitSearchHeader{padding-top:8px;padding-bottom:6px}
  html[data-cfit-page="search"] .topbar{margin-bottom:8px}
  html[data-cfit-page="search"] #searchFilters{padding:10px}
  html[data-cfit-page="search"] #searchFilters .filter-row{gap:6px}
  html[data-cfit-page="search"] #searchFilters .visual-map-toolbar{margin-top:6px}
- html[data-cfit-page="search"] #searchFilters .result-strip{margin-top:6px;padding-top:6px}
 }
-</style></head><body><svg aria-hidden="true" width="0" height="0" style="position:absolute;pointer-events:none" xmlns="http://www.w3.org/2000/svg"><defs><filter id="muscle-light-alpha" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="0 0 0 0 0.12  0 0 0 0 0.14  0 0 0 0 0.22  -0.3189 -1.0728 -0.1083 0 1.25"/></filter><filter id="lava-neon-palette" color-interpolation-filters="sRGB"><feComponentTransfer><feFuncR type="table" tableValues="0.025 0.075 0.20 0.43 0.77 1 1"/><feFuncG type="table" tableValues="0.025 0.033 0.045 0.09 0.19 0.40 0.69"/><feFuncB type="table" tableValues="0.032 0.035 0.04 0.035 0.025 0.035 0.20"/></feComponentTransfer></filter><filter id="muscle-dark-alpha" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  -0.3189 -1.0728 -0.1083 0 1.25"/></filter></defs></svg><div class="app"><header class="topbar"><div class="brand" style="display:flex;align-items:center;gap:10px"><span class="myfitlog-brand-icon" aria-hidden="true"></span><h1>CFitLog</h1></div><div class="top-actions cfit-header-actions"><button type="button" id="mf-language-switch" hidden tabindex="-1" aria-hidden="true">EN</button><div class="cfit-header-controls"><button type="button" class="cfit-language-trigger" id="cfitLanguageOpen" aria-label="選擇語言" aria-haspopup="dialog"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg><span id="cfitLanguageCode">中文</span></button><button type="button" id="cfitAccountOpen" class="cfit-account-trigger" aria-expanded="false" aria-controls="cfitAccountMenu"><span id="cfitAccountName">訪客</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="7" r="3"/><path d="M5 21v-3a7 7 0 0 1 14 0v3"/></svg><svg class="cfit-account-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></div><div id="cfitAccountMenu" class="cfit-account-menu" hidden><div class="cfit-account-menu-title" id="cfitAccountMenuTitle">訪客</div><p class="muted" id="cfitAccountHint">登入後即可儲存及同步個人訓練紀錄。</p><button type="button" class="btn small primary" id="googleLogin" hidden>使用 Google 登入</button><button type="button" class="btn small" id="googleLogout" hidden>登出</button><button type="button" class="btn small" id="adminModeSwitch" hidden>進入管理員模式</button><div class="cloudbar" id="cloudBar"><div><strong>☁ 雲端同步</strong> <span id="cloudUser" class="username"></span></div><span id="cloudStatus" class="status" role="status" aria-live="polite">正在確認設定…</span><div class="actions"><button type="button" class="btn small" id="publishCatalog" hidden>發布管理員動作庫</button><a id="cloudSetup" class="btn small" href="SETUP.md" hidden>Firebase 設定教學</a></div></div></div></div></header>
-<div id="currentUserUid" class="cloud-uid"></div><div id="cloudBusy" class="cloud-busy" hidden><div><div style="font-size:36px;margin-bottom:12px">☁</div><div id="cloudBusyText">正在讀取雲端紀錄…</div></div></div>
-<main>
-<section class="page active" data-page="search"><div class="search-stack"><div class="card filters unified-search" id="searchFilters">
+</style></head><body><svg aria-hidden="true" width="0" height="0" style="position:absolute;pointer-events:none" xmlns="http://www.w3.org/2000/svg"><defs><filter id="muscle-light-alpha" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="0 0 0 0 0.12  0 0 0 0 0.14  0 0 0 0 0.22  -0.3189 -1.0728 -0.1083 0 1.25"/></filter><filter id="lava-neon-palette" color-interpolation-filters="sRGB"><feComponentTransfer><feFuncR type="table" tableValues="0.025 0.075 0.20 0.43 0.77 1 1"/><feFuncG type="table" tableValues="0.025 0.033 0.045 0.09 0.19 0.40 0.69"/><feFuncB type="table" tableValues="0.032 0.035 0.04 0.035 0.025 0.035 0.20"/></feComponentTransfer></filter><filter id="muscle-dark-alpha" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  -0.3189 -1.0728 -0.1083 0 1.25"/></filter></defs></svg><div class="app"><div id="cfitSearchHeader"><header class="topbar"><div class="brand" style="display:flex;align-items:center;gap:10px"><span class="myfitlog-brand-icon" aria-hidden="true"></span><h1>CFitLog</h1></div><div class="top-actions cfit-header-actions"><button type="button" id="mf-language-switch" hidden tabindex="-1" aria-hidden="true">EN</button><div class="cfit-header-controls"><button type="button" class="cfit-language-trigger" id="cfitLanguageOpen" aria-label="選擇語言" aria-haspopup="dialog"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg><span id="cfitLanguageCode">中文</span></button><button type="button" id="cfitAccountOpen" class="cfit-account-trigger" aria-expanded="false" aria-controls="cfitAccountMenu"><span id="cfitAccountName">訪客</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="7" r="3"/><path d="M5 21v-3a7 7 0 0 1 14 0v3"/></svg><svg class="cfit-account-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></div><div id="cfitAccountMenu" class="cfit-account-menu" hidden><div class="cfit-account-menu-title" id="cfitAccountMenuTitle">訪客</div><p class="muted" id="cfitAccountHint">登入後即可儲存及同步個人訓練紀錄。</p><button type="button" class="btn small primary" id="googleLogin" hidden>使用 Google 登入</button><button type="button" class="btn small" id="googleLogout" hidden>登出</button><button type="button" class="btn small" id="adminModeSwitch" hidden>進入管理員模式</button><div class="cloudbar" id="cloudBar"><div><strong>☁ 雲端同步</strong> <span id="cloudUser" class="username"></span></div><span id="cloudStatus" class="status" role="status" aria-live="polite">正在確認設定…</span><div class="actions"><button type="button" class="btn small" id="publishCatalog" hidden>發布管理員動作庫</button><a id="cloudSetup" class="btn small" href="SETUP.md" hidden>Firebase 設定教學</a></div></div></div></div></header>
+<div class="card filters unified-search" id="searchFilters">
  <div class="filter-row">
   <div class="field"><div class="label">肌群（18 部位）</div><select class="select" id="muscleFilter"></select></div>
   <div class="field"><div class="label">器材</div><select class="select" id="equipmentFilter"></select></div>
@@ -945,8 +937,11 @@ html[data-cfit-page="search"] #resultList>.empty{grid-column:1/-1}
   <button type="button" class="btn small visual-map-open" id="openMuscleMap" aria-haspopup="dialog" aria-controls="muscleMapDialog">肌群圖查找</button>
   <label class="visual-toggle"><input type="checkbox" id="visualIncludeSecondary">包含次要訓練肌群</label>
  </div>
- <div class="result-strip"><div class="count" id="resultCount"></div><div class="result-list" id="resultList"></div></div>
- </div></div></section>
+</div>
+</div>
+<div id="currentUserUid" class="cloud-uid"></div><div id="cloudBusy" class="cloud-busy" hidden><div><div style="font-size:36px;margin-bottom:12px">☁</div><div id="cloudBusyText">正在讀取雲端紀錄…</div></div></div>
+<main>
+<section class="page active" data-page="search"><div class="search-stack unified-search" id="searchResultsPanel"><div class="result-strip"><div class="count" id="resultCount"></div><div class="result-list" id="resultList"></div></div></div></section>
 <section class="page" data-page="detail">
  <button type="button" class="btn" id="detailBack">
   <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 19-7-7 7-7M5 12h14"/></svg>
@@ -1413,15 +1408,21 @@ function updateMobileSearchSummary(){}
 let searchScrollTop=0,detailOrigin=null,detailEditId=null;
 function searchResultsElement(){return document.getElementById('resultList');}
 function rememberSearchScroll(){
- if(state.page==='search')searchScrollTop=searchResultsElement().scrollTop;
+ if(state.page==='search')searchScrollTop=window.scrollY;
 }
 function resetSearchScroll(){
  searchScrollTop=0;
- if(state.page==='search')searchResultsElement().scrollTop=0;
+ if(state.page==='search')window.scrollTo(0,0);
 }
 function restoreSearchScroll(){
  if(state.page!=='search')return;
- searchResultsElement().scrollTop=searchScrollTop;
+ window.scrollTo(0,searchScrollTop);
+}
+function bindSearchHeaderSize(){
+ const header=document.getElementById('cfitSearchHeader');
+ const update=()=>{if(state.page==='search')document.documentElement.style.setProperty('--cfit-search-sticky-height',Math.ceil(header.getBoundingClientRect().height+8)+'px');};
+ if(typeof ResizeObserver==='function')new ResizeObserver(update).observe(header);
+ window.addEventListener('resize',update);update();
 }
 function detailBackLabel(){
  const page=detailOrigin?.page;
@@ -2558,7 +2559,7 @@ function download(filename,text,type='application/json'){const a=document.create
 function exportData(){download(`肌力訓練備份_${new Date().toISOString().slice(0,10)}.json`,JSON.stringify({version:1,exportedAt:new Date().toISOString(),exercises:state.exercises},null,2));toast('備份檔已匯出')}
 function importData(file){if(window.CloudTraining?.adminDailyMode)return toast(migrationT('請先切換管理員模式再匯入備份','Enter admin mode before importing'));const r=new FileReader();r.onload=()=>{try{const data=JSON.parse(r.result);if(!data||!Array.isArray(data.exercises))throw Error('格式錯誤');state.exercises=migrateExercises(data.exercises);state.selectedId=null;save();renderAll();toast('備份資料已匯入')}catch(e){alert('無法匯入：檔案格式不正確')}};r.readAsText(file)}
 
-document.addEventListener('DOMContentLoaded',()=>{load();document.getElementById('detailBack').onclick=returnFromExerciseDetail;new MutationObserver(detailBackLabel).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});const muscleMapDialog=document.querySelector('#muscleMapDialog');document.querySelector('#openMuscleMap').onclick=()=>openVisualMuscleMap('main');muscleMapDialog.addEventListener('close',()=>{if(!muscleMapDialog.open)visualMuscleTarget='main';});muscleMapDialog.querySelectorAll('[data-muscle-side]').forEach(b=>b.onclick=()=>{mobileMuscleSide=b.dataset.muscleSide;renderVisualSearch();});document.querySelector('#closeMuscleMap').onclick=()=>muscleMapDialog.close();muscleMapDialog.addEventListener('click',e=>{if(e.target!==muscleMapDialog)return;const b=muscleMapDialog.getBoundingClientRect();if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)muscleMapDialog.close();});document.querySelector('#visualIncludeSecondary').onchange=()=>{resetSearchScroll();renderResults();renderVisualSearch();renderFolderSearch()};document.querySelector('#equipmentFilter').onchange=e=>applyEquipmentFilter(e.target.value);document.querySelector('#muscleFilter').onchange=e=>{state.filters.muscle=e.target.value;chosenVisualMuscle=e.target.value;resetSearchScroll();renderResults();renderVisualSearch()};document.querySelector('#keyword').oninput=e=>{state.filters.q=e.target.value;resetSearchScroll();renderResults()};bindLists();bindLegacyMigration();document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>{detailEditId=null;if(t.dataset.page==='add')renderForm();showPage(t.dataset.page)});document.querySelectorAll('[data-export]').forEach(b=>b.onclick=exportData);document.querySelectorAll('[data-import]').forEach(b=>b.onclick=()=>document.querySelector('#importFile').click());document.querySelector('#importFile').onchange=e=>{if(e.target.files[0])importData(e.target.files[0]);e.target.value=''};document.querySelector('#resetData').onclick=()=>{if(window.CloudTraining?.configured)return toast('共用動作庫不可用 Excel 一鍵重設，避免恢復已刪除動作');if(confirm('這會用 Excel 原始資料取代目前紀錄；如果已登入且連線，這些變更也會同步到雲端。請先匯出 JSON 備份。確定嗎？')){state.exercises=migrateExercises(clone(INITIAL_DATA));state.selectedId=null;save();renderAll();toast('已還原 Excel 初始資料')}};document.querySelector('#recordEditForm').addEventListener('submit',event=>{event.preventDefault();saveRecordEditor();});
+document.addEventListener('DOMContentLoaded',()=>{load();bindSearchHeaderSize();document.getElementById('detailBack').onclick=returnFromExerciseDetail;new MutationObserver(detailBackLabel).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});const muscleMapDialog=document.querySelector('#muscleMapDialog');document.querySelector('#openMuscleMap').onclick=()=>openVisualMuscleMap('main');muscleMapDialog.addEventListener('close',()=>{if(!muscleMapDialog.open)visualMuscleTarget='main';});muscleMapDialog.querySelectorAll('[data-muscle-side]').forEach(b=>b.onclick=()=>{mobileMuscleSide=b.dataset.muscleSide;renderVisualSearch();});document.querySelector('#closeMuscleMap').onclick=()=>muscleMapDialog.close();muscleMapDialog.addEventListener('click',e=>{if(e.target!==muscleMapDialog)return;const b=muscleMapDialog.getBoundingClientRect();if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)muscleMapDialog.close();});document.querySelector('#visualIncludeSecondary').onchange=()=>{resetSearchScroll();renderResults();renderVisualSearch();renderFolderSearch()};document.querySelector('#equipmentFilter').onchange=e=>applyEquipmentFilter(e.target.value);document.querySelector('#muscleFilter').onchange=e=>{state.filters.muscle=e.target.value;chosenVisualMuscle=e.target.value;resetSearchScroll();renderResults();renderVisualSearch()};document.querySelector('#keyword').oninput=e=>{state.filters.q=e.target.value;resetSearchScroll();renderResults()};bindLists();bindLegacyMigration();document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>{detailEditId=null;if(t.dataset.page==='add')renderForm();showPage(t.dataset.page)});document.querySelectorAll('[data-export]').forEach(b=>b.onclick=exportData);document.querySelectorAll('[data-import]').forEach(b=>b.onclick=()=>document.querySelector('#importFile').click());document.querySelector('#importFile').onchange=e=>{if(e.target.files[0])importData(e.target.files[0]);e.target.value=''};document.querySelector('#resetData').onclick=()=>{if(window.CloudTraining?.configured)return toast('共用動作庫不可用 Excel 一鍵重設，避免恢復已刪除動作');if(confirm('這會用 Excel 原始資料取代目前紀錄；如果已登入且連線，這些變更也會同步到雲端。請先匯出 JSON 備份。確定嗎？')){state.exercises=migrateExercises(clone(INITIAL_DATA));state.selectedId=null;save();renderAll();toast('已還原 Excel 初始資料')}};document.querySelector('#recordEditForm').addEventListener('submit',event=>{event.preventDefault();saveRecordEditor();});
 document.querySelector('#cancelRecordEdit').onclick=()=>document.querySelector('#recordEditDialog').close();const recordDialog=document.querySelector('#recordEditDialog');recordDialog.addEventListener('close',unlockRecordScroll);bindNativeReset(document.querySelector('#recordEditDate'),todayTaipei);bindNativeReset(document.querySelector('#recordEditTime'),recordTime);
 document.querySelector('#selectAllRecords').onclick=()=>{selectedRecordKeys=new Set(state.exercises.flatMap(e=>(e.history||[]).map(h=>recordKey(e.id,h.id))));renderOverview()};
 document.querySelector('#clearSelectedRecords').onclick=()=>{selectedRecordKeys.clear();renderOverview()};
