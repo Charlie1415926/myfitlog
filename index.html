@@ -734,7 +734,12 @@ html[data-theme=light] .record-drag-ghost{background:linear-gradient(145deg,#fff
 #exerciseHistoryDialog{box-sizing:border-box;width:min(720px,calc(100% - 24px));max-height:calc(100vh - 32px);max-height:calc(100dvh - 32px);padding:0 14px 14px;overflow:auto;overscroll-behavior:contain}
 #exerciseHistoryDialog .exercise-history-dialog-head{position:sticky;top:0;z-index:2;display:flex;align-items:flex-start;justify-content:space-between;gap:12px;background:var(--card);padding:14px 0 10px;margin-bottom:8px;border-bottom:1px solid var(--line)}
 #exerciseHistoryHeading{margin:4px 0 0;overflow-wrap:anywhere}
-#exerciseHistoryDialog .exercise-history-close{flex:none;width:36px;height:36px;padding:0;font-size:25px;line-height:1}
+#exerciseHistoryDialog .exercise-history-dialog-head>div:first-child{flex:1;min-width:0}
+#exerciseHistoryDialog .exercise-history-dialog-actions{display:flex;align-items:flex-start;gap:7px;flex:none}
+#exerciseHistoryDialog .exercise-history-details{display:inline-flex;align-items:center;justify-content:center;gap:4px;min-height:44px;white-space:nowrap;color:var(--brand);font-weight:700;padding:8px 10px}
+#exerciseHistoryDialog .exercise-history-details svg{flex:none}
+#exerciseHistoryDialog .exercise-history-close{flex:none;width:44px;height:44px;padding:0;font-size:25px;line-height:1}
+@media(max-width:420px){#exerciseHistoryDialog .exercise-history-dialog-head{gap:7px}#exerciseHistoryDialog .exercise-history-dialog-actions{gap:5px}#exerciseHistoryDialog .exercise-history-details{padding:7px;font-size:12px}#exerciseHistoryDialog .exercise-history-details svg{width:14px;height:14px}}
 #exerciseHistoryDialog .history-item{grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center}
 #exerciseHistoryDialog .history-date{grid-column:1/-1;grid-row:1}
 #exerciseHistoryDialog .history-content{grid-column:1/-1;grid-row:2;overflow-wrap:anywhere}
@@ -945,7 +950,7 @@ html[data-cfit-page="search"] #resultList>.empty{grid-column:1/-1}
 <section class="page" data-page="detail">
  <button type="button" class="btn" id="detailBack">
   <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 19-7-7 7-7M5 12h14"/></svg>
-  <span id="detailBackLabel">返回動作尋找</span>
+  <span id="detailBackLabel">返回</span>
  </button>
  <div id="detailPanel" hidden></div>
 </section>
@@ -1096,6 +1101,7 @@ const listReady=()=>!!window.CloudTraining?.listsReady;
 const listById=id=>listRows().find(x=>x.id===id);
 function currentListScope(){return window.CloudTraining?.favoriteScope||null;}
 function syncListScope(){
+ syncExerciseHistoryScope();
  const next=currentListScope();
  if(next!==listScope){
   listScope=next;openListId='';listPicker=null;listEdit=null;closeFolderSearch();
@@ -1405,7 +1411,7 @@ function filtered(){
 }
 function updateMobileSearchSummary(){}
 // Navigation is in-memory only: no exercise data, schema or cloud writes.
-let searchScrollTop=0,detailOrigin=null,detailEditId=null;
+let searchScrollTop=0,detailOrigin=null,detailEditId=null,exerciseHistoryContext=null;
 function searchResultsElement(){return document.getElementById('resultList');}
 function rememberSearchScroll(){
  if(state.page==='search')searchScrollTop=window.scrollY;
@@ -1425,10 +1431,12 @@ function bindSearchHeaderSize(){
  window.addEventListener('resize',update);update();
 }
 function detailBackLabel(){
- const page=detailOrigin?.page;
- const label=page==='lists'?listT('返回清單','Back to list'):page==='history'?listT('返回訓練紀錄','Back to history'):listT('返回動作尋找','Back to exercise search');
+ const label=listT('返回','Back');
  const target=document.getElementById('detailBackLabel');
  if(target.textContent!==label)target.textContent=label;
+ const page=detailOrigin?.page;
+ const description=page==='lists'?listT('返回清單','Back to list'):page==='history'?listT('返回訓練紀錄','Back to training history'):listT('返回動作尋找','Back to exercise search');
+ const button=document.getElementById('detailBack');button.setAttribute('aria-label',description);button.title=description;
 }
 function openExerciseDetail(eid,origin=null){
  const e=state.exercises.find(x=>String(x.id)===String(eid));
@@ -1442,7 +1450,7 @@ function returnFromExerciseDetail(){
  const origin=detailOrigin;
  const valid=origin&&origin.scope===currentListScope();
  const folder=valid&&origin.page==='lists'&&window.CloudTraining?.hasUser&&listById(origin.folderId);
- const destination=folder?'lists':valid&&origin.page==='history'&&window.CloudTraining?.hasUser?'history':'search';
+ const destination=folder?'lists':valid&&origin.page==='history'&&canOpenExerciseHistory()?'history':'search';
  detailOrigin=null;detailEditId=null;state.selectedId=null;
  if(folder)openListId=origin.folderId;
  showPage(destination);
@@ -1461,6 +1469,10 @@ function returnFromExerciseDetail(){
    if(!dlg.open)dlg.showModal();
    renderFolderSearch();
    document.getElementById('cfitListSearchResults').scrollTop=origin.folderSearchTop||0;
+  }
+  if(destination==='history'&&origin.historyDialog){
+   const {eid,hid,dialogTop}=origin.historyDialog;
+   if(state.exercises.some(e=>String(e.id)===eid))openExerciseHistoryDialog(eid,hid,{overviewTop:origin.top,dialogTop});
   }
  }
 }
@@ -2003,14 +2015,7 @@ function showRecordEditor(eid,hid){if(!window.CloudTraining?.hasUser||!window.Cl
 function saveRecordEditor(){if(!currentRecordEdit||!editQuickWidget)return false;const {exercise,record}=findRecord(currentRecordEdit.eid,currentRecordEdit.hid);if(!exercise||!record)return false;const date=document.querySelector('#recordEditDate').value,rpe=document.querySelector('#recordEditRpe').value.trim(),v=editQuickWidget.value();if(!quickDraftValid(v)){toast('請先按勾勾確認已修改的組別');return false;}const data=editQuickWidget.result(v);if(!date||!data.content||!rpeValid(rpe)){toast('請填日期、訓練內容，總 RPE 限 1～10 或留空');return false;}if(record.date!==date)delete record.sequence;record.date=date;const time=document.querySelector('#recordEditTime').value;if(time)record.time=time;else delete record.time;delete record.workout;delete record.weightKg;delete record.reps;delete record.sets;Object.assign(record,data);if(rpe==='')delete record.rpe;else record.rpe=Number(rpe);if(save({recordIds:[String(exercise.id)]})===false)return false;document.querySelector('#recordEditDialog').close();currentRecordEdit=null;editQuickWidget=null;renderDetail();renderOverview();toast('已送出紀錄修改，等待雲端確認');return true;}
 function removeRecords(keys){let deleted=0;const perExercise=new Map();for(const value of keys){const [eid,hid]=JSON.parse(value);if(!perExercise.has(eid))perExercise.set(eid,new Set());perExercise.get(eid).add(hid);}for(const e of state.exercises){const ids=perExercise.get(String(e.id));if(!ids)continue;const before=(e.history||[]).length;e.history=(e.history||[]).filter(h=>!ids.has(String(h.id)));deleted+=before-e.history.length;}if(deleted){save({recordIds:[...perExercise.keys()].filter(id=>state.exercises.some(e=>String(e.id)===id))});selectedRecordKeys.clear();renderAll();}return deleted;}
 function openExerciseFromRecord(eid,hid){
- const e=state.exercises.find(item=>String(item.id)===String(eid));
- if(!e)return toast('這筆紀錄所屬動作已不存在，無法跳轉');
- openExerciseDetail(e.id,{page:'history',scope:currentListScope(),top:window.scrollY});
- requestAnimationFrame(()=>{
-  if(state.page!=='detail'||state.selectedId!==e.id)return;
-  const row=[...document.querySelectorAll('#detailPanel .history-item')].find(node=>node.dataset.recordId===String(hid));
-  if(row){row.classList.add('record-highlight');row.scrollIntoView({behavior:'smooth',block:'center'});}
- });
+ openExerciseHistoryDialog(eid,hid);
 }
 // 未排序的舊紀錄仍按原本畫面順序顯示；一旦拖曳，就以 sequence 永久記錄當日順序。
 function orderedDayEntries(entries){
@@ -2119,17 +2124,69 @@ function enableRecordDragging(root){
  window.addEventListener('blur',()=>finish(false),{signal:guard.signal});
  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&drag){e.preventDefault();finish(false);}},{signal:guard.signal});
 }
-function openExerciseHistoryDialog(eid,hid){
- if(window.CloudTraining?.configured&&!window.CloudTraining?.hasUser)return toast('請先登入');
- const exercise=state.exercises.find(e=>String(e.id)===String(eid));if(!exercise)return toast('找不到該動作');
+function canOpenExerciseHistory(){
+ return !window.CloudTraining?.configured||Boolean(window.CloudTraining?.hasUser);
+}
+function exerciseHistoryScopeValid(context){
+ return Boolean(context&&context.scope===currentListScope()&&canOpenExerciseHistory());
+}
+function clearExerciseHistoryDialog(dlg){
+ if(!dlg)return;
+ dlg.querySelector('.exercise-history-dialog-list')?.replaceChildren();
+ const heading=dlg.querySelector('#exerciseHistoryHeading');if(heading)heading.textContent='';
+ delete dlg.dataset.eid;delete dlg.dataset.hid;
+}
+function syncExerciseHistoryScope(){
+ if(!exerciseHistoryContext||exerciseHistoryScopeValid(exerciseHistoryContext))return;
+ const dlg=document.getElementById('exerciseHistoryDialog');exerciseHistoryContext=null;
+ if(dlg?.open)dlg.close();
+ clearExerciseHistoryDialog(dlg);
+}
+function openExerciseDetailsFromHistoryDialog(){
+ const dlg=document.getElementById('exerciseHistoryDialog'),context=exerciseHistoryContext;
+ if(!dlg?.open||state.page!=='history'||!exerciseHistoryScopeValid(context)){syncExerciseHistoryScope();return;}
+ const exercise=state.exercises.find(e=>String(e.id)===context.eid);
+ if(!exercise)return toast(listT('找不到該動作','Exercise not found'));
+ const origin={page:'history',scope:context.scope,top:context.overviewTop,eid:context.eid,historyDialog:{eid:context.eid,hid:context.hid,dialogTop:dlg.scrollTop}};
+ dlg.close();
+ openExerciseDetail(context.eid,origin);
+}
+function openExerciseHistoryDialog(eid,hid,options={}){
+ if(!canOpenExerciseHistory())return toast(listT('請先登入','Please sign in'));
+ if(state.page!=='history')return;
+ const exercise=state.exercises.find(e=>String(e.id)===String(eid));if(!exercise)return toast(listT('找不到該動作','Exercise not found'));
  let dlg=document.querySelector('#exerciseHistoryDialog');
- if(!dlg){dlg=document.createElement('dialog');dlg.id='exerciseHistoryDialog';dlg.className='record-edit-dialog';dlg.setAttribute('aria-labelledby','exerciseHistoryHeading');dlg.innerHTML='<header class="exercise-history-dialog-head"><div><div class="muted" id="exerciseHistoryLabel"></div><h3 id="exerciseHistoryHeading"></h3></div><button type="button" class="btn small exercise-history-close" aria-label="關閉" title="關閉" autofocus>×</button></header><div class="history-list exercise-history-dialog-list"></div>';document.body.append(dlg);dlg.querySelector('.exercise-history-close').onclick=()=>dlg.close();}
- dlg.dataset.eid=String(eid);dlg.dataset.hid=String(hid);paintExerciseHistoryDialog(dlg,exercise);if(!dlg.open)dlg.showModal();
- requestAnimationFrame(()=>{if(!dlg.open)return;const target=[...dlg.querySelectorAll('.history-item')].find(row=>row.dataset.recordId===String(hid));if(target){const bounds=dlg.getBoundingClientRect(),header=dlg.querySelector('header').getBoundingClientRect(),rect=target.getBoundingClientRect();dlg.scrollTop+=rect.top-bounds.top-header.height-12;}else dlg.scrollTop=0;});
+ if(!dlg){
+  dlg=document.createElement('dialog');dlg.id='exerciseHistoryDialog';dlg.className='record-edit-dialog';dlg.setAttribute('aria-labelledby','exerciseHistoryHeading');
+  dlg.innerHTML='<header class="exercise-history-dialog-head"><div><div class="muted" id="exerciseHistoryLabel"></div><h3 id="exerciseHistoryHeading"></h3></div><div class="exercise-history-dialog-actions"><button type="button" class="btn small exercise-history-details" id="exerciseHistoryDetails"><span id="exerciseHistoryDetailsLabel">動作詳情</span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button><button type="button" class="btn small exercise-history-close" aria-label="關閉" title="關閉" autofocus>×</button></div></header><div class="history-list exercise-history-dialog-list"></div>';
+  document.body.append(dlg);dlg.querySelector('.exercise-history-close').onclick=()=>dlg.close();
+  dlg.querySelector('#exerciseHistoryDetails').onclick=openExerciseDetailsFromHistoryDialog;
+  dlg.addEventListener('close',()=>{
+   if(dlg.open)return;
+   const context=exerciseHistoryContext;exerciseHistoryContext=null;clearExerciseHistoryDialog(dlg);
+   if(state.page!=='history'||!exerciseHistoryScopeValid(context))return;
+   const row=[...document.querySelectorAll('#historyOverview .history-day-entry')].find(r=>r.dataset.eid===context.eid&&r.dataset.hid===context.hid);
+   row?.querySelector('.record-open-button')?.focus({preventScroll:true});
+   window.scrollTo(0,context.overviewTop);
+  });
+ }
+ const context={scope:currentListScope(),eid:String(eid),hid:String(hid),overviewTop:options.overviewTop??window.scrollY};
+ exerciseHistoryContext=context;dlg.dataset.eid=context.eid;dlg.dataset.hid=context.hid;
+ paintExerciseHistoryDialog(dlg,exercise);if(!dlg.open)dlg.showModal();
+ dlg.querySelector('.exercise-history-close').focus({preventScroll:true});
+ window.scrollTo(0,context.overviewTop);
+ const restore=()=>{
+  if(!dlg.open||exerciseHistoryContext!==context||!exerciseHistoryScopeValid(context))return;
+  if(options.dialogTop!=null){dlg.scrollTop=options.dialogTop;return;}
+  const target=[...dlg.querySelectorAll('.history-item')].find(row=>row.dataset.recordId===context.hid);
+  if(target){const bounds=dlg.getBoundingClientRect(),header=dlg.querySelector('header').getBoundingClientRect(),rect=target.getBoundingClientRect();dlg.scrollTop+=rect.top-bounds.top-header.height-12;}else dlg.scrollTop=0;
+ };
+ restore();
 }
 function paintExerciseHistoryDialog(dlg,exercise){
  const en=document.documentElement.lang==='en',t=(zh,eng)=>en?eng:zh;
  dlg.querySelector('#exerciseHistoryLabel').textContent=t('訓練紀錄','Training history');dlg.querySelector('#exerciseHistoryHeading').textContent=exercise.name;
+ dlg.querySelector('#exerciseHistoryDetailsLabel').textContent=t('動作詳情','Exercise details');
  const close=dlg.querySelector('.exercise-history-close');close.setAttribute('aria-label',t('關閉','Close'));close.title=t('關閉','Close');
  const list=dlg.querySelector('.exercise-history-dialog-list'),hist=[...(exercise.history||[])].sort(compareHistory);
  list.innerHTML=hist.length?hist.map(h=>`<div class="history-item ${String(h.id)===dlg.dataset.hid?'record-highlight':''}" data-record-id="${esc(h.id)}"><div class="history-date">${esc(h.date||t('未標日期','Undated'))}${h.time?`<div class="qh-record-time">${esc(h.time)}</div>`:''}</div><div class="history-content">${nl(h.content)}</div><span class="detail-rpe-cell">${rpeField(h,'detail-rpe')}</span><div class="detail-record-actions"><button type="button" class="btn small eh-record-edit" data-hid="${esc(h.id)}">${t('編輯','Edit')}</button><button type="button" class="btn small danger eh-record-delete" data-hid="${esc(h.id)}">${t('刪除','Delete')}</button></div></div>`).join(''):`<div class="empty">${t('尚無歷史紀錄','No training records')}</div>`;
@@ -2137,8 +2194,9 @@ function paintExerciseHistoryDialog(dlg,exercise){
  list.querySelectorAll('.eh-record-delete').forEach(b=>b.onclick=()=>{if(window.CloudTraining?.configured&&(!window.CloudTraining?.hasUser||!window.CloudTraining?.ready))return toast(t('請等待雲端同步完成再刪除','Wait for cloud sync before deleting'));if(!confirm(t('確定刪除這筆訓練紀錄？刪除後會同步到你的私人雲端。','Delete this record? This will sync to your private cloud.')))return;if(removeRecords([recordKey(exercise.id,b.dataset.hid)]))toast(t('已送出單筆刪除，等待雲端確認','Deletion submitted; awaiting cloud confirmation'));});
 }
 function refreshExerciseHistoryDialog(){
+ syncExerciseHistoryScope();
  const dlg=document.querySelector('#exerciseHistoryDialog');if(!dlg?.open)return;
- const exercise=state.exercises.find(e=>String(e.id)===dlg.dataset.eid);if(!exercise||(window.CloudTraining?.configured&&!window.CloudTraining?.hasUser)){dlg.close();return;}
+ const exercise=state.exercises.find(e=>String(e.id)===dlg.dataset.eid);if(!exercise||!exerciseHistoryScopeValid(exerciseHistoryContext)){dlg.close();return;}
  const top=dlg.scrollTop;paintExerciseHistoryDialog(dlg,exercise);dlg.scrollTop=top;
 }
 function renderOverview(){
@@ -2151,11 +2209,11 @@ function renderOverview(){
  selectedRecordKeys=new Set([...selectedRecordKeys].filter(k=>allKeys.has(k)));
  root.innerHTML=dates.length?dates.map(date=>{
   const entries=orderedDayEntries(byDate.get(date));
-  return `<div class="history-day-card" data-date="${esc(date)}"><div class="history-day-header"><div class="date">${esc(date)}</div><span class="history-day-count">${entries.length} 筆訓練</span></div><div class="history-day-entries">${entries.map(({exercise:e,record:h},idx)=>`<div class="history-day-entry record-navigate" data-eid="${esc(e.id)}" data-hid="${esc(h.id)}" title="點擊查看動作說明"><label class="record-checkbox-cell" title="勾選此筆訓練紀錄"><input type="checkbox" aria-label="選擇 ${esc(e.name)} 的訓練紀錄" class="record-check" data-eid="${esc(e.id)}" data-hid="${esc(h.id)}" ${selectedRecordKeys.has(recordKey(e.id,h.id))?'checked':''}></label><div class="history-entry-name history-entry-with-thumb">${exerciseThumb(e)}<div class="history-entry-name-text"><span class="record-position">${String(idx+1).padStart(2,'0')}.</span> <button type="button" class="history-entry-title record-open-button" data-eid="${esc(e.id)}" data-hid="${esc(h.id)}" aria-label="查看 ${esc(e.name)} 的訓練紀錄">${esc(e.name)}</button><div class="history-entry-category"><span>${esc(primaryTrainingSummary(e))}</span>${h.time?` <span class="history-entry-time">· ${esc(h.time)}</span>`:''}</div></div></div><div class="history-entry-content">${nl(h.content)}</div><span class="record-rpe-cell" data-eid="${esc(e.id)}" data-hid="${esc(h.id)}">${rpeField(h,'overview-rpe')}</span></div>`).join('')}</div></div>`;
+  return `<div class="history-day-card" data-date="${esc(date)}"><div class="history-day-header"><div class="date">${esc(date)}</div><span class="history-day-count">${entries.length} 筆訓練</span></div><div class="history-day-entries">${entries.map(({exercise:e,record:h},idx)=>`<div class="history-day-entry record-navigate" data-eid="${esc(e.id)}" data-hid="${esc(h.id)}" title="${listT('點擊查看訓練紀錄','View training history')}"><label class="record-checkbox-cell" title="勾選此筆訓練紀錄"><input type="checkbox" aria-label="選擇 ${esc(e.name)} 的訓練紀錄" class="record-check" data-eid="${esc(e.id)}" data-hid="${esc(h.id)}" ${selectedRecordKeys.has(recordKey(e.id,h.id))?'checked':''}></label><div class="history-entry-name history-entry-with-thumb">${exerciseThumb(e)}<div class="history-entry-name-text"><span class="record-position">${String(idx+1).padStart(2,'0')}.</span> <button type="button" class="history-entry-title record-open-button" data-eid="${esc(e.id)}" data-hid="${esc(h.id)}" aria-label="查看 ${esc(e.name)} 的訓練紀錄">${esc(e.name)}</button><div class="history-entry-category"><span>${esc(primaryTrainingSummary(e))}</span>${h.time?` <span class="history-entry-time">· ${esc(h.time)}</span>`:''}</div></div></div><div class="history-entry-content">${nl(h.content)}</div><span class="record-rpe-cell" data-eid="${esc(e.id)}" data-hid="${esc(h.id)}">${rpeField(h,'overview-rpe')}</span></div>`).join('')}</div></div>`;
  }).join(''):'<div class="empty">尚無訓練紀錄</div>';
  root.querySelectorAll('.record-check').forEach(inp=>inp.onchange=()=>{const k=recordKey(inp.dataset.eid,inp.dataset.hid);if(inp.checked)selectedRecordKeys.add(k);else selectedRecordKeys.delete(k);updateRecordSelectionToolbar();});
  root.querySelectorAll('.record-edit-button').forEach(btn=>btn.onclick=()=>showRecordEditor(btn.dataset.eid,btn.dataset.hid));
- root.querySelectorAll('.record-open-button').forEach(btn=>btn.onclick=()=>openExerciseHistoryDialog(btn.dataset.eid,btn.dataset.hid));
+ root.querySelectorAll('.record-open-button').forEach(btn=>btn.onclick=()=>openExerciseFromRecord(btn.dataset.eid,btn.dataset.hid));
  root.querySelectorAll('.record-navigate').forEach(row=>row.onclick=event=>{if(event.target.closest('button,input,label,a,select,textarea'))return;openExerciseFromRecord(row.dataset.eid,row.dataset.hid);});
  updateRecordSelectionToolbar();enableRecordDragging(root);refreshExerciseHistoryDialog();
 }
@@ -2493,6 +2551,8 @@ function showPage(page){
  if(page==='manage'&&window.CloudTraining?.configured&&!window.CloudTraining?.hasUser){toast('請先登入 Google 才能備份自己的紀錄');page='search';}
  if(page==='detail'&&(!getSelected()||detailOrigin?.scope!==currentListScope()))page='search';
  const previous=state.page;
+ syncExerciseHistoryScope();
+ if(page!=='history'){const dialog=document.getElementById('exerciseHistoryDialog');if(dialog?.open)dialog.close();}
  rememberSearchScroll();
  if(page!=='lists'){cancelListDrag?.();closeFolderSearch();listEdit=null;}
  if(previous==='detail'&&page!=='detail'){
@@ -2559,7 +2619,7 @@ function download(filename,text,type='application/json'){const a=document.create
 function exportData(){download(`肌力訓練備份_${new Date().toISOString().slice(0,10)}.json`,JSON.stringify({version:1,exportedAt:new Date().toISOString(),exercises:state.exercises},null,2));toast('備份檔已匯出')}
 function importData(file){if(window.CloudTraining?.adminDailyMode)return toast(migrationT('請先切換管理員模式再匯入備份','Enter admin mode before importing'));const r=new FileReader();r.onload=()=>{try{const data=JSON.parse(r.result);if(!data||!Array.isArray(data.exercises))throw Error('格式錯誤');state.exercises=migrateExercises(data.exercises);state.selectedId=null;save();renderAll();toast('備份資料已匯入')}catch(e){alert('無法匯入：檔案格式不正確')}};r.readAsText(file)}
 
-document.addEventListener('DOMContentLoaded',()=>{load();bindSearchHeaderSize();document.getElementById('detailBack').onclick=returnFromExerciseDetail;new MutationObserver(detailBackLabel).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});const muscleMapDialog=document.querySelector('#muscleMapDialog');document.querySelector('#openMuscleMap').onclick=()=>openVisualMuscleMap('main');muscleMapDialog.addEventListener('close',()=>{if(!muscleMapDialog.open)visualMuscleTarget='main';});muscleMapDialog.querySelectorAll('[data-muscle-side]').forEach(b=>b.onclick=()=>{mobileMuscleSide=b.dataset.muscleSide;renderVisualSearch();});document.querySelector('#closeMuscleMap').onclick=()=>muscleMapDialog.close();muscleMapDialog.addEventListener('click',e=>{if(e.target!==muscleMapDialog)return;const b=muscleMapDialog.getBoundingClientRect();if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)muscleMapDialog.close();});document.querySelector('#visualIncludeSecondary').onchange=()=>{resetSearchScroll();renderResults();renderVisualSearch();renderFolderSearch()};document.querySelector('#equipmentFilter').onchange=e=>applyEquipmentFilter(e.target.value);document.querySelector('#muscleFilter').onchange=e=>{state.filters.muscle=e.target.value;chosenVisualMuscle=e.target.value;resetSearchScroll();renderResults();renderVisualSearch()};document.querySelector('#keyword').oninput=e=>{state.filters.q=e.target.value;resetSearchScroll();renderResults()};bindLists();bindLegacyMigration();document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>{detailEditId=null;if(t.dataset.page==='add')renderForm();showPage(t.dataset.page)});document.querySelectorAll('[data-export]').forEach(b=>b.onclick=exportData);document.querySelectorAll('[data-import]').forEach(b=>b.onclick=()=>document.querySelector('#importFile').click());document.querySelector('#importFile').onchange=e=>{if(e.target.files[0])importData(e.target.files[0]);e.target.value=''};document.querySelector('#resetData').onclick=()=>{if(window.CloudTraining?.configured)return toast('共用動作庫不可用 Excel 一鍵重設，避免恢復已刪除動作');if(confirm('這會用 Excel 原始資料取代目前紀錄；如果已登入且連線，這些變更也會同步到雲端。請先匯出 JSON 備份。確定嗎？')){state.exercises=migrateExercises(clone(INITIAL_DATA));state.selectedId=null;save();renderAll();toast('已還原 Excel 初始資料')}};document.querySelector('#recordEditForm').addEventListener('submit',event=>{event.preventDefault();saveRecordEditor();});
+document.addEventListener('DOMContentLoaded',()=>{load();bindSearchHeaderSize();document.getElementById('detailBack').onclick=returnFromExerciseDetail;new MutationObserver(()=>{detailBackLabel();refreshExerciseHistoryDialog();}).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});const muscleMapDialog=document.querySelector('#muscleMapDialog');document.querySelector('#openMuscleMap').onclick=()=>openVisualMuscleMap('main');muscleMapDialog.addEventListener('close',()=>{if(!muscleMapDialog.open)visualMuscleTarget='main';});muscleMapDialog.querySelectorAll('[data-muscle-side]').forEach(b=>b.onclick=()=>{mobileMuscleSide=b.dataset.muscleSide;renderVisualSearch();});document.querySelector('#closeMuscleMap').onclick=()=>muscleMapDialog.close();muscleMapDialog.addEventListener('click',e=>{if(e.target!==muscleMapDialog)return;const b=muscleMapDialog.getBoundingClientRect();if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)muscleMapDialog.close();});document.querySelector('#visualIncludeSecondary').onchange=()=>{resetSearchScroll();renderResults();renderVisualSearch();renderFolderSearch()};document.querySelector('#equipmentFilter').onchange=e=>applyEquipmentFilter(e.target.value);document.querySelector('#muscleFilter').onchange=e=>{state.filters.muscle=e.target.value;chosenVisualMuscle=e.target.value;resetSearchScroll();renderResults();renderVisualSearch()};document.querySelector('#keyword').oninput=e=>{state.filters.q=e.target.value;resetSearchScroll();renderResults()};bindLists();bindLegacyMigration();document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>{detailEditId=null;if(t.dataset.page==='add')renderForm();showPage(t.dataset.page)});document.querySelectorAll('[data-export]').forEach(b=>b.onclick=exportData);document.querySelectorAll('[data-import]').forEach(b=>b.onclick=()=>document.querySelector('#importFile').click());document.querySelector('#importFile').onchange=e=>{if(e.target.files[0])importData(e.target.files[0]);e.target.value=''};document.querySelector('#resetData').onclick=()=>{if(window.CloudTraining?.configured)return toast('共用動作庫不可用 Excel 一鍵重設，避免恢復已刪除動作');if(confirm('這會用 Excel 原始資料取代目前紀錄；如果已登入且連線，這些變更也會同步到雲端。請先匯出 JSON 備份。確定嗎？')){state.exercises=migrateExercises(clone(INITIAL_DATA));state.selectedId=null;save();renderAll();toast('已還原 Excel 初始資料')}};document.querySelector('#recordEditForm').addEventListener('submit',event=>{event.preventDefault();saveRecordEditor();});
 document.querySelector('#cancelRecordEdit').onclick=()=>document.querySelector('#recordEditDialog').close();const recordDialog=document.querySelector('#recordEditDialog');recordDialog.addEventListener('close',unlockRecordScroll);bindNativeReset(document.querySelector('#recordEditDate'),todayTaipei);bindNativeReset(document.querySelector('#recordEditTime'),recordTime);
 document.querySelector('#selectAllRecords').onclick=()=>{selectedRecordKeys=new Set(state.exercises.flatMap(e=>(e.history||[]).map(h=>recordKey(e.id,h.id))));renderOverview()};
 document.querySelector('#clearSelectedRecords').onclick=()=>{selectedRecordKeys.clear();renderOverview()};
