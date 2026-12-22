@@ -935,6 +935,27 @@ html[data-cfit-page="search"] #resultList>.empty{grid-column:1/-1}
  html[data-cfit-page="search"] #searchFilters .filter-row{gap:6px}
  html[data-cfit-page="search"] #searchFilters .visual-map-toolbar{margin-top:6px}
 }
+</style>
+<style id="cfit-mobile-workout-viewport">
+/* Keep the dock in the actually visible viewport. Disable the mobile glass
+   compositor effect that can detach fixed layers during WebKit scrolling. */
+@media(pointer:coarse){
+ html[data-cfit-mobile-viewport] .tabs{
+  left:0;right:0;margin-inline:auto;bottom:auto;
+  top:calc(var(--cfit-visual-bottom) - var(--cfit-dock-height) - 8px - env(safe-area-inset-bottom,0px));
+  transform:translate3d(0,0,0);transition:none;
+  -webkit-backdrop-filter:none;backdrop-filter:none;
+ }
+ html[data-cfit-mobile-viewport][data-theme=dark] .tabs{background:#191a1e}
+ html[data-cfit-mobile-viewport][data-theme=light] .tabs{background:#f8f7ff}
+ html[data-cfit-keyboard-open] .tabs{visibility:hidden;pointer-events:none}
+ html[data-cfit-keyboard-open]{overflow-anchor:none}
+ html[data-cfit-keyboard-open][data-cfit-page="detail"] .app{padding-bottom:calc(100px + var(--cfit-keyboard-inset,0px))}
+ html[data-cfit-keyboard-open] #recordEditDialog[open]{
+  top:calc(var(--cfit-visual-top) + 12px);bottom:auto;margin:0 auto;
+  max-height:calc(var(--cfit-visual-height) - 24px);
+ }
+}
 </style></head><body><svg aria-hidden="true" width="0" height="0" style="position:absolute;pointer-events:none" xmlns="http://www.w3.org/2000/svg"><defs><filter id="muscle-light-alpha" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="0 0 0 0 0.12  0 0 0 0 0.14  0 0 0 0 0.22  -0.3189 -1.0728 -0.1083 0 1.25"/></filter><filter id="lava-neon-palette" color-interpolation-filters="sRGB"><feComponentTransfer><feFuncR type="table" tableValues="0.025 0.075 0.20 0.43 0.77 1 1"/><feFuncG type="table" tableValues="0.025 0.033 0.045 0.09 0.19 0.40 0.69"/><feFuncB type="table" tableValues="0.032 0.035 0.04 0.035 0.025 0.035 0.20"/></feComponentTransfer></filter><filter id="muscle-dark-alpha" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  -0.3189 -1.0728 -0.1083 0 1.25"/></filter></defs></svg><div class="app"><div id="cfitSearchHeader"><header class="topbar"><div class="brand" style="display:flex;align-items:center;gap:10px"><span class="myfitlog-brand-icon" aria-hidden="true"></span><h1>CFitLog</h1></div><div class="top-actions cfit-header-actions"><button type="button" id="mf-language-switch" hidden tabindex="-1" aria-hidden="true">EN</button><div class="cfit-header-controls"><button type="button" class="cfit-language-trigger" id="cfitLanguageOpen" aria-label="選擇語言" aria-haspopup="dialog"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg><span id="cfitLanguageCode">中文</span></button><button type="button" id="cfitAccountOpen" class="cfit-account-trigger" aria-expanded="false" aria-controls="cfitAccountMenu"><span id="cfitAccountName">訪客</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="7" r="3"/><path d="M5 21v-3a7 7 0 0 1 14 0v3"/></svg><svg class="cfit-account-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></div><div id="cfitAccountMenu" class="cfit-account-menu" hidden><div class="cfit-account-menu-title" id="cfitAccountMenuTitle">訪客</div><p class="muted" id="cfitAccountHint">登入後即可儲存及同步個人訓練紀錄。</p><button type="button" class="btn small primary" id="googleLogin" hidden>使用 Google 登入</button><button type="button" class="btn small" id="googleLogout" hidden>登出</button><button type="button" class="btn small" id="adminModeSwitch" hidden>進入管理員模式</button><div class="cloudbar" id="cloudBar"><div><strong>☁ 雲端同步</strong> <span id="cloudUser" class="username"></span></div><span id="cloudStatus" class="status" role="status" aria-live="polite">正在確認設定…</span><div class="actions"><button type="button" class="btn small" id="publishCatalog" hidden>發布管理員動作庫</button><a id="cloudSetup" class="btn small" href="SETUP.md" hidden>Firebase 設定教學</a></div></div></div></div></header>
 <div class="card filters unified-search" id="searchFilters">
  <div class="filter-row">
@@ -1738,9 +1759,9 @@ function bindQuickScrub(input,key,step,refresh){
   overlay.addEventListener('touchmove',e=>{e.preventDefault();change(Math.trunc((lastY-e.touches[0].clientY)/12));},{passive:false});
   overlay.addEventListener('touchend',close);overlay.addEventListener('touchcancel',close);overlay.addEventListener('click',close);
  }
- input.addEventListener('touchstart',e=>{if(e.touches.length!==1)return; if(document.activeElement===input)return; e.preventDefault();close();moved=false;origin={x:e.touches[0].clientX,y:e.touches[0].clientY};timer=setTimeout(()=>{if(origin&&!moved)open(origin.y);},420);},{passive:false});
+ input.addEventListener('touchstart',e=>{if(e.touches.length!==1||document.activeElement===input)return;close();moved=false;origin={x:e.touches[0].clientX,y:e.touches[0].clientY};timer=setTimeout(()=>{if(origin&&!moved)open(origin.y);},420);},{passive:true});
  input.addEventListener('touchmove',e=>{if(!origin)return;const t=e.touches[0];if(active){e.preventDefault();change(Math.trunc((origin.y-t.clientY)/12));}else if(Math.abs(t.clientY-origin.y)>9||Math.abs(t.clientX-origin.x)>9){moved=true;clear();}},{passive:false});
- input.addEventListener('touchend',e=>{if(active){e.preventDefault();close();}else{const tap=origin&&!moved;clear();origin=null;if(tap){e.preventDefault();input.focus();}}},{passive:false});
+ input.addEventListener('touchend',e=>{if(active){e.preventDefault();close();}else{clear();origin=null;}},{passive:false});
  input.addEventListener('touchcancel',close);
  input.addEventListener('contextmenu',e=>{if(origin||active)e.preventDefault();});
  input.title='點一下手動輸入；手機長按後上下滑動調整';
@@ -1756,8 +1777,16 @@ function createQuickWidget({initial,previous,onReuse,onChange}={}){
  function confirmRow(row){if(!validRow(row)){toast('請填入有效次數與組數；重量可留空');return false;}row.dataset.confirmed='true';row.dataset.dirty='false';return true;}
  function refresh(){
   for(const row of rows.children){const b=readRow(row),k=Number(b.kg)||0,confirmed=row.dataset.confirmed==='true';
-   row.querySelector('.qh-unit-label').textContent=unit.value==='seconds'?'秒數':'次數';row.querySelector('.qh-assist').textContent=k<0?'輔助減重 '+Math.abs(k)+' kg':'';
-   const action=row.querySelector('.qh-delete');action.textContent=confirmed?'×':'✓';action.classList.toggle('danger',confirmed);action.classList.toggle('qh-confirm',!confirmed);action.title=confirmed?'移除這組':'確認這組';action.setAttribute('aria-label',action.title);
+   const setText=(el,text)=>{if(el.textContent!==text)el.textContent=text;};
+   // Do not rebuild labels/buttons on every keystroke; keep the focused
+   // control and its surrounding layout stable during native keyboard input.
+   const unitLabel=row.querySelector('.qh-unit-label');
+   if(unitLabel.dataset.qhUnit!==unit.value){unitLabel.dataset.qhUnit=unit.value;setText(unitLabel,unit.value==='seconds'?'秒數':'次數');}
+   setText(row.querySelector('.qh-assist'),k<0?'輔助減重 '+Math.abs(k)+' kg':'');
+   const action=row.querySelector('.qh-delete'),symbol=confirmed?'×':'✓';
+   if(action.textContent!==symbol||action.dataset.qhConfirmed!==String(confirmed)){
+    action.dataset.qhConfirmed=String(confirmed);setText(action,symbol);action.classList.toggle('danger',confirmed);action.classList.toggle('qh-confirm',!confirmed);action.title=confirmed?'移除這組':'確認這組';action.setAttribute('aria-label',action.title);
+   }
   }onChange?.(value());
  }
  function append(b={kg:'',reps:'12',sets:'3'},confirmed=false){
@@ -1793,7 +1822,20 @@ function createUnifiedEditor(record){
  function note(t=''){const el=document.createElement('span');el.className='qh-note-slot';el.contentEditable='true';el.setAttribute('aria-label','可編輯註解');el.textContent=t+marker;return el;}
  function token(){const el=document.createElement('span');el.className='qh-token-row';el.contentEditable='false';const span=document.createElement('span');span.className='qh-locked';el.append(span);return el;}
  const read=el=>(el.textContent||'').replace(/\u200b/g,'').replace(/\r/g,'');
- function rebuild(notes,ids){editor.replaceChildren();slots=[];tokens=[];currentIds=ids.slice();for(let i=0;i<=ids.length;i++){const n=note(notes[i]??'');slots.push(n);editor.append(n);if(i<ids.length){const t=token();tokens.push(t);editor.append(t);}}}
+ // A structural break is reliable even in iOS contenteditable. Keep exactly
+ // one separator in notesBetween for compatibility with older saved records.
+ function notesWithBreaks(){return slots.map((slot,i)=>read(slot)+(i>0&&i<currentIds.length?'\n':''));}
+ function rebuild(notes,ids){
+  editor.replaceChildren();slots=[];tokens=[];currentIds=ids.slice();
+  for(let i=0;i<=ids.length;i++){
+   const between=i>0&&i<ids.length;
+   const n=note(between?String(notes[i]??'').replace(/\n$/,''):notes[i]??'');slots.push(n);editor.append(n);
+   if(i<ids.length){
+    if(between){const br=document.createElement('br');br.className='qh-group-break';br.contentEditable='false';br.setAttribute('aria-hidden','true');editor.append(br);}
+    const t=token();tokens.push(t);editor.append(t);
+   }
+  }
+ }
  function legacyNotes(rec,n){
   if(rec?.notesInline&&Array.isArray(rec.notesBetween)&&rec.notesBetween.length===n+1)return rec.notesBetween.map(x=>String(x??''));
   const out=Array(n+1).fill('');
@@ -1806,7 +1848,7 @@ function createUnifiedEditor(record){
  function sync(v){
   const ids=v.blocks.map(b=>b.blockId);
   if(ids.join('|')!==currentIds.join('|')){
-   const old=slots.map(read),next=Array(ids.length+1).fill('');next[0]=old[0]||'';
+   const old=notesWithBreaks(),next=Array(ids.length+1).fill('');next[0]=old[0]||'';
    for(let i=0;i<currentIds.length;i++){const idx=ids.indexOf(currentIds[i]);let dest=idx+1;if(idx<0){dest=0;for(let j=i-1;j>=0;j--){const k=ids.indexOf(currentIds[j]);if(k>=0){dest=k+1;break;}}}next[dest]+=(old[i+1]||'');}
    for(let i=1;i<ids.length;i++)if(!currentIds.includes(ids[i])&&!next[i])next[i]='\n';
    rebuild(next,ids);
@@ -1821,9 +1863,9 @@ function createUnifiedEditor(record){
  editor.addEventListener('beforeinput',ev=>{const slot=activeSlot();if(!slot){ev.preventDefault();return;}if(['insertParagraph','insertLineBreak'].includes(ev.inputType)){ev.preventDefault();putText('\n');return;}const r=window.getSelection().getRangeAt(0);if(r.collapsed&&['deleteContentBackward','deleteContentForward'].includes(ev.inputType)){const x=document.createRange();x.selectNodeContents(slot);if(ev.inputType==='deleteContentBackward')x.setEnd(r.startContainer,r.startOffset);else x.setStart(r.startContainer,r.startOffset);if(!x.toString().replace(/\u200b/g,''))ev.preventDefault();}});
  editor.addEventListener('paste',ev=>{ev.preventDefault();if(activeSlot())putText(ev.clipboardData.getData('text/plain'));});
  editor.addEventListener('cut',ev=>{if(!activeSlot())ev.preventDefault();});editor.addEventListener('drop',ev=>ev.preventDefault());
- function result(v){const notes=slots.map(read),numeric=quickValid(v);let content='';if(numeric){v.blocks.forEach((b,i)=>{content+=(notes[i]||'')+quickContent({...v,blocks:[b]});});content+=notes[v.blocks.length]||'';}else content=notes.join('');return {content:content.trim(),notesInline:true,notesBetween:numeric?notes:[content],noteBefore:notes[0]||'',noteAfter:notes.at(-1)||'',...(numeric?{workout:quickPayload(v)}:{})};}
+ function result(v){const notes=notesWithBreaks(),numeric=quickValid(v);let content='';if(numeric){v.blocks.forEach((b,i)=>{content+=(notes[i]||'')+quickContent({...v,blocks:[b]});});content+=notes[v.blocks.length]||'';}else content=notes.join('');return {content:content.trim(),notesInline:true,notesBetween:numeric?notes:[content],noteBefore:notes[0]||'',noteAfter:notes.at(-1)||'',...(numeric?{workout:quickPayload(v)}:{})};}
  rebuild([''],[]);box.append(title,editor);
- return {box,sync,result,restore,notes:()=>slots.map(read),restoreNotes:(notes,v)=>{rebuild(notes,v.blocks.map(b=>b.blockId));sync(v);}};
+ return {box,sync,result,restore,notes:notesWithBreaks,restoreNotes:(notes,v)=>{rebuild(notes,v.blocks.map(b=>b.blockId));sync(v);}};
 }
 function quickDraftValid(v){return !(v.pending||[]).some(b=>b.dirty)&&(!v.blocks.length||quickValid(v));}
 
@@ -1930,6 +1972,56 @@ window.addEventListener('pagehide',()=>activeWorkoutDraft?.capture(false));
 window.addEventListener('pageshow',scheduleWorkoutDraft);
 window.addEventListener('focus',scheduleWorkoutDraft);
 if(matchMedia('(pointer:coarse)').matches){for(const name of ['gesturestart','gesturechange'])document.addEventListener(name,e=>e.preventDefault(),{passive:false});}
+// Mobile keyboards can shrink/pan the visual viewport without resizing the
+// layout viewport. Follow the visible bottom, and correct only genuinely
+// obscured active workout fields after the keyboard settles.
+function bindMobileWorkoutViewport(){
+ const media=matchMedia('(pointer:coarse)'),vv=window.visualViewport;
+ const root=document.documentElement,dock=document.querySelector('.tabs');
+ if(!vv||!dock)return;
+ let frame=0,focusTimer=0,baseline=0,lastWidth=0,keyboard=false;
+ const editable=el=>el instanceof HTMLElement&&(el.isContentEditable||el.matches('textarea,input:not([type=checkbox]):not([type=radio]):not([type=button]):not([type=submit]):not([type=file]):not([type=hidden]):not([type=date]):not([type=time])'));
+ const workoutInput=()=>{const el=document.activeElement;return el?.matches('.qh-v2 input[data-field]')?el:null;};
+ const setVar=(name,n)=>{const value=Math.round(n*100)/100+'px';if(root.style.getPropertyValue(name)!==value)root.style.setProperty(name,value);};
+ function update(){
+  frame=0;
+  if(!media.matches){delete root.dataset.cfitMobileViewport;delete root.dataset.cfitKeyboardOpen;keyboard=false;baseline=0;return;}
+  const h=vv.height,w=vv.width,top=vv.offsetTop;
+  if(!Number.isFinite(h)||h<=0)return;
+  if(!lastWidth||Math.abs(w-lastWidth)>70){baseline=Math.max(h,root.clientHeight);keyboard=false;}
+  lastWidth=w;
+  baseline=Math.max(baseline,h,root.clientHeight);
+  keyboard=(baseline-h>100)&&(keyboard||editable(document.activeElement));
+  root.toggleAttribute('data-cfit-keyboard-open',keyboard);
+  setVar('--cfit-visual-top',top);setVar('--cfit-visual-height',h);
+  setVar('--cfit-keyboard-inset',Math.max(0,root.clientHeight-h));
+  setVar('--cfit-visual-bottom',top+h);setVar('--cfit-dock-height',dock.offsetHeight);
+  root.setAttribute('data-cfit-mobile-viewport','');
+ }
+ function queue(){if(!frame)frame=requestAnimationFrame(update);}
+ function keepFieldVisible(){
+  focusTimer=0;if(frame)cancelAnimationFrame(frame);update();
+  const input=workoutInput();if(!media.matches||!keyboard||!input?.isConnected)return;
+  const rect=input.getBoundingClientRect(),dialog=input.closest('dialog[open]'),bounds=dialog?.getBoundingClientRect();
+  const top=Math.max(vv.offsetTop+12,bounds?bounds.top+12:-Infinity);
+  const bottom=Math.min(vv.offsetTop+vv.height-20,bounds?bounds.bottom-12:Infinity);
+  if(bottom-top<rect.height)return;
+  const delta=rect.top<top?rect.top-top:rect.bottom>bottom?rect.bottom-bottom:0;
+  if(Math.abs(delta)<2)return;
+  if(dialog)dialog.scrollTop+=delta;else window.scrollBy(0,delta);
+ }
+ function scheduleCorrection(){if(!media.matches||!workoutInput())return;clearTimeout(focusTimer);focusTimer=setTimeout(keepFieldVisible,100);}
+ function resize(){queue();scheduleCorrection();}
+ vv.addEventListener('resize',resize);vv.addEventListener('scroll',queue,{passive:true});
+ window.addEventListener('resize',resize);
+ window.addEventListener('pageshow',resize);media.addEventListener?.('change',resize);
+ document.addEventListener('focusin',()=>{queue();scheduleCorrection();});
+ document.addEventListener('focusout',queue);
+ document.addEventListener('input',e=>{if(e.target===workoutInput())scheduleCorrection();});
+ if(typeof ResizeObserver==='function')new ResizeObserver(queue).observe(dock);
+ update();
+}
+document.addEventListener('DOMContentLoaded',bindMobileWorkoutViewport,{once:true});
 function bindQuickHistory(e,prior){
  const area=document.querySelector('.history-add'),submit=document.querySelector('#addHist'),rpe=document.querySelector('#histRpe');
  const unified=createUnifiedEditor(null);
