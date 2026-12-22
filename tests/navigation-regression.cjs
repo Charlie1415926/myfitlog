@@ -2,7 +2,7 @@ const {chromium}=require('playwright'), fs=require('fs'), http=require('http'), 
 const catalog=JSON.parse(fs.readFileSync('assets/catalog-storage-v3.json')).files.flatMap(f=>JSON.parse(fs.readFileSync(f)));
 assert.equal(catalog.length,973);
 const first=catalog[0];
-const source=fs.readFileSync('index.html','utf8').replace(/\{%[^%]*%\}/g,'').replace(/<script[^>]+src="(?:firebase-config\.js|cloud-sync-fedb-v1\.js[^"]*)"[^>]*><\/script>/g,'');
+const source=fs.readFileSync('index.html','utf8').replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/,'').replace(/\{%[^%]*%\}/g,'').replace(/<script[^>]+src="(?:firebase-config\.js|cloud-sync-fedb-v1\.js[^"]*)"[^>]*><\/script>/g,'');
 const stub=`<script>window.__owner='A';window.__loggedIn=true;window.__writes=[];window.__galleries={};window.__lists=[{id:'fixture-list',name:'Fixture',icon:'brand',exerciseIds:[]}];window.FIREBASE_CONFIG={projectId:'mock'};window.CloudTraining={configured:true,ready:true,get hasUser(){return window.__loggedIn},thumbnailReady:true,listsReady:true,get favoriteScope(){return window.__loggedIn?window.__owner:null},getGallery:id=>structuredClone(window.__galleries[id]||{images:[],cover:'',hiddenSystem:[]}),getLists:()=>window.__loggedIn?structuredClone(window.__lists):[],onLocalSave:hint=>{window.__writes.push(hint);return true},flushNow:()=>Promise.resolve(),get storageMode(){return 'overlay-v3'},getPerformanceStats:()=>({}),getMigrationStatus:()=>({})};</script>`;
 const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aZ1sAAAAASUVORK5CYII=','base64');
 const server=http.createServer((req,res)=>{
