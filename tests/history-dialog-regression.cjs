@@ -21,7 +21,7 @@ const viewportCases=[{width:1280,height:900},{width:390,height:844},{width:320,h
  for(const viewport of viewportCases){
   const mobile=viewport.width<950;
   const page=await browser.newPage({viewport,isMobile:mobile,hasTouch:mobile,deviceScaleFactor:1});
-  const errors=[];page.on('pageerror',e=>errors.push(e.message));await page.route('**/*',r=>r.request().url().startsWith('http://127.0.0.1:')?r.continue():r.abort());
+  page.setDefaultTimeout(10000);const errors=[];page.on('pageerror',e=>errors.push(e.message));await page.route('**/*',r=>r.request().url().startsWith('http://127.0.0.1:')?r.continue():r.abort());
   await page.goto('http://127.0.0.1:'+server.address().port);
   await page.evaluate(items=>{StrengthApp.replaceExercises(items);window.__lists[0].exerciseIds=state.exercises.slice(0,120).map(e=>e.id)},catalog);
   await page.waitForFunction(()=>document.querySelectorAll('#resultList .result').length===973&&systemGalleryReady);
@@ -113,7 +113,10 @@ const viewportCases=[{width:1280,height:900},{width:390,height:844},{width:320,h
   await record.locator('.record-check').check();
   assert.equal(await dialog.isVisible(),false);
   assert(await record.locator('.record-check').evaluate(e=>e.checked));
-  await record.locator('.exercise-thumb').click();
+  await record.locator('.exercise-thumb').scrollIntoViewIfNeeded();
+  const thumb=await record.locator('.exercise-thumb').boundingBox();assert(thumb);
+  if(mobile)await page.touchscreen.tap(thumb.x+thumb.width/2,thumb.y+thumb.height/2);
+  else await page.mouse.click(thumb.x+thumb.width/2,thumb.y+thumb.height/2);
   assert(await dialog.isVisible());assert.equal(await page.locator('#detailPanel').isVisible(),false);
   assert.equal(await dialog.getAttribute('data-eid'),historyEid);
   assert.equal(await dialog.locator('.record-highlight').getAttribute('data-record-id'),'fixture-record-12');
