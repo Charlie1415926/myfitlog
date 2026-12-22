@@ -907,7 +907,11 @@ html[data-theme=dark] :is(.cfit-folder-exercise-copy,.cfit-folder-match) strong{
    Keep just the brand/account and filter controls above the flowing results. */
 html[data-cfit-page="search"]{overflow-anchor:none;scroll-padding-top:var(--cfit-search-sticky-height,240px)}
 html[data-cfit-page="search"] .app{padding-top:0;padding-bottom:max(100px,calc(90px + env(safe-area-inset-bottom,0px)))}
-html[data-cfit-page="search"] #cfitSearchHeader{position:sticky;top:0;z-index:35;padding-top:24px;padding-bottom:10px;background:var(--bg);background:color-mix(in srgb,var(--bg) 92%,transparent);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+html[data-cfit-page="search"] #cfitSearchHeader{position:sticky;top:0;z-index:35;padding-top:24px;padding-bottom:10px;background:transparent;-webkit-backdrop-filter:none;backdrop-filter:none}
+/* The header has no surrounding glass rectangle. Mask only result cards and count
+   in the narrow viewport fade zone; the individual floating controls stay opaque. */
+html[data-cfit-page="search"] #searchResultsPanel [data-search-fade="hidden"]{visibility:hidden;pointer-events:none}
+html[data-cfit-page="search"] #searchResultsPanel [data-search-fade="partial"]{-webkit-mask-image:linear-gradient(to bottom,transparent var(--cfit-fade-cut),#000 var(--cfit-fade-solid));mask-image:linear-gradient(to bottom,transparent var(--cfit-fade-cut),#000 var(--cfit-fade-solid));-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat}
 html[data-cfit-page="search"] #searchFilters{position:static;height:auto;min-width:0;margin:0}
 html:not([data-cfit-page="search"]) #searchFilters{display:none!important}
 #searchResultsPanel .result-strip{display:block!important;border-top:0;padding:0;margin:0}
@@ -1424,11 +1428,62 @@ function restoreSearchScroll(){
  if(state.page!=='search')return;
  window.scrollTo(0,searchScrollTop);
 }
+// Work only on cards at the top of the viewport, never mask the 973-card grid.
+// Grid rows have increasing top/bottom offsets, so locating the first visible
+// row takes logarithmic reads even when the user is far down the catalog.
+let searchFadeFrame=0,searchFadedNodes=new Set();
+function clearSearchFadeNode(node){
+ delete node.dataset.searchFade;
+ node.style.removeProperty('--cfit-fade-cut');node.style.removeProperty('--cfit-fade-solid');
+}
+function updateSearchResultsFade(){
+ searchFadeFrame=0;
+ const next=new Map();
+ if(state.page==='search'){
+  const filters=document.getElementById('searchFilters'),list=searchResultsElement();
+  const fade=window.innerWidth<=600?32:40;
+  const scroll=Math.max(0,window.scrollY);
+  const bottom=filters.getBoundingClientRect().bottom,cut=bottom-fade+Math.min(scroll,fade),solid=cut+fade;
+  const consider=(node,rect)=>{
+   if(rect.bottom<=0||rect.top>=solid)return;
+   if(rect.bottom<=cut)next.set(node,null);
+   else next.set(node,{cut:cut-rect.top,solid:solid-rect.top});
+  };
+  if(scroll>0){
+   const count=document.getElementById('resultCount');consider(count,count.getBoundingClientRect());
+   const cards=list.children;
+   let lo=0,hi=cards.length;
+   while(lo<hi){const mid=(lo+hi)>>1;if(cards[mid].getBoundingClientRect().bottom<=0)lo=mid+1;else hi=mid;}
+   for(let i=lo;i<cards.length;i++){
+    const node=cards[i],rect=node.getBoundingClientRect();if(rect.top>=solid)break;
+    consider(node,rect);
+   }
+  }
+ }
+ for(const node of searchFadedNodes)if(!next.has(node))clearSearchFadeNode(node);
+ for(const [node,range] of next){
+  if(!range){if(node.dataset.searchFade!=='hidden')node.dataset.searchFade='hidden';}
+  else{
+   if(node.dataset.searchFade!=='partial')node.dataset.searchFade='partial';
+   node.style.setProperty('--cfit-fade-cut',range.cut.toFixed(2)+'px');
+   node.style.setProperty('--cfit-fade-solid',range.solid.toFixed(2)+'px');
+  }
+ }
+ searchFadedNodes=new Set(next.keys());
+}
+function scheduleSearchResultsFade(){
+ if(!searchFadeFrame)searchFadeFrame=requestAnimationFrame(updateSearchResultsFade);
+}
 function bindSearchHeaderSize(){
  const header=document.getElementById('cfitSearchHeader');
- const update=()=>{if(state.page==='search')document.documentElement.style.setProperty('--cfit-search-sticky-height',Math.ceil(header.getBoundingClientRect().height+8)+'px');};
- if(typeof ResizeObserver==='function')new ResizeObserver(update).observe(header);
- window.addEventListener('resize',update);update();
+ const update=()=>{
+  if(state.page==='search')document.documentElement.style.setProperty('--cfit-search-sticky-height',Math.ceil(header.getBoundingClientRect().height+8)+'px');
+  scheduleSearchResultsFade();
+ };
+ if(typeof ResizeObserver==='function'){
+  const observer=new ResizeObserver(update);observer.observe(header);observer.observe(searchResultsElement());
+ }
+ window.addEventListener('resize',update);window.addEventListener('scroll',scheduleSearchResultsFade,{passive:true});update();
 }
 function detailBackLabel(){
  const label=listT('返回','Back');
@@ -1521,7 +1576,7 @@ function renderResults(){
  document.querySelector('#resultCount').textContent=`找到 ${list.length} 個動作`;
  resultList.innerHTML=list.length?list.map(x=>`<button class="result ${x.id===state.selectedId?'active':''}" data-id="${esc(x.id)}" title="${esc(x.name)}" aria-label="${esc(x.name)}">${exerciseThumb(x)}<div class="result-name">${esc(x.name)}</div>${x.externalSource?.provider==='Free Exercise DB'?'<span class="fedb-source" aria-label="Free Exercise DB">DB</span>':''}</button>`).join(''):'<div class="empty">沒有符合條件的動作</div>';
  resultList.querySelectorAll('.result').forEach(b=>b.onclick=()=>openExerciseDetail(b.dataset.id));
- restoreSearchScroll();updateMobileSearchSummary();
+ restoreSearchScroll();updateMobileSearchSummary();scheduleSearchResultsFade();
 }
 function applyModel(e){document.querySelectorAll('#detailPanel .muscle').forEach(n=>n.classList.remove('primary','secondary'));(e?.secondaryMuscles||[]).forEach(id=>document.querySelectorAll(`#detailPanel [data-muscle="${CSS.escape(id)}"]`).forEach(n=>n.classList.add('secondary')));(e?.primaryMuscles||[]).forEach(id=>document.querySelectorAll(`#detailPanel [data-muscle="${CSS.escape(id)}"]`).forEach(n=>{n.classList.remove('secondary');n.classList.add('primary')}))}
 function youtubeId(url){const v=String(url||'').trim();if(/^[a-zA-Z0-9_-]{11}$/.test(v))return v;try{const u=new URL(v);const host=u.hostname.toLowerCase().replace(/^www\./,'');if(host==='youtu.be')return /^[A-Za-z0-9_-]{11}$/.test(u.pathname.slice(1).split('/')[0])?u.pathname.slice(1).split('/')[0]:'';if(['youtube.com','m.youtube.com','youtube-nocookie.com'].includes(host)){let id=u.searchParams.get('v')||u.pathname.match(/^\/(?:shorts|embed|live)\/([A-Za-z0-9_-]{11})/)?.[1];return /^[A-Za-z0-9_-]{11}$/.test(id||'')?id:''}}catch(e){}return ''}
@@ -2568,6 +2623,7 @@ function showPage(page){
  document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('active',t.dataset.page===activeTab));
  if(previous!==page)window.scrollTo(0,0);
  if(page==='search')restoreSearchScroll();
+ scheduleSearchResultsFade();
  if(page==='detail'){
   detailBackLabel();renderDetail();window.scrollTo(0,0);
   document.getElementById('detailBack').focus({preventScroll:true});
