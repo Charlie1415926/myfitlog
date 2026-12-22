@@ -67,12 +67,13 @@ const viewportCases=[{width:1280,height:900},{width:390,height:844},{width:320,h
   assert.equal(await page.evaluate(()=>getSelected().id),id);
   // Draft content survives leaving and reopening the same detail.
   const note=page.locator('.qh-note-slot').first();
-  if(await note.count()){await note.fill('navigation draft');await note.evaluate(el=>el.dispatchEvent(new Event('input',{bubbles:true})));}
+  assert(await page.locator('#detailPanel .qh-unified').isVisible());await page.locator('#detailPanel .qh-unified').click();await page.keyboard.insertText('navigation draft');assert((await note.textContent()).includes('navigation draft'));
   await page.locator('#detailBack').click();
   assert.deepEqual(await page.evaluate(()=>({filters:{...state.filters},secondary:document.getElementById('visualIncludeSecondary').checked,top:document.getElementById('resultList').scrollTop})),saved);
   await page.locator('#resultList [data-id="'+id+'"]').evaluate(b=>b.click());
-  if(await note.count())assert((await note.innerText()).includes('navigation draft'));
+  assert((await note.textContent()).includes('navigation draft'));
   await page.locator('#detailBack').click();
+  console.log('Search scroll, filters, detail, edit cancel and draft PASS',viewport);
   // Folder direct return, and search-inside-folder preview return.
   await page.locator('.tab[data-page="lists"]').click();
   await page.locator('[data-folder-open="fixture-list"]').click();
@@ -93,6 +94,7 @@ const viewportCases=[{width:1280,height:900},{width:390,height:844},{width:320,h
   assert(await page.locator('#cfitListSearchDialog').isVisible());
   assert.equal(await page.locator('#cfitListSearchQuery').inputValue(),'推');
   await page.locator('#cfitListSearchClose').click();
+  console.log('Folder navigation PASS',viewport);
   // History entry and back should not mutate the search filters.
   await page.evaluate(()=>{state.exercises[0].history=[{id:'fixture-record',date:'2026-12-22',time:'10:00',content:'test',rpe:6}];showPage('history');openExerciseFromRecord(state.exercises[0].id,'fixture-record');});
   assert.equal(await page.locator('#detailBackLabel').innerText(),'返回訓練紀錄');
