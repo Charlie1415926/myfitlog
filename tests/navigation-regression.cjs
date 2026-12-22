@@ -114,6 +114,39 @@ const viewportCases=[{width:1280,height:900},{width:390,height:844},{width:320,h
   assert(await page.locator('#resultList').isVisible());
   assert.equal(await page.locator('#detailPanel').isVisible(),false);
   assert.equal(await page.evaluate(()=>window.__writes.length),0);
+  if(viewport.width===1280){
+   // Exercise editing and creation still open the saved item, even if the filter no longer matches it.
+   await page.evaluate(()=>{window.__owner='A';if(document.documentElement.lang==='en')document.getElementById('mf-language-switch').click()});
+   await page.waitForFunction(()=>document.documentElement.lang==='zh-Hant');
+   await page.locator('#resultList [data-id="'+id+'"]').evaluate(b=>b.click());
+   const before=await page.evaluate(()=>({id:getSelected().id,history:structuredClone(getSelected().history||[])}));
+   await page.locator('#editExercise').click();
+   await page.locator('#formName').fill('Fixture renamed exercise');
+   await page.locator('#saveExercise').click();
+   assert(await page.locator('#detailPanel').isVisible());
+   assert.deepEqual(await page.evaluate(()=>({id:getSelected().id,history:structuredClone(getSelected().history||[])})),before);
+   assert.equal(await page.evaluate(()=>getSelected().name),'Fixture renamed exercise');
+   await page.locator('#detailBack').click();
+   assert.deepEqual(await page.evaluate(()=>({...state.filters})),saved.filters);
+   await page.locator('.tab[data-page="add"]').click();
+   await page.locator('#formName').fill('Fixture new exercise');
+   await page.locator('#formRoot input[name="pm"][value="chest"]').check();
+   await page.locator('#formEquipments input[name="equipments"][value="啞鈴"]').check();
+   await page.locator('#saveExercise').click();
+   assert(await page.locator('#detailPanel').isVisible());
+   assert.equal(await page.evaluate(()=>getSelected().name),'Fixture new exercise');
+   assert.equal(await page.evaluate(()=>state.exercises.length),974);
+   // Save a workout in the isolated fixture; no calls to the actual cloud.
+   await page.locator('#detailPanel .qh-unified').click();
+   await page.keyboard.insertText('fixture workout');
+   await page.locator('#addHist').click();
+   assert.equal(await page.evaluate(()=>getSelected().history.length),1);
+   assert.equal(await page.evaluate(()=>getSelected().history[0].content),'fixture workout');
+   assert.equal(await page.evaluate(()=>window.__writes.length),3);
+   await page.locator('#detailBack').click();
+   assert.deepEqual(await page.evaluate(()=>({...state.filters})),saved.filters);
+   console.log('PASS edit save, new exercise save and workout save (mock only)');
+  }
   assert.deepEqual(errors,[],JSON.stringify({viewport,errors}));
   console.log('PASS',viewport,'layout',layout,'filters',saved,'no writes and no page errors');
   await page.close();
