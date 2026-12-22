@@ -903,7 +903,7 @@ html[data-theme=dark] :is(.cfit-folder-exercise-copy,.cfit-folder-match) strong{
 </style><style>@media(pointer:coarse){html,body{touch-action:pan-x pan-y} input:not([type=checkbox]):not([type=radio]),textarea,select,[contenteditable=true]{font-size:16px!important}.qh-scrub-overlay{touch-action:none}}
 #workoutDraftPrompt{width:min(420px,calc(100% - 32px));padding:20px}#workoutDraftPrompt .toolbar{justify-content:flex-end;flex-wrap:wrap}</style>
 <style id="cfitlog-search-page-navigation">
-/* The browser document is the only scroll container for main search.
+/* The desktop document is the only scroll container for main search.
    Keep just the brand/account and filter controls above the flowing results. */
 html[data-cfit-page="search"]{overflow-anchor:none;scroll-padding-top:var(--cfit-search-sticky-height,240px)}
 html[data-cfit-page="search"] .app{padding-top:0;padding-bottom:max(100px,calc(90px + env(safe-area-inset-bottom,0px)))}
@@ -937,20 +937,38 @@ html[data-cfit-page="search"] #resultList>.empty{grid-column:1/-1}
 }
 </style>
 <style id="cfit-mobile-workout-viewport">
-/* Keep the dock in the actually visible viewport. Disable the mobile glass
-   compositor effect that can detach fixed layers during WebKit scrolling. */
+/* Mobile: one non-scrolling viewport shell, one scrolling content pane.
+   The navigation is a sibling of that pane, not a fixed layer on the moving
+   document. Safari cannot reposition it as part of momentum scrolling.
+   Keep desktop document scrolling unchanged. */
 @media(pointer:coarse){
- html[data-cfit-mobile-viewport] .tabs{
-  left:0;right:0;margin-inline:auto;bottom:auto;
-  top:calc(var(--cfit-visual-bottom) - var(--cfit-dock-height) - 8px - env(safe-area-inset-bottom,0px));
-  transform:translate3d(0,0,0);transition:none;
+ html{height:100%;overflow:hidden;overscroll-behavior:none}
+ html body{
+  position:relative;height:100vh;height:100dvh;min-height:0;overflow:hidden;
+  overscroll-behavior:none;
+ }
+ html[data-theme] body::before,html[data-theme] body::after{position:absolute}
+ html .app{
+  position:relative;height:100%;width:100%;min-height:0;margin:0 auto;
+  overflow-x:hidden;overflow-y:auto;overscroll-behavior-y:contain;
+  -webkit-overflow-scrolling:touch;
+  padding-bottom:max(100px,calc(90px + env(safe-area-inset-bottom,0px)));
+ }
+ html[data-cfit-page="search"] .app{
+  overflow-anchor:none;scroll-padding-top:var(--cfit-search-sticky-height,240px);
+ }
+ html .tabs{
+  position:absolute;top:auto;bottom:calc(8px + env(safe-area-inset-bottom,0px));
+  left:0;right:0;margin-inline:auto;transform:none;transition:none;
   -webkit-backdrop-filter:none;backdrop-filter:none;
  }
- html[data-cfit-mobile-viewport][data-theme=dark] .tabs{background:#191a1e}
- html[data-cfit-mobile-viewport][data-theme=light] .tabs{background:#f8f7ff}
+ html[data-theme=dark] .tabs{background:#191a1e}
+ html[data-theme=light] .tabs{background:#f8f7ff}
  html[data-cfit-keyboard-open] .tabs{visibility:hidden;pointer-events:none}
- html[data-cfit-keyboard-open]{overflow-anchor:none}
- html[data-cfit-keyboard-open][data-cfit-page="detail"] .app{padding-bottom:calc(100px + var(--cfit-keyboard-inset,0px))}
+ html[data-cfit-keyboard-open] .app{
+  height:min(100%,calc(var(--cfit-visual-height) + var(--cfit-visual-top)));
+  overflow-anchor:none;
+ }
  html[data-cfit-keyboard-open] #recordEditDialog[open]{
   top:calc(var(--cfit-visual-top) + 12px);bottom:auto;margin:0 auto;
   max-height:calc(var(--cfit-visual-height) - 24px);
@@ -1212,9 +1230,9 @@ function enableFolderDragging(grid,id){
  }
  function tick(){
   const d=drag;if(!d?.active)return;
-  const h=window.visualViewport?.height||innerHeight;
+  const h=pageViewportHeight();
   const dy=d.y<78?-Math.min(17,(78-d.y)*.24):d.y>h-96?Math.min(17,(d.y-h+96)*.24):0;
-  if(dy){window.scrollBy(0,dy);position();}
+  if(dy){pageScrollBy(0,dy);position();}
   d.frame=requestAnimationFrame(tick);
  }
  function activate(){
@@ -1349,7 +1367,7 @@ function closeFolderSearch(){
  if(dlg?.open)dlg.close();folderSearch=null;
 }
 function openFolderExercise(eid,fromSearch=false){
- const origin={page:'lists',scope:currentListScope(),folderId:openListId,top:window.scrollY};
+ const origin={page:'lists',scope:currentListScope(),folderId:openListId,top:pageScrollTop()};
  if(fromSearch&&folderSearch){
   origin.folderSearch={...folderSearch};
   origin.folderSearchTop=document.getElementById('cfitListSearchResults').scrollTop;
@@ -1438,16 +1456,21 @@ function updateMobileSearchSummary(){}
 // Navigation is in-memory only: no exercise data, schema or cloud writes.
 let searchScrollTop=0,detailOrigin=null,detailEditId=null,exerciseHistoryContext=null;
 function searchResultsElement(){return document.getElementById('resultList');}
+function mobilePageScroller(){return matchMedia('(pointer:coarse)').matches?document.querySelector('.app'):null;}
+function pageScrollTop(){const pane=mobilePageScroller();return pane?pane.scrollTop:window.scrollY;}
+function pageScrollTo(x,y){const pane=mobilePageScroller();if(pane){pane.scrollLeft=x;pane.scrollTop=y;}else window.scrollTo(x,y);}
+function pageScrollBy(x,y){const pane=mobilePageScroller();if(pane){pane.scrollLeft+=x;pane.scrollTop+=y;}else window.scrollBy(x,y);}
+function pageViewportHeight(){return mobilePageScroller()?.clientHeight||window.visualViewport?.height||window.innerHeight;}
 function rememberSearchScroll(){
- if(state.page==='search')searchScrollTop=window.scrollY;
+ if(state.page==='search')searchScrollTop=pageScrollTop();
 }
 function resetSearchScroll(){
  searchScrollTop=0;
- if(state.page==='search')window.scrollTo(0,0);
+ if(state.page==='search')pageScrollTo(0,0);
 }
 function restoreSearchScroll(){
  if(state.page!=='search')return;
- window.scrollTo(0,searchScrollTop);
+ pageScrollTo(0,searchScrollTop);
 }
 // Work only on cards at the top of the viewport, never mask the 973-card grid.
 // Grid rows have increasing top/bottom offsets, so locating the first visible
@@ -1463,7 +1486,7 @@ function updateSearchResultsFade(){
  if(state.page==='search'){
   const filters=document.getElementById('searchFilters'),list=searchResultsElement();
   const fade=window.innerWidth<=600?32:40;
-  const scroll=Math.max(0,window.scrollY);
+  const scroll=Math.max(0,pageScrollTop());
   const bottom=filters.getBoundingClientRect().bottom,cut=bottom-fade+Math.min(scroll,fade),solid=cut+fade;
   const consider=(node,rect)=>{
    if(rect.bottom<=0||rect.top>=solid)return;
@@ -1504,7 +1527,8 @@ function bindSearchHeaderSize(){
  if(typeof ResizeObserver==='function'){
   const observer=new ResizeObserver(update);observer.observe(header);observer.observe(searchResultsElement());
  }
- window.addEventListener('resize',update);window.addEventListener('scroll',scheduleSearchResultsFade,{passive:true});update();
+ window.addEventListener('resize',update);window.addEventListener('scroll',scheduleSearchResultsFade,{passive:true});
+ document.querySelector('.app').addEventListener('scroll',scheduleSearchResultsFade,{passive:true});update();
 }
 function detailBackLabel(){
  const label=listT('返回','Back');
@@ -1537,7 +1561,7 @@ function returnFromExerciseDetail(){
    button?.focus({preventScroll:true});
   }
  }else{
-  window.scrollTo(0,origin.top||0);
+  pageScrollTo(0,origin.top||0);
   if(folder&&origin.folderSearch){
    const dlg=document.getElementById('cfitListSearchDialog');
    folderSearch={...origin.folderSearch};
@@ -1895,6 +1919,8 @@ function bindNativeReset(input,now,update=()=>{}){
 let recordScrollLock=null;
 function lockRecordScroll(){
  if(recordScrollLock)return;
+ const pane=mobilePageScroller();
+ if(pane){recordScrollLock={pane,x:pane.scrollLeft,y:pane.scrollTop,overflowY:pane.style.overflowY};pane.style.overflowY='hidden';return;}
  const body=document.body,root=document.documentElement;
  const props=['position','top','left','right','width','overflow'];
  recordScrollLock={x:window.scrollX,y:window.scrollY,body:Object.fromEntries(props.map(k=>[k,body.style[k]])),root:root.style.overflow};
@@ -1904,6 +1930,7 @@ function lockRecordScroll(){
 function unlockRecordScroll(){
  if(!recordScrollLock)return;
  const lock=recordScrollLock;recordScrollLock=null;
+ if(lock.pane){lock.pane.style.overflowY=lock.overflowY;lock.pane.scrollLeft=lock.x;lock.pane.scrollTop=lock.y;return;}
  Object.assign(document.body.style,lock.body);document.documentElement.style.overflow=lock.root;
  window.scrollTo(lock.x,lock.y);
 }
@@ -1972,31 +1999,27 @@ window.addEventListener('pagehide',()=>activeWorkoutDraft?.capture(false));
 window.addEventListener('pageshow',scheduleWorkoutDraft);
 window.addEventListener('focus',scheduleWorkoutDraft);
 if(matchMedia('(pointer:coarse)').matches){for(const name of ['gesturestart','gesturechange'])document.addEventListener(name,e=>e.preventDefault(),{passive:false});}
-// Mobile keyboards can shrink/pan the visual viewport without resizing the
-// layout viewport. Follow the visible bottom, and correct only genuinely
-// obscured active workout fields after the keyboard settles.
+// Only use VisualViewport to keep inputs visible while typing. The dock is
+// entirely CSS-anchored to the non-scrolling shell, independent of this API.
 function bindMobileWorkoutViewport(){
  const media=matchMedia('(pointer:coarse)'),vv=window.visualViewport;
- const root=document.documentElement,dock=document.querySelector('.tabs');
- if(!vv||!dock)return;
+ const root=document.documentElement;
+ if(!vv)return;
  let frame=0,focusTimer=0,baseline=0,lastWidth=0,keyboard=false;
  const editable=el=>el instanceof HTMLElement&&(el.isContentEditable||el.matches('textarea,input:not([type=checkbox]):not([type=radio]):not([type=button]):not([type=submit]):not([type=file]):not([type=hidden]):not([type=date]):not([type=time])'));
  const workoutInput=()=>{const el=document.activeElement;return el?.matches('.qh-v2 input[data-field]')?el:null;};
  const setVar=(name,n)=>{const value=Math.round(n*100)/100+'px';if(root.style.getPropertyValue(name)!==value)root.style.setProperty(name,value);};
  function update(){
   frame=0;
-  if(!media.matches){delete root.dataset.cfitMobileViewport;delete root.dataset.cfitKeyboardOpen;keyboard=false;baseline=0;return;}
+  if(!media.matches){delete root.dataset.cfitKeyboardOpen;keyboard=false;baseline=0;return;}
   const h=vv.height,w=vv.width,top=vv.offsetTop;
   if(!Number.isFinite(h)||h<=0)return;
   if(!lastWidth||Math.abs(w-lastWidth)>70){baseline=Math.max(h,root.clientHeight);keyboard=false;}
   lastWidth=w;
   baseline=Math.max(baseline,h,root.clientHeight);
-  keyboard=(baseline-h>100)&&(keyboard||editable(document.activeElement));
+  keyboard=(baseline-h>100)&&editable(document.activeElement);
   root.toggleAttribute('data-cfit-keyboard-open',keyboard);
-  setVar('--cfit-visual-top',top);setVar('--cfit-visual-height',h);
-  setVar('--cfit-keyboard-inset',Math.max(0,root.clientHeight-h));
-  setVar('--cfit-visual-bottom',top+h);setVar('--cfit-dock-height',dock.offsetHeight);
-  root.setAttribute('data-cfit-mobile-viewport','');
+  if(keyboard){setVar('--cfit-visual-top',top);setVar('--cfit-visual-height',h);}
  }
  function queue(){if(!frame)frame=requestAnimationFrame(update);}
  function keepFieldVisible(){
@@ -2008,17 +2031,19 @@ function bindMobileWorkoutViewport(){
   if(bottom-top<rect.height)return;
   const delta=rect.top<top?rect.top-top:rect.bottom>bottom?rect.bottom-bottom:0;
   if(Math.abs(delta)<2)return;
-  if(dialog)dialog.scrollTop+=delta;else window.scrollBy(0,delta);
+  if(dialog)dialog.scrollTop+=delta;else pageScrollBy(0,delta);
  }
  function scheduleCorrection(){if(!media.matches||!workoutInput())return;clearTimeout(focusTimer);focusTimer=setTimeout(keepFieldVisible,100);}
  function resize(){queue();scheduleCorrection();}
- vv.addEventListener('resize',resize);vv.addEventListener('scroll',queue,{passive:true});
+ vv.addEventListener('resize',resize);
+ // A viewport pan while the keyboard is open may change input visibility.
+ // Ordinary scrolling never changes dock placement or shell height.
+ vv.addEventListener('scroll',()=>{if(keyboard)queue();},{passive:true});
  window.addEventListener('resize',resize);
  window.addEventListener('pageshow',resize);media.addEventListener?.('change',resize);
  document.addEventListener('focusin',()=>{queue();scheduleCorrection();});
  document.addEventListener('focusout',queue);
  document.addEventListener('input',e=>{if(e.target===workoutInput())scheduleCorrection();});
- if(typeof ResizeObserver==='function')new ResizeObserver(queue).observe(dock);
  update();
 }
 document.addEventListener('DOMContentLoaded',bindMobileWorkoutViewport,{once:true});
@@ -2222,7 +2247,7 @@ function enableRecordDragging(root){
    renumber(d.parent);
   }
  }
- function tick(){if(!drag?.active)return;const d=drag;let dy=0;const h=window.visualViewport?.height||window.innerHeight;if(d.y<85)dy=-Math.min(18,(85-d.y)*.22);else if(d.y>h-115)dy=Math.min(18,(d.y-h+115)*.22);if(dy){window.scrollBy(0,dy);position();}d.frame=requestAnimationFrame(tick);}
+ function tick(){if(!drag?.active)return;const d=drag;let dy=0;const h=pageViewportHeight();if(d.y<85)dy=-Math.min(18,(85-d.y)*.22);else if(d.y>h-115)dy=Math.min(18,(d.y-h+115)*.22);if(dy){pageScrollBy(0,dy);position();}d.frame=requestAnimationFrame(tick);}
  function activate(){
   const d=drag;if(!d||d.active||!d.row.isConnected)return;
   d.active=true;window.getSelection()?.removeAllRanges();document.documentElement.classList.add('record-drag-active');
@@ -2314,14 +2339,14 @@ function openExerciseHistoryDialog(eid,hid,options={}){
    if(state.page!=='history'||!exerciseHistoryScopeValid(context))return;
    const row=[...document.querySelectorAll('#historyOverview .history-day-entry')].find(r=>r.dataset.eid===context.eid&&r.dataset.hid===context.hid);
    row?.querySelector('.record-open-button')?.focus({preventScroll:true});
-   window.scrollTo(0,context.overviewTop);
+   pageScrollTo(0,context.overviewTop);
   });
  }
- const context={scope:currentListScope(),eid:String(eid),hid:String(hid),overviewTop:options.overviewTop??window.scrollY};
+ const context={scope:currentListScope(),eid:String(eid),hid:String(hid),overviewTop:options.overviewTop??pageScrollTop()};
  exerciseHistoryContext=context;dlg.dataset.eid=context.eid;dlg.dataset.hid=context.hid;
  paintExerciseHistoryDialog(dlg,exercise);if(!dlg.open)dlg.showModal();
  dlg.querySelector('.exercise-history-close').focus({preventScroll:true});
- window.scrollTo(0,context.overviewTop);
+ pageScrollTo(0,context.overviewTop);
  const restore=()=>{
   if(!dlg.open||exerciseHistoryContext!==context||!exerciseHistoryScopeValid(context))return;
   if(options.dialogTop!=null){dlg.scrollTop=options.dialogTop;return;}
@@ -2713,11 +2738,11 @@ function showPage(page){
  document.querySelectorAll('.page').forEach(p=>p.classList.toggle('active',p.dataset.page===page));
  const activeTab=page==='detail'?(detailOrigin?.page||'search'):page;
  document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('active',t.dataset.page===activeTab));
- if(previous!==page)window.scrollTo(0,0);
+ if(previous!==page)pageScrollTo(0,0);
  if(page==='search')restoreSearchScroll();
  scheduleSearchResultsFade();
  if(page==='detail'){
-  detailBackLabel();renderDetail();window.scrollTo(0,0);
+  detailBackLabel();renderDetail();pageScrollTo(0,0);
   document.getElementById('detailBack').focus({preventScroll:true});
  }
  if(page==='add'&&!document.querySelector('#formRoot .card'))renderForm();
