@@ -1038,7 +1038,99 @@ async function rollbackLegacyMigration(backup){
  }finally{legacyMigrationRunning=false;if(ctx.g===generation&&user?.uid===ctx.uid){await loadSession(user);}}
 }
 
-window.CloudTraining={previewLegacyMigration,applyLegacyMigration,rollbackLegacyMigration,setAdminMode,get adminDailyMode(){return !!user&&isAdmin&&adminDaily;},get storageMode(){return !user?'guest':isAdmin?(adminDaily?'admin-daily':'admin-manage'):overlayMode?'overlay-v3':'snapshot-v2';},getPerformanceStats:metrics,get thumbnailError(){return thumbnailError;},get thumbnailReady(){return !!user&&thumbnailReady;},getGallery:id=>user?copy(thumbnailOverrides.get(id)||emptyGallery()):emptyGallery(),mutateGallery,getLists:()=>user?copy(exerciseLists):[],mutateLists,get listsReady(){return !!user&&thumbnailReady;},importBaseCatalog,onLocalSave,flushNow:flush,syncExerciseFromPublic,inspectPublicRestore,restorePersonalFromPublic,
+/* Phase 3B follow-up: already-overlay accounts can compact exact duplicates.
+ * This deliberately never changes the mode marker, public library, records,
+ * gallery/settings, lists or hidden documents. Backups stay on the owner's device.
+ */
+const overlayCleanupSchema='cfitlog-overlay-cleanup-backup-v1';
+function cleanupRawMap(documents,label){
+ if(!Array.isArray(documents))throw Error('備份缺少 '+label);
+ const rows=new Map();
+ for(const entry of documents){
+  const id=entry?.id,data=entry?.data;
+  if(typeof id!=='string'||!id||id.includes('/')||rows.has(id)||!data||Array.isArray(data)||typeof data!=='object'||!jsonDefinition(data))throw Error('資料格式無法完整備份，已停止：'+label);
+  rows.set(id,data);
+ }
+ return rows;
+}
+function cleanupExpanded(raw){return new Map([...raw].map(([id,data])=>[id,{...data,id}]));}
+function overlayCleanupPlan(base,documents){
+ const raw=cleanupRawMap(documents,'personalExercises');
+ for(const [id,row] of raw){if(!validThumbnailId(id)||(Object.hasOwn(row,'id')&&row.id!==id))throw Error('動作 ID 不一致，已停止清理');}
+ const expanded=cleanupExpanded(raw),before=overlayCatalog(base,expanded);
+ const identical=[...raw].filter(([id,row])=>base.has(id)&&!Object.hasOwn(row,'_cfitHidden')&&!Object.hasOwn(row,'history')&&!Object.hasOwn(row,'rpe')&&structurallySame(base.get(id),expanded.get(id))).map(([id])=>id);
+ const target=new Map(raw);for(const id of identical)target.delete(id);
+ if(!sameCatalog(before,overlayCatalog(base,cleanupExpanded(target))))throw Error('清理模擬後動作內容不一致');
+ const hidden=[...raw].filter(([,r])=>r._cfitHidden===true).length;
+ const custom=[...raw].filter(([id,r])=>r._cfitHidden!==true&&!base.has(id)).length;
+ return {raw,identical,target,before,summary:{publicCount:base.size,oldCount:raw.size,identical:identical.length,custom,modified:raw.size-identical.length-hidden-custom,hidden,remaining:target.size,effectiveCount:before.size}};
+}
+function cleanupContext(){
+ const ctx=migrationContext();if(!overlayMode)throw Error('目前不是共用動作庫模式');
+ return {...ctx,records:sdk.collection(sdk.db,'users',ctx.uid,'records'),settings:sdk.collection(sdk.db,'users',ctx.uid,'settings')};
+}
+async function assertCleanupBase(manifest){
+ const res=await fetch(new URL(OVERLAY_MANIFEST,import.meta.url),{credentials:'omit',cache:'no-store'});
+ if(!res.ok)throw Error('無法確認共用庫版本，清理已停止');
+ const latest=await res.json();
+ if(latest.schema!==3||latest.count!==manifest.count||!structurallySame(latest.files,manifest.files))throw Error('共用動作庫版本已更新，請重新整理並重新備份');
+}
+async function cleanupRead(ctx){
+ const [p,r,s]=await Promise.all([serverDocs(ctx.collection),serverDocs(ctx.records),serverDocs(ctx.settings)]);ctx.active();
+ const documents=snapshotDocuments(p),records=snapshotDocuments(r),settings=snapshotDocuments(s);
+ const raw=cleanupRawMap(documents,'personalExercises'),recordMap=cleanupRawMap(records,'records'),settingMap=cleanupRawMap(settings,'settings');
+ const marker=settingMap.get(migrationMarkerPath);
+ if(marker?.initialized!==true||marker.mode!==OVERLAY_MODE||settingMap.get('migration')?.done!==true)throw Error('儲存模式或訓練紀錄初始化狀態已變更');
+ return {documents,records,settings,raw,recordMap,settingMap,marker};
+}
+function cleanupValidateBackup(backup,ctx,manifest,base){
+ if(backup?.schema!==overlayCleanupSchema||backup.uid!==ctx.uid||typeof backup.createdAt!=='string'||!Number.isFinite(Date.parse(backup.createdAt))||!structurallySame(backup.baseFiles,manifest.files))throw Error('備份帳號、格式或共用庫版本不符；未修改資料');
+ const plan=overlayCleanupPlan(base,backup.documents),recordMap=cleanupRawMap(backup.records,'records'),settingMap=cleanupRawMap(backup.settings,'settings');
+ const marker=settingMap.get(migrationMarkerPath);
+ if(marker?.mode!==OVERLAY_MODE||marker.initialized!==true||settingMap.get('migration')?.done!==true)throw Error('備份的遷移狀態不符');
+ return {plan,recordMap,settingMap,marker};
+}
+function cleanupUnchanged(current,verified){
+ if(!sameCatalog(current.recordMap,verified.recordMap)||!sameCatalog(current.settingMap,verified.settingMap))throw Error('備份後訓練紀錄、圖片或清單設定已有變更，請重新備份；未覆寫其他資料');
+}
+function cleanupAllowedState(current,plan){
+ // Accept an interrupted cleanup only if the sole missing documents are
+ // exact duplicates from this same verified backup. Reject all other edits.
+ for(const [id,row] of current){if(!plan.raw.has(id)||!structurallySame(row,plan.raw.get(id)))throw Error('備份後私人動作已有變更，已停止');}
+ for(const id of plan.target.keys()){if(!current.has(id))throw Error('私人動作或隱藏標記已變更，已停止');}
+}
+async function previewOverlayCleanup(){
+ const ctx=cleanupContext(),[manifest,base,current]=await Promise.all([getOverlayManifest(),getOverlayBase(),cleanupRead(ctx)]);ctx.active();await assertCleanupBase(manifest);ctx.active();
+ const plan=overlayCleanupPlan(base,current.documents);
+ return {summary:{...plan.summary,recordDocs:current.records.length,settingDocs:current.settings.length},backup:{schema:overlayCleanupSchema,uid:ctx.uid,createdAt:new Date().toISOString(),baseFiles:manifest.files,documents:current.documents,records:current.records,settings:current.settings}};
+}
+async function applyOverlayCleanup(backup,{restore=false}={}){
+ const ctx=cleanupContext();legacyMigrationRunning=true;busy(true,restore?'正在核對並復原相同私人定義…':'正在核對並清理相同私人定義…');
+ let changed=0;
+ try{
+  const [manifest,base]=await Promise.all([getOverlayManifest(),getOverlayBase()]);ctx.active();await assertCleanupBase(manifest);
+  const verified=cleanupValidateBackup(backup,ctx,manifest,base),plan=verified.plan;
+  const initial=await cleanupRead(ctx);cleanupUnchanged(initial,verified);cleanupAllowedState(initial.raw,plan);
+  if(!sameCatalog(overlayCatalog(base,cleanupExpanded(initial.raw)),plan.before))throw Error('目前有效動作內容已變更，已停止');
+  const ids=plan.identical.filter(id=>restore?!initial.raw.has(id):initial.raw.has(id));
+  for(let i=0;i<ids.length;i+=100){
+   ctx.active();await assertCleanupBase(manifest);ctx.active();const group=ids.slice(i,i+100);
+   changed+=await sdk.runTransaction(sdk.db,async tx=>{
+    ctx.active();const marker=await tx.get(ctx.marker);if(!structurallySame(marker.data(),verified.marker))throw Error('儲存模式已變更，已停止');
+    const current=await readTxDocs(tx,ctx,group);ctx.active();
+    for(const [id,row] of current){if(!structurallySame(row,plan.raw.get(id)))throw Error('其他裝置已修改動作，已停止清理；不會覆寫');}
+    let n=0;for(const id of group){if(restore&&!current.has(id)){tx.set(ctx.doc(id),plan.raw.get(id));n++;}else if(!restore&&current.has(id)){tx.delete(ctx.doc(id));n++;}}
+    return n;
+   });
+  }
+  await assertCleanupBase(manifest);ctx.active();const final=await cleanupRead(ctx);cleanupUnchanged(final,verified);
+  if(!sameCatalog(final.raw,restore?plan.raw:plan.target)||!sameCatalog(overlayCatalog(base,cleanupExpanded(final.raw)),plan.before))throw Error('完成後核對不一致，請保留備份；未覆寫其他資料');
+  return {...plan.summary,removed:restore?0:changed,restored:restore?changed:0,actualRemaining:final.raw.size,recordDocs:final.records.length,settingDocs:final.settings.length};
+ }catch(e){if(changed)throw Error('已有 '+changed+' 份相同定義完成'+(restore?'復原':'清理')+'；請保留備份並重新核對。'+errorText(e));throw e;}
+ finally{legacyMigrationRunning=false;if(ctx.g===generation&&user?.uid===ctx.uid)await loadSession(user);}
+}
+
+window.CloudTraining={previewLegacyMigration,applyLegacyMigration,rollbackLegacyMigration,previewOverlayCleanup,applyOverlayCleanup,setAdminMode,get adminDailyMode(){return !!user&&isAdmin&&adminDaily;},get storageMode(){return !user?'guest':isAdmin?(adminDaily?'admin-daily':'admin-manage'):overlayMode?'overlay-v3':'snapshot-v2';},getPerformanceStats:metrics,get thumbnailError(){return thumbnailError;},get thumbnailReady(){return !!user&&thumbnailReady;},getGallery:id=>user?copy(thumbnailOverrides.get(id)||emptyGallery()):emptyGallery(),mutateGallery,getLists:()=>user?copy(exerciseLists):[],mutateLists,get listsReady(){return !!user&&thumbnailReady;},importBaseCatalog,onLocalSave,flushNow:flush,syncExerciseFromPublic,inspectPublicRestore,restorePersonalFromPublic,
  get hasUser(){return !!user;},get isAdmin(){return isAdmin;},get configured(){return configured;},get favoriteScope(){return user?.uid||null;},
  get ready(){return isReady();},get recovery(){return Boolean(user&&isAdmin&&!catalogReady&&recovery.size);}
 };

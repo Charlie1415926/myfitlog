@@ -2069,44 +2069,47 @@ function renderMigrationPanel(){
  const overlay=api.storageMode==='overlay-v3';
  const label=(id,zh,en)=>{const elem=document.querySelector('#'+id);if(elem)elem.textContent=migrationT(zh,en);};
  label('legacyMigrationTitle','動作庫儲存最佳化','Catalog storage optimization');
- label('legacyMigrationNote',overlay?'目前使用共用動作庫及私人差異。若剛完成舊會員遷移，且尚未修改動作，可使用原遷移備份復原（須為相同共用庫版本）。':'將完全相同的個人動作改用共用庫，保留私人修改、自建動作、隱藏狀態及原動作 ID。請先關閉其他裝置的 CFitLog，下載專用備份，再選取備份執行。訓練紀錄、清單及圖片不會修改。',overlay?'Your account uses the shared catalog and private differences. Restore the original migration backup only before editing exercises, using the same catalog version.':'Use shared definitions for identical exercises, preserving personal edits, custom exercises, hidden items and IDs. Close CFitLog on other devices, download the migration backup, then select it to migrate. Workouts, lists and images are untouched.');
- label('legacyMigrationPreview','比對並下載遷移備份','Compare and download backup');
- label('legacyMigrationApply','選擇備份並執行遷移','Select backup and migrate');
- label('legacyMigrationRollback','使用遷移備份復原','Restore snapshot backup');
- document.querySelector('#legacyMigrationPreview').hidden=overlay;
- document.querySelector('#legacyMigrationApply').hidden=overlay;
+ label('legacyMigrationNote',overlay?'比對與共用動作庫完全相同的私人定義，下載包含私人動作、訓練紀錄、自建清單及圖片設定的專用備份。只移除相同定義，所有私人修改、動作 ID、隱藏狀態、紀錄、清單和圖片均保留。請先關閉其他裝置的 CFitLog。備份僅儲存在自己的裝置。':'將完全相同的個人動作改用共用庫，保留私人修改、自建動作、隱藏狀態及原動作 ID。請先關閉其他裝置的 CFitLog，下載專用備份，再選取備份執行。訓練紀錄、清單及圖片不會修改。',overlay?'Compare exact duplicates against the shared catalog and download a local backup of private exercises, workouts, lists and image settings. Only identical definitions are removed. Personal edits, IDs, hidden items, workouts, lists and images are preserved. Close CFitLog on other devices first. The backup stays on your device.':'Use shared definitions for identical exercises, preserving personal edits, custom exercises, hidden items and IDs. Close CFitLog on other devices, download the migration backup, then select it to migrate. Workouts, lists and images are untouched.');
+ label('legacyMigrationPreview',overlay?'比對並下載清理備份':'比對並下載遷移備份',overlay?'Compare and download cleanup backup':'Compare and download backup');
+ label('legacyMigrationApply',overlay?'選擇備份並清理重複資料':'選擇備份並執行遷移',overlay?'Select backup and remove duplicates':'Select backup and migrate');
+ label('legacyMigrationRollback','使用備份復原','Restore from backup');
+ document.querySelector('#legacyMigrationPreview').hidden=false;
+ document.querySelector('#legacyMigrationApply').hidden=false;
  document.querySelector('#legacyMigrationRollback').hidden=!overlay;
 }
 function bindLegacyMigration(){
  const preview=document.querySelector('#legacyMigrationPreview'),apply=document.querySelector('#legacyMigrationApply'),rollback=document.querySelector('#legacyMigrationRollback'),file=document.querySelector('#legacyMigrationFile'),result=document.querySelector('#legacyMigrationResult');
  let operation='',working=false;
  const lock=value=>{working=value;for(const b of [preview,apply,rollback])b.disabled=value;};
- const summary=s=>migrationT('原私人動作：'+s.oldCount+'｜完全相同：'+s.identical+'｜私人修改：'+s.modified+'｜自建：'+s.custom+'｜隱藏：'+s.hidden+'｜預計剩餘私人文件：'+s.remaining,'Original: '+s.oldCount+' | identical: '+s.identical+' | edited: '+s.modified+' | custom: '+s.custom+' | hidden: '+s.hidden+' | expected private docs: '+s.remaining);
+ const summary=s=>migrationT('原私人文件：'+s.oldCount+'｜完全相同：'+s.identical+'｜私人修改：'+s.modified+'｜自建：'+s.custom+'｜隱藏：'+s.hidden+'｜預計剩餘私人文件：'+s.remaining,'Original private docs: '+s.oldCount+' | identical: '+s.identical+' | edited: '+s.modified+' | custom: '+s.custom+' | hidden: '+s.hidden+' | expected private docs: '+s.remaining)+(s.effectiveCount===undefined?'':migrationT('\n有效動作：'+s.effectiveCount+'｜紀錄文件：'+s.recordDocs+'｜設定文件：'+s.settingDocs,'\nEffective exercises: '+s.effectiveCount+' | workout docs: '+s.recordDocs+' | settings docs: '+s.settingDocs));
  preview.onclick=async()=>{
   if(working)return;lock(true);result.textContent=migrationT('正在核對，尚未修改資料…','Comparing without changing data…');
-  const owner=window.CloudTraining?.favoriteScope;
-  try{const data=await window.CloudTraining.previewLegacyMigration();if(window.CloudTraining?.favoriteScope!==owner)throw Error('帳號已變更');
-   download('CFitLog-catalog-migration-'+data.backup.createdAt.slice(0,10)+'.json',JSON.stringify(data.backup,null,2));
-   result.textContent=summary(data.summary)+'\n'+migrationT('備份已準備下載。請確認檔案已存妥，再選擇備份執行。','Backup prepared for download. Save it and select the file to migrate.');
+  const api=window.CloudTraining,owner=api?.favoriteScope,overlay=api?.storageMode==='overlay-v3';
+  try{const data=overlay?await api.previewOverlayCleanup():await api.previewLegacyMigration();if(window.CloudTraining?.favoriteScope!==owner)throw Error('帳號已變更');
+   download('CFitLog-catalog-'+(overlay?'cleanup':'migration')+'-'+data.backup.createdAt.replace(/[:.]/g,'-')+'.json',JSON.stringify(data.backup,null,2));
+   result.textContent=summary(data.summary)+'\n'+(data.summary.identical===0&&overlay?migrationT('沒有需要清理的重複文件。','No duplicate documents need cleanup.'):migrationT('備份已準備下載。請確認檔案已存妥，再選擇備份執行。','Backup prepared for download. Save it and select the file to continue.'));
   }catch(e){if(window.CloudTraining?.favoriteScope===owner)result.textContent=e.message;}finally{lock(false);}
  };
  apply.onclick=()=>{if(!working){operation='apply';file.click();}};
  rollback.onclick=()=>{if(!working){operation='rollback';file.click();}};
  file.onchange=async()=>{
   const selected=file.files[0];file.value='';if(!selected||working)return;
-  const mode=operation,owner=window.CloudTraining?.favoriteScope;lock(true);
+  const mode=operation,api=window.CloudTraining,owner=api?.favoriteScope;lock(true);
   try{
    const data=JSON.parse(await selected.text());
    if(window.CloudTraining?.favoriteScope!==owner)throw Error('帳號已變更');
-   if(!confirm(mode==='apply'?migrationT('已儲存備份並關閉其他裝置的 CFitLog？確定遷移動作庫？相同的私人動作定義會移除，原訓練紀錄、清單、圖片不會修改。','Have you saved the backup and closed CFitLog on other devices? Migrate identical definitions? Workouts, lists and images are unchanged.'):migrationT('已關閉其他裝置的 CFitLog？確定依備份復原原動作庫？若遷移後有動作修改，將拒絕復原。','Close CFitLog on other devices. Restore the original catalog? Changes since migration will block rollback.')))return;
+   const cleanup=data?.schema==='cfitlog-overlay-cleanup-backup-v1';
+   if(mode==='apply'&&((api.storageMode==='overlay-v3')!==cleanup))throw Error(migrationT('備份類型與目前儲存模式不符','Backup type does not match storage mode'));
+   if(!confirm(mode==='apply'?(cleanup?migrationT('已儲存備份並關閉其他裝置的 CFitLog？只清理與共用庫完全相同的私人定義，訓練紀錄、清單和圖片保持不變。','Saved the backup and closed CFitLog on other devices? Remove only exact duplicates; workouts, lists and images are unchanged.'):migrationT('已儲存備份並關閉其他裝置的 CFitLog？確定遷移動作庫？相同的私人動作定義會移除，原訓練紀錄、清單、圖片不會修改。','Have you saved the backup and closed CFitLog on other devices? Migrate identical definitions? Workouts, lists and images are unchanged.')):migrationT('已關閉其他裝置的 CFitLog？確定依備份復原？若備份後資料或共用庫版本不符，將停止復原，以免覆寫。','Close CFitLog on other devices. Restore from backup? Changes or a different catalog version will block restoration to prevent overwriting.')))return;
    result.textContent=migrationT('正在核對，請不要離開頁面…','Verifying; keep this page open…');
-   const done=mode==='apply'?await window.CloudTraining.applyLegacyMigration(data):await window.CloudTraining.rollbackLegacyMigration(data);
+   const done=cleanup?await api.applyOverlayCleanup(data,{restore:mode==='rollback'}):mode==='apply'?await api.applyLegacyMigration(data):await api.rollbackLegacyMigration(data);
    if(window.CloudTraining?.favoriteScope!==owner)return;
    result.textContent=mode==='apply'?summary(done)+'\n'+migrationT('實際移除相同定義：'+done.removed+'；剩餘私人文件：'+done.actualRemaining,'Removed duplicates: '+done.removed+'; remaining documents: '+done.actualRemaining):migrationT('已復原 '+done.restored+' 個私人動作','Restored '+done.restored+' private exercises');
    renderMigrationPanel();
   }catch(e){if(window.CloudTraining?.favoriteScope===owner)result.textContent=e.message;}finally{lock(false);}
  };
 }
+
 async function openCatalogRestore(){
  const api=window.CloudTraining;
  if(!api?.hasUser||api.isAdmin)return toast('此功能僅供一般會員還原自己的動作庫');
@@ -2430,7 +2433,7 @@ document.querySelector('#restorePublicCatalog').onclick=openCatalogRestore;
 document.querySelector('#cancelCatalogRestore').onclick=()=>document.querySelector('#restoreCatalogDialog').close();
 document.querySelector('#confirmCatalogRestore').onclick=submitCatalogRestore;
 renderAll()});
-</script><script type="module" src="cloud-sync-fedb-v1.js?v=20261222-photo-fix1"></script><script id="cfitlog-startup-watchdog">(function(){
+</script><script type="module" src="cloud-sync-fedb-v1.js?v=20261222-overlay-cleanup1"></script><script id="cfitlog-startup-watchdog">(function(){
 const status=document.getElementById('cloudStatus'),button=document.getElementById('googleLogin');
 if(!status||!button)return;
 setTimeout(()=>{if(window.CloudTraining)return;
