@@ -1429,64 +1429,105 @@ async function compressPrivateThumbnail(file){
   if(!image.naturalWidth||!image.naturalHeight)throw Error(t('無法解碼圖片','Unable to decode image'));
   const canvas=document.createElement('canvas'),ratio=Math.min(1,1200/Math.max(image.naturalWidth,image.naturalHeight));
   canvas.width=Math.max(1,Math.round(image.naturalWidth*ratio));canvas.height=Math.max(1,Math.round(image.naturalHeight*ratio));
-  const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(image,0,0,canvas.width,canvas.height);
+  const ctx=canvas.getContext('2d');ctx.drawImage(image,0,0,canvas.width,canvas.height);
+  // Preserve the source aspect ratio and alpha channel; never paint a white matte.
   // Keep ten compressed uploads below the existing Firestore document budget.
-  const mime=canvas.toDataURL('image/webp',.5).startsWith('data:image/webp;')?'image/webp':'image/jpeg';
+  let mime='image/webp';
+  if(!canvas.toDataURL(mime,.5).startsWith('data:image/webp;')){
+   // Some mobile browsers can decode WebP but cannot encode it. PNG preserves
+   // real transparency in that case; JPEG is smaller for opaque phone photos.
+   const pixels=ctx.getImageData(0,0,canvas.width,canvas.height).data;
+   let hasAlpha=false;for(let i=3;i<pixels.length;i+=4){if(pixels[i]!==255){hasAlpha=true;break;}}
+   mime=hasAlpha?'image/png':'image/jpeg';
+  }
   for(let attempt=0;attempt<8;attempt++){
-   for(const q of [.88,.76,.64,.52,.4,.28]){const v=canvas.toDataURL(mime,q);if(v.startsWith('data:'+mime+';base64,')&&v.length<=90000)return v;}
+   for(const q of (mime==='image/png'?[1]:[.88,.76,.64,.52,.4,.28])){const v=canvas.toDataURL(mime,q);if(v.startsWith('data:'+mime+';base64,')&&v.length<=90000)return v;}
    const tmp=document.createElement('canvas');tmp.width=Math.max(1,Math.round(canvas.width*.78));tmp.height=Math.max(1,Math.round(canvas.height*.78));tmp.getContext('2d').drawImage(canvas,0,0,tmp.width,tmp.height);
    canvas.width=tmp.width;canvas.height=tmp.height;canvas.getContext('2d').drawImage(tmp,0,0);
   }
   throw Error(t('圖片無法壓縮，請選擇其他照片','Unable to compress image; choose another photo'));
  }finally{URL.revokeObjectURL(objectUrl);}
 }
-const galleryPreview=new Map();
+const galleryPreview=new Map(),galleryOperations=new Map();
 function renderThumbnailEditor(e,p){
  const head=p.querySelector('.exercise-head');if(!head)return;
- const wrap=document.createElement('div');wrap.className='section';wrap.style.margin='12px 0';
+ const wrap=document.createElement('div');wrap.className='section';wrap.dataset.exerciseGallery=e.id;wrap.style.margin='12px 0';
  const en=document.documentElement.lang==='en',t=(zh,eng)=>en?eng:zh,cloud=window.CloudTraining;
+ const owner=cloud?.favoriteScope||'',key=JSON.stringify([owner,e.id]);
  const g=galleryFor(e),items=g.images.filter(x=>!x.fallback||x.id===g.cover?.id);
- let selected=items.find(x=>x.id===galleryPreview.get(e.id))||g.cover||items[0];
+ let selected=items.find(x=>x.id===galleryPreview.get(key))||g.cover||items[0];
  const title=document.createElement('h3');title.textContent=t('動作圖片','Exercise images');wrap.append(title);
- const note=document.createElement('div');note.className='muted';
+ const note=document.createElement('div');note.className='muted';note.dataset.galleryNote='';note.setAttribute('role','status');note.setAttribute('aria-live','polite');
  const bar=document.createElement('div');bar.className='toolbar';
- const preview=document.createElement('img');preview.alt=e.name;preview.referrerPolicy='no-referrer';preview.style.cssText='display:block;width:min(100%,500px);max-height:340px;object-fit:contain;background:#fff;border-radius:8px;margin-bottom:8px';
+ const preview=document.createElement('img');preview.alt=e.name;preview.referrerPolicy='no-referrer';preview.style.cssText='display:block;width:min(100%,500px);max-height:340px;object-fit:contain;background:transparent;border-radius:8px;margin-bottom:8px';
  const strip=document.createElement('div');strip.style.cssText='display:flex;gap:8px;overflow-x:auto;padding:4px 0 8px';
  const actions=document.createElement('div');actions.className='toolbar';
  const file=document.createElement('input');file.type='file';file.accept='image/*,.heic,.heif';file.hidden=true;
  const ready=!!cloud?.thumbnailReady&&systemGalleryReady;
- let busy=false;
+ const busy=galleryOperations.has(key);
  function button(parent,label,fn,disabled=false){const b=document.createElement('button');b.type='button';b.className='btn small';b.textContent=label;b.disabled=disabled;b.onclick=fn;parent.append(b);return b;}
- async function save(op){if(busy)return;busy=true;try{await cloud.mutateGallery(e.id,op);}catch(err){note.textContent=err.message||String(err);}finally{busy=false;}}
+ function activeOwner(){return !!owner&&cloud?.hasUser&&cloud.favoriteScope===owner;}
+ function redraw(message){
+  // A cloud snapshot can replace this editor while the photo is being decoded.
+  // Refresh the currently mounted gallery, not the detached file-input closure.
+  if(!activeOwner()||getSelected()?.id!==e.id)return;
+  const panel=document.querySelector('#detailPanel');if(!panel||panel.hidden)return;
+  renderThumbnailEditor(getSelected(),panel);
+  if(message){const current=panel.querySelector('[data-gallery-note]');if(current)current.textContent=message;}
+ }
+ async function save(op,source){
+  if(!activeOwner()||galleryOperations.has(key))return;
+  galleryOperations.set(key,source?'compressing':'saving');redraw();
+  let error='';
+  try{
+   if(source){op.url=await compressPrivateThumbnail(source);if(!activeOwner())throw Error(t('帳號已變更，請重新選擇圖片','Account changed; select the photo again'));galleryOperations.set(key,'saving');redraw();}
+   await cloud.mutateGallery(e.id,op);
+   if(!activeOwner())return;
+   if(op.type==='add'){galleryPreview.set(key,'personal:'+op.id);toast(t('圖片已新增','Image added'));}
+   else if(op.type==='restore')galleryPreview.delete(key);
+   else if(op.type==='delete'&&galleryPreview.get(key)==='personal:'+op.id)galleryPreview.delete(key);
+   else if(op.type==='deleteSystem'&&galleryPreview.get(key)===op.id)galleryPreview.delete(key);
+  }catch(err){error=err?.message||String(err);if(activeOwner())toast(error);}
+  finally{galleryOperations.delete(key);redraw(error);}
+ }
  function paint(){
-  preview.hidden=true;preview.style.display='none';preview.onload=null;preview.onerror=null;if(selected?.url){preview.onload=()=>{preview.hidden=false;preview.style.display='block';};preview.onerror=()=>{preview.hidden=true;preview.style.display='none';};preview.src=selected.url;if(preview.complete&&preview.naturalWidth>0)preview.onload();}else preview.removeAttribute('src');
+  preview.hidden=true;preview.style.display='none';preview.onload=null;preview.onerror=null;
+  if(selected?.url){
+   const url=selected.url;preview.onload=()=>{if(preview.getAttribute('src')===url){preview.hidden=false;preview.style.display='block';}};
+   preview.onerror=()=>{preview.hidden=true;preview.style.display='none';};preview.src=url;
+   if(preview.complete&&preview.naturalWidth>0)preview.onload();
+  }else preview.removeAttribute('src');
   strip.replaceChildren();strip.style.display=items.length?'flex':'none';actions.replaceChildren();
   for(const item of items){
-   const b=button(strip,'',()=>{selected=item;galleryPreview.set(e.id,item.id);paint();});
+   const b=button(strip,'',()=>{selected=item;galleryPreview.set(key,item.id);paint();});
    b.style.cssText='flex:0 0 88px;padding:4px;display:grid;gap:3px;white-space:normal;'+(item.id===selected?.id?'outline:2px solid currentColor;':'');
-   const img=document.createElement('img');img.src=item.url;img.loading='lazy';img.referrerPolicy='no-referrer';img.alt=item.label;img.style.cssText='width:78px;height:62px;object-fit:contain;background:white;border-radius:4px';img.onerror=()=>{b.style.display='none';};if(img.complete&&!img.naturalWidth)b.style.display='none';b.append(img);
+   const img=document.createElement('img');img.loading='eager';img.referrerPolicy='no-referrer';img.alt=item.label;img.style.cssText='width:78px;height:62px;object-fit:contain;background:transparent;border-radius:4px';
+   // Register listeners before assigning src. A yet-undecoded image is not a
+   // failed image (particularly on mobile Safari); never hide it on complete alone.
+   img.onload=()=>{b.style.display='grid';};img.onerror=()=>{b.style.display='none';};b.append(img);img.src=item.url;
    const label=document.createElement('span');label.textContent=(item.id===g.cover?.id?'★ ':'')+item.label;b.append(label);
   }
   if(cloud?.hasUser&&selected){
-   button(actions,t('設為封面','Set cover'),()=>save({type:'cover',cover:selected.id}),!ready||selected.id===g.cover?.id);
-   if(selected.private){const id=selected.id.slice(9);button(actions,'←',()=>save({type:'move',id,delta:-1}),!ready);button(actions,'→',()=>save({type:'move',id,delta:1}),!ready);button(actions,t('刪除圖片','Delete image'),()=>{if(confirm(t('刪除這張個人圖片？','Delete this image?')))save({type:'delete',id});},!ready);}
-   else{button(actions,t('刪除圖片','Delete image'),()=>{if(confirm(t('只在自己的帳號刪除這張預設圖片？可用恢復預設封面還原。','Hide this default image in your account? You can restore it later.')))save({type:'deleteSystem',id:selected.id});},!ready);}
+   button(actions,t('設為封面','Set cover'),()=>save({type:'cover',cover:selected.id}),busy||!ready||selected.id===g.cover?.id);
+   if(selected.private){const id=selected.id.slice(9);button(actions,'←',()=>save({type:'move',id,delta:-1}),busy||!ready);button(actions,'→',()=>save({type:'move',id,delta:1}),busy||!ready);button(actions,t('刪除圖片','Delete image'),()=>{if(confirm(t('刪除這張個人圖片？','Delete this image?')))save({type:'delete',id});},busy||!ready);}
+   else{button(actions,t('刪除圖片','Delete image'),()=>{if(confirm(t('只在自己的帳號刪除這張預設圖片？可用恢復預設封面還原。','Hide this default image in your account? You can restore it later.')))save({type:'deleteSystem',id:selected.id});},busy||!ready);}
   }
  }
  wrap.append(preview,strip,actions,note,bar,file);
  if(cloud?.hasUser){
-  note.textContent=ready?t('圖片'+items.length+'/10  (自行新增圖片僅自己可見)','Images '+items.length+'/10  (Custom images are visible only to you)'):cloud.thumbnailError||(systemGalleryError?t('預設圖片資訊讀取失敗，請重新載入網頁。','Default image list unavailable. Reload the page.'):t('正在讀取圖片設定與預設圖片資訊…','Loading private and default images…'));
+  const phase=galleryOperations.get(key);
+  note.textContent=phase==='compressing'?t('正在壓縮照片…','Compressing photo…'):phase==='saving'?t('正在儲存圖片…','Saving image…'):ready?t('圖片'+items.length+'/10  (自行新增圖片僅自己可見)','Images '+items.length+'/10  (Custom images are visible only to you)'):cloud.thumbnailError||(systemGalleryError?t('預設圖片資訊讀取失敗，請重新載入網頁。','Default image list unavailable. Reload the page.'):t('正在讀取圖片設定與預設圖片資訊…','Loading private and default images…'));
   const add=url=>save({type:'add',id:crypto.randomUUID(),url});
-  button(bar,t('新增圖片','Add image'),()=>file.click(),!ready||items.length>=10);
-  file.onchange=async()=>{const source=file.files[0],owner=cloud?.favoriteScope;if(!source||!owner||busy)return;busy=true;note.textContent=t('正在壓縮照片…','Compressing photo…');try{const url=await compressPrivateThumbnail(source);if(cloud.favoriteScope!==owner||!cloud.hasUser)throw Error(t('帳號已變更，請重新選擇圖片','Account changed; select the photo again'));await cloud.mutateGallery(e.id,{type:'add',id:crypto.randomUUID(),url});toast(t('圖片已新增','Image added'));}catch(err){note.textContent=err.message;toast(err.message);}finally{busy=false;file.value='';}};
-  button(bar,t('圖片網址','Image URL'),()=>{const v=prompt(t('貼上 HTTPS 圖片網址','Enter HTTPS image URL'));if(v?.trim())add(v.trim());},!ready||items.length>=10);
+  button(bar,t('新增圖片','Add image'),()=>file.click(),busy||!ready||items.length>=10);
+  file.onchange=()=>{const source=file.files[0];file.value='';if(source)save({type:'add',id:crypto.randomUUID()},source);};
+  button(bar,t('圖片網址','Image URL'),()=>{const v=prompt(t('貼上 HTTPS 圖片網址','Enter HTTPS image URL'));if(v?.trim())add(v.trim());},busy||!ready||items.length>=10);
   button(bar,t('恢復預設封面','Restore default images'),()=>{
    const needed=Math.max(0,g.personal.images.length+g.defaults.length-10);
    if(needed){note.textContent=t('請先刪除 '+needed+' 張圖片，預留 '+g.defaults.length+' 張預設圖片所需容量，再恢復預設封面。','Free '+needed+' image slots before restoring '+g.defaults.length+' default images.');return;}
-   galleryPreview.delete(e.id);save({type:'restore'});
-  },!ready||(!g.personal.cover&&!(g.personal.hiddenSystem||[]).length&&g.system.length===g.defaults.length));
+   save({type:'restore'});
+  },busy||!ready||(!g.personal.cover&&!(g.personal.hiddenSystem||[]).length&&g.system.length===g.defaults.length));
  }
- paint();head.after(wrap);if(!cloud?.hasUser&&!items.length)wrap.hidden=true;
+ paint();const previous=p.querySelector('[data-exercise-gallery]');if(previous)previous.replaceWith(wrap);else head.after(wrap);if(!cloud?.hasUser&&!items.length)wrap.hidden=true;
 }
 
 function renderDetail(){const e=getSelected(),p=document.querySelector('#detailPanel');if(!e){p.replaceChildren();p.hidden=true;return}p.hidden=false;const hist=[...(e.history||[])].sort(compareHistory);p.innerHTML=`<div class="card"><div class="exercise-head"><div><div class="crumb">${esc(muscleLabels(simplifyMuscleIds(e.primaryMuscles)).join("、")||e.detail||"未設定肌群")}</div><h2>${esc(e.name)}</h2><div class="muted">器材：${esc(equipmentsOf(e).join("、"))}</div></div><div class="toolbar" style="justify-content:flex-end"><button class="btn small" id="editExercise">編輯資料</button>${window.CloudTraining?.configured && window.CloudTraining?.hasUser && !window.CloudTraining?.isAdmin ? '<button class="btn small" id="syncPublicExercise">同步公用動作庫</button><span id="syncPublicResult" role="status" aria-live="polite"></span>' : ''}</div></div><div class="detail-grid"><div class="detail-main"><div class="section"><h3>主要訓練部位</h3><div class="badges">${(e.primary||'未設定').split(/[、,，]/).filter(Boolean).map(x=>`<span class="badge primary">${esc(x.trim())}</span>`).join('')}</div><h3 style="margin-top:16px">次要訓練部位</h3><div class="badges">${(e.secondary||'未設定').split(/[、,，]/).filter(Boolean).map(x=>`<span class="badge secondary">${esc(x.trim())}</span>`).join('')}</div></div><div class="section description-section"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><h3>動作說明</h3></div><div id="descRead" class="pre">${fedbDescription(e)}</div></div></div><div class="detail-side"><div class="section model-section"><h3>肌群模型</h3>
@@ -2389,7 +2430,7 @@ document.querySelector('#restorePublicCatalog').onclick=openCatalogRestore;
 document.querySelector('#cancelCatalogRestore').onclick=()=>document.querySelector('#restoreCatalogDialog').close();
 document.querySelector('#confirmCatalogRestore').onclick=submitCatalogRestore;
 renderAll()});
-</script><script type="module" src="cloud-sync-fedb-v1.js?v=20261221-phase3b1"></script><script id="cfitlog-startup-watchdog">(function(){
+</script><script type="module" src="cloud-sync-fedb-v1.js?v=20261222-photo-fix1"></script><script id="cfitlog-startup-watchdog">(function(){
 const status=document.getElementById('cloudStatus'),button=document.getElementById('googleLogin');
 if(!status||!button)return;
 setTimeout(()=>{if(window.CloudTraining)return;
