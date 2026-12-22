@@ -1,0 +1,120 @@
+const {chromium}=require('playwright'), fs=require('fs'), http=require('http'), assert=require('node:assert/strict'), path=require('path');
+const catalog=JSON.parse(fs.readFileSync('assets/catalog-storage-v3.json')).files.flatMap(f=>JSON.parse(fs.readFileSync(f)));
+assert.equal(catalog.length,973);
+const first=catalog[0];
+const source=fs.readFileSync('index.html','utf8').replace(/\{%[^%]*%\}/g,'').replace(/<script[^>]+src="(?:firebase-config\.js|cloud-sync-fedb-v1\.js[^"]*)"[^>]*><\/script>/g,'');
+const stub=`<script>window.__owner='A';window.__loggedIn=true;window.__writes=[];window.__galleries={};window.__lists=[{id:'fixture-list',name:'Fixture',icon:'brand',exerciseIds:[]}];window.FIREBASE_CONFIG={projectId:'mock'};window.CloudTraining={configured:true,ready:true,get hasUser(){return window.__loggedIn},thumbnailReady:true,listsReady:true,get favoriteScope(){return window.__loggedIn?window.__owner:null},getGallery:id=>structuredClone(window.__galleries[id]||{images:[],cover:'',hiddenSystem:[]}),getLists:()=>window.__loggedIn?structuredClone(window.__lists):[],onLocalSave:hint=>{window.__writes.push(hint);return true},flushNow:()=>Promise.resolve(),get storageMode(){return 'overlay-v3'},getPerformanceStats:()=>({}),getMigrationStatus:()=>({})};</script>`;
+const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aZ1sAAAAASUVORK5CYII=','base64');
+const server=http.createServer((req,res)=>{
+ const p=new URL(req.url,'http://localhost').pathname;
+ if(p==='/'){res.setHeader('content-type','text/html; charset=utf-8');res.end(source.replace('</head>',stub+'</head>'));return;}
+ if(p==='/assets/exercise-ai/manifest.json'){res.setHeader('content-type','application/json');res.end(JSON.stringify(catalog.flatMap(e=>[e.id+'-start',e.id+'-end'])));return;}
+ if(/\.(png|webp|svg)$/.test(p)){res.setHeader('content-type','image/png');res.end(png);return;}
+ if(p.startsWith('/assets/')&&p.endsWith('.js')&&fs.existsSync('.'+p)){res.setHeader('content-type','text/javascript; charset=utf-8');res.end(fs.readFileSync('.'+p));return;}
+ res.setHeader('content-type','application/json');res.end('{}');
+});
+const viewportCases=[{width:1280,height:900},{width:390,height:844},{width:320,height:568},{width:844,height:390}];
+(async()=>{
+ await new Promise(r=>server.listen(0,'127.0.0.1',r));
+ const browser=await chromium.launch({headless:true,args:['--no-sandbox']});
+ try{
+ for(const viewport of viewportCases){
+  const mobile=viewport.width<950;
+  const page=await browser.newPage({viewport,isMobile:mobile,hasTouch:mobile,deviceScaleFactor:1});
+  const errors=[];page.on('pageerror',e=>errors.push(e.message));await page.route('**/*',r=>r.request().url().startsWith('http://127.0.0.1:')?r.continue():r.abort());
+  await page.goto('http://127.0.0.1:'+server.address().port);
+  await page.evaluate(items=>{StrengthApp.replaceExercises(items);window.__lists[0].exerciseIds=state.exercises.slice(0,120).map(e=>e.id)},catalog);
+  await page.waitForFunction(()=>document.querySelectorAll('#resultList .result').length===973&&systemGalleryReady);
+  const layout=await page.evaluate(()=>{const root=document.scrollingElement, list=document.getElementById('resultList');return {rootHeight:root.scrollHeight,rootClient:root.clientHeight,listHeight:list.clientHeight,listScroll:list.scrollHeight,bodyOverflow:getComputedStyle(document.body).overflow,listOverflow:getComputedStyle(list).overflowY,header:document.querySelector('.topbar').getBoundingClientRect().top,filter:document.querySelector('.filter-row').getBoundingClientRect().top,nav:document.querySelector('.tabs').getBoundingClientRect().top,resultBottom:list.getBoundingClientRect().bottom,rootWidth:root.scrollWidth,clientWidth:root.clientWidth}});
+  assert.equal(layout.rootHeight,layout.rootClient,JSON.stringify({viewport,layout}));
+  assert.equal(layout.rootWidth,layout.clientWidth,JSON.stringify({viewport,layout}));
+  assert(layout.listHeight>=60,JSON.stringify({viewport,layout}));
+  assert(layout.listScroll>layout.listHeight);
+  assert(layout.resultBottom<=layout.nav+1,JSON.stringify({viewport,layout}));
+  // Test real scrolling and header immobility.
+  await page.locator('#resultList').evaluate(el=>el.scrollTop=2200);
+  const actual=await page.evaluate(()=>({top:document.getElementById('resultList').scrollTop,header:document.querySelector('.topbar').getBoundingClientRect().top,filter:document.querySelector('.filter-row').getBoundingClientRect().top}));
+  assert(actual.top>0);assert.equal(actual.header,layout.header);assert.equal(actual.filter,layout.filter);
+  const firstVisible=()=>page.evaluate(()=>{const root=document.getElementById('resultList'),b=root.getBoundingClientRect();return [...root.querySelectorAll('.result')].find(e=>{const r=e.getBoundingClientRect();return r.top>=b.top-1&&r.top<b.bottom-12;})?.dataset.id||[...root.querySelectorAll('.result')].find(e=>{const r=e.getBoundingClientRect();return r.bottom>b.top+12&&r.top<b.bottom-12;})?.dataset.id});
+  let id=await firstVisible();assert(id);
+  await page.locator('#resultList [data-id="'+id+'"]').evaluate(b=>b.click());
+  assert.equal(await page.locator('[data-page="detail"].page').isVisible(),true);
+  assert.equal(await page.locator('#searchFilters').isVisible(),false);
+  assert.equal(await page.evaluate(()=>getSelected().id),id);
+  assert.equal(await page.locator('#detailBackLabel').innerText(),'返回動作尋找');
+  assert.equal(await page.locator('[data-exercise-gallery]').isVisible(),true);
+  assert.equal(await page.locator('#histDate').count(),1);
+  assert.equal(await page.evaluate(()=>window.scrollY),0);
+  // Background gallery refresh while away must not reset search scroll.
+  await page.evaluate(()=>StrengthApp.refreshThumbnails());
+  await page.locator('#detailBack').click();
+  assert.equal(await page.locator('#resultList').evaluate(el=>el.scrollTop),actual.top);
+  assert.equal(await page.locator('#detailPanel').isVisible(),false);
+  // Search filters, including secondary muscles, preserved across detail/edit.
+  await page.locator('#visualIncludeSecondary').check();
+  await page.locator('#muscleFilter').selectOption('chest');
+  await page.locator('#equipmentFilter').selectOption('啞鈴');
+  await page.locator('#keyword').fill('推');
+  const n=await page.locator('#resultList .result').count();assert(n>0);
+  await page.locator('#resultList').evaluate(e=>e.scrollTop=150);
+  id=await firstVisible();assert(id);
+  const saved=await page.evaluate(()=>({filters:{...state.filters},secondary:document.getElementById('visualIncludeSecondary').checked,top:document.getElementById('resultList').scrollTop}));
+  await page.locator('#resultList [data-id="'+id+'"]').evaluate(b=>b.click());
+  await page.locator('#editExercise').click();
+  assert(await page.locator('#formRoot').isVisible());
+  await page.locator('#cancelForm').click();
+  assert(await page.locator('#detailPanel').isVisible());
+  assert.equal(await page.evaluate(()=>getSelected().id),id);
+  // Draft content survives leaving and reopening the same detail.
+  const note=page.locator('.qh-note-slot').first();
+  if(await note.count()){await note.fill('navigation draft');await note.evaluate(el=>el.dispatchEvent(new Event('input',{bubbles:true})));}
+  await page.locator('#detailBack').click();
+  assert.deepEqual(await page.evaluate(()=>({filters:{...state.filters},secondary:document.getElementById('visualIncludeSecondary').checked,top:document.getElementById('resultList').scrollTop})),saved);
+  await page.locator('#resultList [data-id="'+id+'"]').evaluate(b=>b.click());
+  if(await note.count())assert((await note.innerText()).includes('navigation draft'));
+  await page.locator('#detailBack').click();
+  // Folder direct return, and search-inside-folder preview return.
+  await page.locator('.tab[data-page="lists"]').click();
+  await page.locator('[data-folder-open="fixture-list"]').click();
+  const folderRows=page.locator('[data-list-exercise]');assert.equal(await folderRows.count(),120);
+  const folderButton=folderRows.nth(35);await folderButton.scrollIntoViewIfNeeded();
+  const folderY=await page.evaluate(()=>window.scrollY);
+  await folderButton.evaluate(b=>b.click());
+  assert.equal(await page.locator('#detailBackLabel').innerText(),'返回清單');
+  assert(await page.locator('.tab[data-page="lists"]').evaluate(e=>e.classList.contains('active')));
+  await page.locator('#detailBack').click();assert(await page.locator('#cfitAddToFolder').isVisible());
+  assert(Math.abs(await page.evaluate(()=>window.scrollY)-folderY)<=2);
+  await page.locator('#cfitSearchFolder').click();
+  await page.locator('#cfitListSearchQuery').fill('推');
+  await page.locator('[data-list-match]').first().click();
+  await page.locator('#cfitListOpenDetails').click();
+  assert(await page.locator('#detailPanel').isVisible());
+  await page.locator('#detailBack').click();
+  assert(await page.locator('#cfitListSearchDialog').isVisible());
+  assert.equal(await page.locator('#cfitListSearchQuery').inputValue(),'推');
+  await page.locator('#cfitListSearchClose').click();
+  // History entry and back should not mutate the search filters.
+  await page.evaluate(()=>{state.exercises[0].history=[{id:'fixture-record',date:'2026-12-22',time:'10:00',content:'test',rpe:6}];showPage('history');openExerciseFromRecord(state.exercises[0].id,'fixture-record');});
+  assert.equal(await page.locator('#detailBackLabel').innerText(),'返回訓練紀錄');
+  await page.locator('#detailBack').click();
+  assert(await page.locator('#historyOverview').isVisible());
+  await page.locator('.tab[data-page="search"]').click();
+  assert.deepEqual(await page.evaluate(()=>({...state.filters})),saved.filters);
+  assert.equal(await page.locator('#resultList').evaluate(e=>e.scrollTop),saved.top);
+  // Locale/theme switch on detail and account isolation fallback.
+  await page.locator('#resultList [data-id="'+id+'"]').evaluate(b=>b.click());
+  await page.evaluate(()=>document.getElementById('mf-language-switch').click());
+  await page.waitForFunction(()=>document.documentElement.lang==='en');
+  assert.equal(await page.locator('#detailBackLabel').innerText(),'Back to exercise search');
+  await page.evaluate(()=>document.documentElement.dataset.theme='light');
+  assert(await page.locator('#detailBack').isVisible());
+  await page.evaluate(()=>{window.__owner='B';StrengthApp.refreshThumbnails()});
+  assert(await page.locator('#resultList').isVisible());
+  assert.equal(await page.locator('#detailPanel').isVisible(),false);
+  assert.equal(await page.evaluate(()=>window.__writes.length),0);
+  assert.deepEqual(errors,[],JSON.stringify({viewport,errors}));
+  console.log('PASS',viewport,'layout',layout,'filters',saved,'no writes and no page errors');
+  await page.close();
+ }
+ }finally{await browser.close();server.close();}
+})().catch(e=>{console.error(e);process.exit(1)});
