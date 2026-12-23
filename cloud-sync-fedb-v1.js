@@ -9,7 +9,7 @@
 const $ = q => document.querySelector(q);
 const cfg = window.FIREBASE_CONFIG || {};
 // Versioned URLs are changed only when the public snapshot is refreshed.
-const publicCatalogFiles = ["assets/public-catalog-5c8fa86ee94b9caf-1.json", "assets/public-catalog-5cbf0065ae7ed615-2.json", "assets/public-catalog-5cbf0065ae7ed615-3.json", "assets/public-catalog-5cbf0065ae7ed615-4.json", "assets/public-catalog-5cbf0065ae7ed615-5.json", "assets/public-catalog-5cbf0065ae7ed615-6.json", "assets/public-catalog-338beaecf48ba3fe-1.json"];
+const publicCatalogFiles = ["assets/public-catalog-5c8fa86ee94b9caf-1.json", "assets/public-catalog-5cbf0065ae7ed615-2.json", "assets/public-catalog-5cbf0065ae7ed615-3.json", "assets/public-catalog-5cbf0065ae7ed615-4.json", "assets/public-catalog-5cbf0065ae7ed615-5.json", "assets/public-catalog-5cbf0065ae7ed615-6.json", "assets/public-catalog-338beaecf48ba3fe-1.json", "assets/public-catalog-4b2543a3eede22e4-1.json"];
 let publicCatalogRequest,overlayManifestRequest,overlayBaseRequest;
 // Only versioned PUBLIC assets are cached here. No private snapshot is persisted.
 const publicShardRequests=new Map();
