@@ -1024,13 +1024,26 @@ html[data-cfit-page="search"] #resultList>.empty{grid-column:1/-1}
 .day-share-options select{min-width:78px;padding:7px 10px}
 .day-share-check{display:flex;align-items:center;gap:4px;min-height:34px;white-space:nowrap}
 .day-share-check input{accent-color:var(--brand);width:18px;height:18px}
+ .day-share-selection,.day-share-caption{border:1px solid var(--line);border-radius:10px;padding:8px 10px;min-width:0;flex-shrink:0}
+.day-share-selection summary,.day-share-caption summary{font-size:13px;font-weight:650;color:var(--ink);cursor:pointer;overflow-wrap:anywhere}
+.day-share-selection-actions{display:flex;gap:8px;margin:8px 0 4px}
+.day-share-selection-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(210px,100%),1fr));gap:4px 10px;max-height:160px;overflow:auto;overscroll-behavior:contain}
+.day-share-exercise-option{display:flex;align-items:center;gap:7px;min-width:0;min-height:34px;font-size:13px;color:var(--ink);cursor:pointer}
+.day-share-exercise-option span{min-width:0;overflow-wrap:anywhere}
+.day-share-exercise-option input{flex:none;accent-color:var(--brand);width:18px;height:18px}
+.day-share-caption-row{display:flex;align-items:flex-start;gap:8px;flex-shrink:0}
+.day-share-caption{flex:1 1 auto}
+.day-share-caption-text{display:block;box-sizing:border-box;width:100%;min-height:80px;margin-top:8px;resize:vertical;border:1px solid var(--line);border-radius:8px;padding:8px;background:var(--bg);color:var(--ink);font:inherit;font-size:13px;white-space:pre-wrap;user-select:text;-webkit-user-select:text}
+.day-share-copy-caption{white-space:nowrap;min-height:34px;flex:none}
+.day-share-caption-hint,.day-share-caption-status{font-size:12px;color:var(--muted);line-height:1.5}
+.day-share-caption-status:empty{display:none}
 .day-share-preview{flex:1 1 auto;min-height:120px;max-height:56vh;max-height:56dvh;overflow:auto;overscroll-behavior:contain;border:1px solid var(--line);border-radius:12px;background:var(--bg);padding:8px;display:grid;justify-items:center;align-items:start}
 .day-share-preview img{display:block;width:100%;max-width:480px;height:auto;border-radius:7px;user-select:auto;-webkit-touch-callout:default}
 .day-share-preview img[hidden],.day-share-placeholder[hidden],.day-share-footer [hidden]{display:none!important}
 .day-share-placeholder{padding:24px 10px;color:var(--muted);font-size:14px;text-align:center}
 .day-share-footer{display:flex;gap:8px;flex-wrap:wrap;flex-shrink:0}
 .day-share-footer .btn{flex:1 1 110px;min-height:42px;white-space:nowrap}
-@media(pointer:coarse){#historyOverview .history-day-meta .day-share-button{min-height:44px}.day-share-check{min-height:44px}.day-share-close{min-height:44px;min-width:44px}}
+@media(pointer:coarse){#historyOverview .history-day-meta .day-share-button{min-height:44px}.day-share-check{min-height:44px}.day-share-close{min-height:44px;min-width:44px}.day-share-exercise-option,.day-share-selection-actions .btn,.day-share-copy-caption{min-height:44px}}
 @media(max-width:600px){.day-share-dialog{padding:12px;gap:8px}.day-share-preview{max-height:46vh;max-height:46dvh}.day-share-options{gap:4px 10px}.day-share-options>label:first-child{flex-basis:100%}.day-share-footer .btn{min-height:44px}.day-share-status{font-size:12px}}
 
 </style>
@@ -3176,8 +3189,7 @@ function dayShareLoadImage(src){
   img.referrerPolicy='no-referrer';img.onload=()=>finish(dayShareCleanImage(img));img.onerror=()=>finish(null);img.src=url.href;
  });
 }
-async function dayShareImages(rows){
- const jobs=new Map();
+async function dayShareImages(rows,jobs=new Map()){
  for(const row of rows){
   if(jobs.has(row.imageKey))continue;
   jobs.set(row.imageKey,(async()=>{
@@ -3189,7 +3201,8 @@ async function dayShareImages(rows){
    return null;
   })());
  }
- const results=await Promise.all([...jobs].map(async([key,promise])=>[key,await promise]));return new Map(results);
+ const keys=[...new Set(rows.map(row=>row.imageKey))];
+ const results=await Promise.all(keys.map(async key=>[key,await jobs.get(key)]));return new Map(results);
 }
 function dayShareCanvasScale(layout,limit=12000){
  return Math.min(1,limit/layout.height,Math.sqrt(12000000/(layout.width*layout.height)));
@@ -3215,7 +3228,22 @@ async function daySharePng(rows,options,images){
 }
 function dayShareFilename(date){return 'CFitLog-'+(String(date).match(/^\d{4}-\d{2}-\d{2}$/)?date:'workout')+'.png';}
 function dayShareFile(context){try{return new File([context.blob],dayShareFilename(context.date),{type:'image/png'});}catch{return null;}}
-function dayShareCanNative(file){try{return !!file&&typeof navigator.share==='function'&&typeof navigator.canShare==='function'&&navigator.canShare({files:[file]});}catch{return false;}}
+function dayShareCaption(lang){
+ return dayShareText('使用 CFitLog 記錄我的訓練！輕鬆管理健身動作、重量、次數與組數，追蹤每次訓練進度。','I track my workouts with CFitLog! Log your exercises, weights, reps and sets, and follow your training progress.',lang)+'\nhttps://charlie1415926.github.io/myfitlog/';
+}
+function dayShareCanNative(file,caption){try{return !!file&&typeof navigator.share==='function'&&typeof navigator.canShare==='function'&&navigator.canShare(caption?{files:[file],text:caption}:{files:[file]});}catch{return false;}}
+async function dayShareCopyText(context){
+ if(!dayShareValid(context))return false;
+ try{if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(dayShareCaption(context.lang));return true;}}catch{}
+ if(!dayShareValid(context))return false;
+ const input=context.dialog.querySelector?.('.day-share-caption-text');if(!input)return false;
+ const details=context.dialog.querySelector('.day-share-caption');if(details)details.open=true;
+ input.focus();input.select();
+ try{return !!document.execCommand('copy');}catch{return false;}
+}
+function dayShareCaptionFeedback(context,message){
+ if(dayShareValid(context)&&context.captionStatus)context.captionStatus.textContent=message;
+}
 function dayShareDownload(context){
  if(!dayShareValid(context)||!context.url)return;
  const a=document.createElement('a');a.href=context.url;a.download=dayShareFilename(context.date);document.body.append(a);a.click();a.remove();
@@ -3224,11 +3252,19 @@ async function dayShareSend(context,share){
  if(!dayShareValid(context)||!context.blob)return;
  const file=dayShareFile(context),native=dayShareCanNative(file);
  const mobile=matchMedia('(pointer:coarse)').matches||/iPhone|iPad|Android/i.test(navigator.userAgent||'');
+ const caption=dayShareCaption(context.lang);
  if(native&&(share||mobile)){
-  try{await navigator.share({files:[file]});}catch(e){if(e?.name!=='AbortError'&&dayShareValid(context))context.status.textContent=listT('原生分享未完成；可使用下載 PNG。','Native sharing did not complete; use Download PNG.');}
+  const withText=share&&dayShareCanNative(file,caption);
+  if(share&&!withText)dayShareCaptionFeedback(context,listT('此裝置只能分享圖片，請另按「複製分享文字」。','This device can only share the image. Use Copy share text separately.'));
+  try{await navigator.share(withText?{files:[file],text:caption}:{files:[file]});}catch(e){if(e?.name!=='AbortError'&&dayShareValid(context))context.status.textContent=listT('原生分享未完成；可下載 PNG 並複製分享文字。','Native sharing did not complete; download the PNG and copy the share text.');}
  }else{
+  // Start clipboard and download within the same user interaction.
+  const copying=share?dayShareCopyText(context):null;
   dayShareDownload(context);
-  if(share&&dayShareValid(context))context.status.textContent=listT('此瀏覽器不支援原生圖片分享，已啟動下載。','Native image sharing is unavailable; download started.');
+  if(share){
+   const copied=await copying;
+   if(dayShareValid(context))context.status.textContent=copied?listT('已啟動圖片下載，介紹及網站網址已複製，可一併貼到訊息。','Image download started; introduction and website link copied. Paste them into your message.'):listT('已啟動圖片下載，請按「複製分享文字」或展開後自行複製。','Image download started; use Copy share text or copy it manually.');
+  }
  }
 }
 function dayShareRows(date,entries){
@@ -3240,29 +3276,60 @@ function dayShareRows(date,entries){
   return {name:row?.querySelector('.history-entry-title')?.textContent||String(e.name||''),muscle:row?.querySelector('.history-entry-category span')?.textContent||primaryTrainingSummary(e),time:String(h.time||''),rpe:rpeValue(h),content:dayShareContent(h,true,lang),numericContent:dayShareContent(h,false,lang),imageKey:String(e.id),loadedImage:row?.querySelector('.exercise-thumb img')||null,sources:thumbnailSources(e)};
  });
 }
+function dayShareGroups(rows){
+ const groups=new Map();
+ for(const row of rows){
+  const key=row.imageKey,previous=groups.get(key);
+  if(previous)previous.count++;else groups.set(key,{key,name:row.name,count:1});
+ }
+ return [...groups.values()];
+}
+function dayShareSelectedRows(rows,selected){return rows.filter(row=>selected.has(row.imageKey));}
 function openDayShare(date){
  if(!dayShareAllowed())return toast(listT('請先登入並等待雲端同步','Sign in and wait for cloud sync'));
  const entries=orderedDayEntries(entriesForRecordDate(date));if(!entries.length)return;
  if(activeDayShare)activeDayShare.dialog.close();
  const dlg=document.createElement('dialog');dlg.className='record-edit-dialog day-share-dialog';dlg.setAttribute('aria-labelledby','dayShareHeading');
- dlg.innerHTML='<div class="day-share-head"><div><h3 id="dayShareHeading"></h3><div class="day-share-date"></div></div><button type="button" class="btn small day-share-close" aria-label="'+esc(listT('關閉','Close'))+'">×</button></div><div class="day-share-options"><label>'+esc(listT('圖片主題','Image theme'))+'<select class="select day-share-theme"><option value="dark">'+esc(listT('深色','Dark'))+'</option><option value="light">'+esc(listT('淺色','Light'))+'</option></select></label><label class="day-share-check"><input type="checkbox" class="day-share-notes" checked> '+esc(listT('顯示訓練註記','Show workout notes'))+'</label><label class="day-share-check"><input type="checkbox" class="day-share-time" checked> '+esc(listT('顯示訓練時間','Show workout time'))+'</label><label class="day-share-check"><input type="checkbox" class="day-share-thumbnails" checked> '+esc(listT('顯示動作縮圖','Show exercise thumbnails'))+'</label></div><div class="day-share-preview"><img hidden class="day-share-image" alt="'+esc(listT('訓練成果圖片預覽','Workout image preview'))+'"><div class="day-share-placeholder"></div></div><div class="day-share-status" role="status" aria-live="polite"></div><div class="day-share-footer"><button type="button" class="btn primary day-share-save" disabled>'+esc(listT('儲存圖片','Save image'))+'</button><button type="button" class="btn day-share-send" disabled>'+esc(listT('分享圖片','Share image'))+'</button><button type="button" class="btn small day-share-download" disabled>'+esc(listT('下載 PNG','Download PNG'))+'</button></div>';
+ dlg.innerHTML='<div class="day-share-head"><div><h3 id="dayShareHeading"></h3><div class="day-share-date"></div></div><button type="button" class="btn small day-share-close" aria-label="'+esc(listT('關閉','Close'))+'">×</button></div><div class="day-share-options"><label>'+esc(listT('圖片主題','Image theme'))+'<select class="select day-share-theme"><option value="dark">'+esc(listT('深色','Dark'))+'</option><option value="light">'+esc(listT('淺色','Light'))+'</option></select></label><label class="day-share-check"><input type="checkbox" class="day-share-notes" checked> '+esc(listT('顯示訓練註記','Show workout notes'))+'</label><label class="day-share-check"><input type="checkbox" class="day-share-time" checked> '+esc(listT('顯示訓練時間','Show workout time'))+'</label><label class="day-share-check"><input type="checkbox" class="day-share-thumbnails" checked> '+esc(listT('顯示動作縮圖','Show exercise thumbnails'))+'</label></div><details class="day-share-selection"><summary class="day-share-selection-summary"></summary><div class="day-share-selection-actions"><button type="button" class="btn small day-share-select-all">'+esc(listT('全選','Select all'))+'</button><button type="button" class="btn small day-share-select-none">'+esc(listT('全不選','Select none'))+'</button></div><div class="day-share-selection-list"></div></details><div class="day-share-preview"><img hidden class="day-share-image" alt="'+esc(listT('訓練成果圖片預覽','Workout image preview'))+'"><div class="day-share-placeholder"></div></div><div class="day-share-status" role="status" aria-live="polite"></div><div class="day-share-caption-row"><details class="day-share-caption"><summary>'+esc(listT('分享文字與網站連結','Introduction and website link'))+'</summary><textarea class="day-share-caption-text" rows="3" readonly aria-label="'+esc(listT('分享文字','Share text'))+'"></textarea><div class="day-share-caption-hint">'+esc(listT('部分通訊軟體不會自動帶入文字，可另行複製貼上。','Some apps omit text when sharing an image; copy and paste it separately.'))+'</div></details><button type="button" class="btn small day-share-copy-caption">'+esc(listT('複製分享文字','Copy share text'))+'</button></div><div class="day-share-caption-status" role="status" aria-live="polite"></div><div class="day-share-footer"><button type="button" class="btn primary day-share-save" disabled>'+esc(listT('儲存圖片','Save image'))+'</button><button type="button" class="btn day-share-send" disabled>'+esc(listT('分享圖片','Share image'))+'</button><button type="button" class="btn small day-share-download" disabled>'+esc(listT('下載 PNG','Download PNG'))+'</button></div>';
  const q=s=>dlg.querySelector(s);
  q('#dayShareHeading').textContent=listT('分享訓練紀錄','Share workout');
  q('.day-share-date').textContent=date+' · '+listT(entries.length+' 筆訓練',entries.length+' workouts');
- const context={dialog:dlg,scope:currentListScope(),date,rows:dayShareRows(date,entries),lang:document.documentElement.lang==='en'?'en':'zh-Hant',status:q('.day-share-status'),url:null,blob:null,token:0};
+ const context={dialog:dlg,scope:currentListScope(),date,rows:dayShareRows(date,entries),lang:document.documentElement.lang==='en'?'en':'zh-Hant',status:q('.day-share-status'),captionStatus:q('.day-share-caption-status'),url:null,blob:null,token:0};
+ const groups=dayShareGroups(context.rows),selected=new Set(groups.map(group=>group.key)),selectionInputs=[];
+ const selectionList=q('.day-share-selection-list');
+ for(const group of groups){
+  const label=document.createElement('label');label.className='day-share-exercise-option';
+  const box=document.createElement('input');box.type='checkbox';box.checked=true;
+  const title=document.createElement('span');title.textContent=group.name+(group.count>1?' · '+listT(group.count+' 筆',group.count+' records'):'');
+  label.append(box,title);selectionList.append(label);selectionInputs.push({key:group.key,box});
+  box.addEventListener('change',()=>{if(box.checked)selected.add(group.key);else selected.delete(group.key);update();});
+ }
+ q('.day-share-caption-text').value=dayShareCaption(context.lang);
+ q('.day-share-copy-caption').onclick=async()=>{
+  const copied=await dayShareCopyText(context);
+  dayShareCaptionFeedback(context,copied?listT('已複製介紹及網站網址','Introduction and website link copied'):listT('請長按或選取分享文字後手動複製','Select the share text and copy it manually'));
+ };
+ q('.day-share-select-all').onclick=()=>{for(const {key,box} of selectionInputs){selected.add(key);box.checked=true;}update();};
+ q('.day-share-select-none').onclick=()=>{selected.clear();for(const {box} of selectionInputs)box.checked=false;update();};
  activeDayShare=context;document.body.append(dlg);dlg.showModal();
  const preview=q('.day-share-image'),placeholder=q('.day-share-placeholder'),buttons=[q('.day-share-save'),q('.day-share-send'),q('.day-share-download')];
  const busy=()=>{buttons.forEach(b=>b.disabled=true);placeholder.hidden=false;placeholder.textContent=listT('正在產生圖片…','Generating image…');context.status.textContent='';};
  const clearPreview=()=>{if(context.url){URL.revokeObjectURL(context.url);context.url=null;}context.blob=null;preview.removeAttribute('src');preview.hidden=true;};
- let images=null;
+ const imageJobs=new Map();
  async function update(){
   const token=++context.token;busy();clearPreview();
+  const rows=dayShareSelectedRows(context.rows,selected);
+  q('.day-share-selection-summary').textContent=listT('選擇分享動作（已選 '+selected.size+'/'+groups.length+'）','Choose exercises ('+selected.size+'/'+groups.length+' selected)');
+  q('.day-share-date').textContent=date+' · '+(rows.length===entries.length?listT(rows.length+' 筆訓練',rows.length+' workouts'):listT('已選 '+rows.length+'/'+entries.length+' 筆訓練',rows.length+'/'+entries.length+' workouts selected'));
+  q('.day-share-select-all').disabled=selected.size===groups.length;
+  q('.day-share-select-none').disabled=selected.size===0;
+  if(!rows.length){placeholder.textContent=listT('請至少勾選一個動作才能產生分享圖片。','Select at least one exercise to generate an image.');return;}
   const options={date,lang:context.lang,theme:q('.day-share-theme').value,notes:q('.day-share-notes').checked,time:q('.day-share-time').checked,thumbnails:q('.day-share-thumbnails').checked};
   try{
    // Compact mode renders immediately without waiting for image downloads.
-   const loaded=options.thumbnails?await (images??=dayShareImages(context.rows)):new Map();
+   const loaded=options.thumbnails?await dayShareImages(rows,imageJobs):new Map();
    if(token!==context.token||!dayShareValid(context))return;
-   const {blob,width,height}=await daySharePng(context.rows,options,loaded);
+   const {blob,width,height}=await daySharePng(rows,options,loaded);
    if(token!==context.token||!dayShareValid(context))return;
    context.blob=blob;context.url=URL.createObjectURL(blob);preview.src=context.url;preview.hidden=false;placeholder.hidden=true;
    const native=dayShareCanNative(dayShareFile(context)),mobile=matchMedia('(pointer:coarse)').matches||/iPhone|iPad|Android/i.test(navigator.userAgent||'');
@@ -3279,7 +3346,7 @@ function openDayShare(date){
  q('.day-share-send').onclick=()=>dayShareSend(context,true);
  q('.day-share-download').onclick=()=>dayShareDownload(context);
  dlg.addEventListener('click',e=>{if(e.target===dlg){const r=dlg.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dlg.close();}});
- dlg.addEventListener('close',()=>{context.token++;clearPreview();context.rows.length=0;if(activeDayShare===context)activeDayShare=null;dlg.remove();},{once:true});
+ dlg.addEventListener('close',()=>{context.token++;clearPreview();context.rows.length=0;selected.clear();imageJobs.clear();if(activeDayShare===context)activeDayShare=null;dlg.remove();},{once:true});
  update();
 }
 
