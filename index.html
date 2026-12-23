@@ -1012,13 +1012,13 @@ html[data-cfit-page="search"] #resultList>.empty{grid-column:1/-1}
 <style id="cfitlog-day-share">
 #historyOverview .history-day-meta .day-share-button{display:inline-flex;align-items:center;gap:5px;white-space:nowrap;font-size:12px;min-height:34px;padding:4px 8px;color:var(--brand2)}
 #historyOverview .day-share-button svg{flex:none;width:16px;height:16px}
-.day-share-dialog{width:min(690px,calc(100vw - 24px));max-width:calc(100vw - 24px);max-height:90vh;max-height:90dvh;padding:16px;overflow:auto;box-sizing:border-box}
+.day-share-dialog{width:min(690px,calc(100vw - 24px));max-width:calc(100vw - 24px);height:min(820px,90vh);height:min(820px,90dvh);max-height:90vh;max-height:90dvh;padding:16px;overflow:auto;box-sizing:border-box}
 .day-share-dialog[open]{display:flex;flex-direction:column;gap:12px}
-.day-share-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.day-share-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;flex-shrink:0}
 .day-share-head h3{margin:0;font-size:19px}
-.day-share-date,.day-share-status{font-size:13px;color:var(--muted);line-height:1.5}
+.day-share-date,.day-share-status{font-size:13px;color:var(--muted);line-height:1.5}.day-share-status{flex-shrink:0;min-height:20px}
 .day-share-close{min-height:36px;min-width:36px;font-size:22px}
-.day-share-options{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px}
+.day-share-options{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;flex-shrink:0}
 .day-share-options>label{font-size:13px;color:var(--muted)}
 .day-share-options>label:first-child{display:flex;gap:8px;align-items:center;white-space:nowrap}
 .day-share-options select{min-width:78px;padding:7px 10px}
@@ -1037,14 +1037,14 @@ html[data-cfit-page="search"] #resultList>.empty{grid-column:1/-1}
 .day-share-copy-caption{white-space:nowrap;min-height:34px;flex:none}
 .day-share-caption-hint,.day-share-caption-status{font-size:12px;color:var(--muted);line-height:1.5}
 .day-share-caption-status:empty{display:none}
-.day-share-preview{flex:1 1 auto;min-height:120px;max-height:56vh;max-height:56dvh;overflow:auto;overscroll-behavior:contain;border:1px solid var(--line);border-radius:12px;background:var(--bg);padding:8px;display:grid;justify-items:center;align-items:start}
+.day-share-preview{flex:1 1 0;min-height:120px;overflow:auto;overscroll-behavior:contain;border:1px solid var(--line);border-radius:12px;background:var(--bg);padding:8px;display:grid;justify-items:center;align-items:start}
 .day-share-preview img{display:block;width:100%;max-width:480px;height:auto;border-radius:7px;user-select:auto;-webkit-touch-callout:default}
 .day-share-preview img[hidden],.day-share-placeholder[hidden],.day-share-footer [hidden]{display:none!important}
 .day-share-placeholder{padding:24px 10px;color:var(--muted);font-size:14px;text-align:center}
 .day-share-footer{display:flex;gap:8px;flex-wrap:wrap;flex-shrink:0}
 .day-share-footer .btn{flex:1 1 110px;min-height:42px;white-space:nowrap}
 @media(pointer:coarse){#historyOverview .history-day-meta .day-share-button{min-height:44px}.day-share-check{min-height:44px}.day-share-close{min-height:44px;min-width:44px}.day-share-exercise-option,.day-share-selection-actions .btn,.day-share-copy-caption{min-height:44px}}
-@media(max-width:600px){.day-share-dialog{padding:12px;gap:8px}.day-share-preview{max-height:46vh;max-height:46dvh}.day-share-options{gap:4px 10px}.day-share-options>label:first-child{flex-basis:100%}.day-share-footer .btn{min-height:44px}.day-share-status{font-size:12px}}
+@media(max-width:600px){.day-share-dialog{padding:12px;gap:8px}.day-share-options{gap:4px 10px}.day-share-options>label:first-child{flex-basis:100%}.day-share-footer .btn{min-height:44px}.day-share-status{font-size:12px}}
 
 </style>
 </head><body><svg aria-hidden="true" width="0" height="0" style="position:absolute;pointer-events:none" xmlns="http://www.w3.org/2000/svg"><defs><filter id="muscle-light-alpha" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="0 0 0 0 0.12  0 0 0 0 0.14  0 0 0 0 0.22  -0.3189 -1.0728 -0.1083 0 1.25"/></filter><filter id="lava-neon-palette" color-interpolation-filters="sRGB"><feComponentTransfer><feFuncR type="table" tableValues="0.025 0.075 0.20 0.43 0.77 1 1"/><feFuncG type="table" tableValues="0.025 0.033 0.045 0.09 0.19 0.40 0.69"/><feFuncB type="table" tableValues="0.032 0.035 0.04 0.035 0.025 0.035 0.20"/></feComponentTransfer></filter><filter id="muscle-dark-alpha" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  -0.3189 -1.0728 -0.1083 0 1.25"/></filter></defs></svg><div class="app"><div id="cfitSearchHeader"><header class="topbar"><div class="brand" style="display:flex;align-items:center;gap:10px"><span class="myfitlog-brand-icon" aria-hidden="true"></span><h1>CFitLog</h1></div><div class="top-actions cfit-header-actions"><button type="button" id="mf-language-switch" hidden tabindex="-1" aria-hidden="true">EN</button><div class="cfit-header-controls"><button type="button" class="cfit-language-trigger" id="cfitLanguageOpen" aria-label="選擇語言" aria-haspopup="dialog"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg><span id="cfitLanguageCode">中文</span></button><button type="button" id="cfitAccountOpen" class="cfit-account-trigger" aria-expanded="false" aria-controls="cfitAccountMenu"><span id="cfitAccountName">訪客</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="7" r="3"/><path d="M5 21v-3a7 7 0 0 1 14 0v3"/></svg><svg class="cfit-account-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></div><div id="cfitAccountMenu" class="cfit-account-menu" hidden><div class="cfit-account-menu-title" id="cfitAccountMenuTitle">訪客</div><p class="muted" id="cfitAccountHint">登入後即可儲存及同步個人訓練紀錄。</p><button type="button" class="btn small primary" id="googleLogin" hidden>使用 Google 登入</button><button type="button" class="btn small" id="googleLogout" hidden>登出</button><button type="button" class="btn small" id="adminModeSwitch" hidden>進入管理員模式</button><div class="cloudbar" id="cloudBar"><div><strong>☁ 雲端同步</strong> <span id="cloudUser" class="username"></span></div><span id="cloudStatus" class="status" role="status" aria-live="polite">正在確認設定…</span><div class="actions"><button type="button" class="btn small" id="publishCatalog" hidden>發布管理員動作庫</button><a id="cloudSetup" class="btn small" href="SETUP.md" hidden>Firebase 設定教學</a></div></div></div></div></header>
