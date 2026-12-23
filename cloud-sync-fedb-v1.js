@@ -9,7 +9,7 @@
 const $ = q => document.querySelector(q);
 const cfg = window.FIREBASE_CONFIG || {};
 // Versioned URLs are changed only when the public snapshot is refreshed.
-const publicCatalogFiles = ["assets/public-catalog-5cbf0065ae7ed615-1.json", "assets/public-catalog-5cbf0065ae7ed615-2.json", "assets/public-catalog-5cbf0065ae7ed615-3.json", "assets/public-catalog-5cbf0065ae7ed615-4.json", "assets/public-catalog-5cbf0065ae7ed615-5.json", "assets/public-catalog-5cbf0065ae7ed615-6.json", "assets/public-catalog-338beaecf48ba3fe-1.json"];
+const publicCatalogFiles = ["assets/public-catalog-5c8fa86ee94b9caf-1.json", "assets/public-catalog-5cbf0065ae7ed615-2.json", "assets/public-catalog-5cbf0065ae7ed615-3.json", "assets/public-catalog-5cbf0065ae7ed615-4.json", "assets/public-catalog-5cbf0065ae7ed615-5.json", "assets/public-catalog-5cbf0065ae7ed615-6.json", "assets/public-catalog-338beaecf48ba3fe-1.json"];
 let publicCatalogRequest,overlayManifestRequest,overlayBaseRequest;
 // Only versioned PUBLIC assets are cached here. No private snapshot is persisted.
 const publicShardRequests=new Map();
@@ -329,6 +329,7 @@ function merged(base,pending){const out=new Map(base);for(const [id,v] of pendin
 function effectiveRecord(id){if(pendingRecords.has(id))return copy(pendingRecords.get(id)||[]);return copy(records.get(id)||[]);}
 // Present corrected HYROX Wall Balls tags for the legacy public item only.
 function publicExerciseMuscleCorrection(id,e){
+ if(id==='excel-22'&&e?.name==='哈克深蹲')return {...e,name:'反向哈克深蹲'};
  if(id!=='excel-7'||!e||e.name!=='丟藥球'||!String(e.primary||'').includes('核心旋轉'))return e;
  return {...e,primary:'股四頭肌、臀大肌、三角肌前束',secondary:'肱三頭肌、核心穩定',
    primaryMuscles:['quads','glutes','shoulders'],secondaryMuscles:['triceps','abs']};
