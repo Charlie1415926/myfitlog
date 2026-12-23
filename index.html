@@ -1020,7 +1020,7 @@ html[data-cfit-page="search"] #resultList>.empty{grid-column:1/-1}
 .day-share-close{min-height:36px;min-width:36px;font-size:22px}
 .day-share-options{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px}
 .day-share-options>label{font-size:13px;color:var(--muted)}
-.day-share-options>label:first-child{display:flex;gap:8px;align-items:center}
+.day-share-options>label:first-child{display:flex;gap:8px;align-items:center;white-space:nowrap}
 .day-share-options select{min-width:78px;padding:7px 10px}
 .day-share-check{display:flex;align-items:center;gap:4px;min-height:34px;white-space:nowrap}
 .day-share-check input{accent-color:var(--brand);width:18px;height:18px}
@@ -3096,16 +3096,18 @@ function dayShareWrap(ctx,text,width){
 function dayShareFont(ctx,size,weight=400){ctx.font=weight+' '+size+'px '+DAY_SHARE_FONT;}
 function dayShareLayout(ctx,rows,options){
  const T=(zh,en)=>dayShareText(zh,en,options.lang);
- const width=1080,margin=44,cardWidth=width-2*margin,inner=26,thumb=146,headingX=inner+thumb+24,headerWidth=cardWidth-headingX-inner-130;
+ const width=1080,margin=44,cardWidth=width-2*margin,inner=26,thumb=options.thumbnails===false?0:146;
+ dayShareFont(ctx,25,600);const numberWidth=Math.max(62,Math.ceil(ctx.measureText(String(rows.length).padStart(2,'0')+'.').width)+16);
+ const vertical=thumb?inner:20,headingX=inner+(thumb?thumb+24:numberWidth),headerWidth=cardWidth-headingX-inner-130,titleOffset=thumb?32:0,bodyGap=thumb?20:14;
  let y=266;
  const cards=rows.map((row,index)=>{
   dayShareFont(ctx,35,800);const titles=dayShareWrap(ctx,row.name,headerWidth);
   dayShareFont(ctx,26,500);const meta=dayShareWrap(ctx,[row.muscle,options.time?row.time:''].filter(Boolean).join(' · '),headerWidth);
   dayShareFont(ctx,32,500);const lines=dayShareWrap(ctx,options.notes?row.content:row.numericContent,cardWidth-2*inner);
-  const headerHeight=Math.max(thumb,32+titles.length*44+meta.length*35+8);
-  const bodyHeight=lines.some(x=>x.trim())?lines.length*47+20:0;
-  const card={...row,index,x:margin,y,w:cardWidth,h:inner*2+headerHeight+bodyHeight,inner,thumb,headingX,headerHeight,titles,meta,lines:bodyHeight?lines:[]};
-  y+=card.h+18;return card;
+  const headerHeight=Math.max(thumb||47,titleOffset+titles.length*44+meta.length*35+8);
+  const bodyHeight=lines.some(x=>x.trim())?lines.length*47+bodyGap:0;
+  const card={...row,index,x:margin,y,w:cardWidth,h:vertical*2+headerHeight+bodyHeight,inner,vertical,thumb,headingX,titleOffset,headerHeight,bodyGap,titles,meta,lines:bodyHeight?lines:[]};
+  y+=card.h+(thumb?18:14);return card;
  });
  const count=T(rows.length+' 筆訓練',rows.length+' workouts');
  return {width,height:y+102,cards,count,date:options.date,options};
@@ -3146,15 +3148,15 @@ function daySharePaint(ctx,layout,images){
  dayShareFont(ctx,30,600);ctx.textAlign='right';ctx.textBaseline='top';ctx.fillStyle=p.muted;ctx.fillText(layout.count,W-44,207);ctx.textAlign='left';
  for(const c of cards){
   dayShareRounded(ctx,c.x,c.y,c.w,c.h,22,p.card,p.border);
-  const x=c.x+c.inner,y=c.y+c.inner,tx=c.x+c.headingX;
-  dayShareThumb(ctx,images.get(c.imageKey),x,y,c.thumb,p);
-  dayShareLine(ctx,String(c.index+1).padStart(2,'0')+'.',tx,y,25,600,p.muted);
-  c.titles.forEach((s,i)=>dayShareLine(ctx,s,tx,y+32+i*44,35,800,p.accent));
-  const metaY=y+32+c.titles.length*44+4;c.meta.forEach((s,i)=>dayShareLine(ctx,s,tx,metaY+i*35,26,500,p.muted));
+  const x=c.x+c.inner,y=c.y+c.vertical,tx=c.x+c.headingX;
+  if(c.thumb)dayShareThumb(ctx,images.get(c.imageKey),x,y,c.thumb,p);
+  dayShareLine(ctx,String(c.index+1).padStart(2,'0')+'.',c.thumb?tx:x,y+(c.thumb?0:6),25,600,p.muted);
+  c.titles.forEach((s,i)=>dayShareLine(ctx,s,tx,y+c.titleOffset+i*44,35,800,p.accent));
+  const metaY=y+c.titleOffset+c.titles.length*44+4;c.meta.forEach((s,i)=>dayShareLine(ctx,s,tx,metaY+i*35,26,500,p.muted));
   const pillW=114,pillX=c.x+c.w-c.inner-pillW;
   dayShareRounded(ctx,pillX,y,pillW,47,12,p.pill);
   dayShareFont(ctx,26,800);ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle=p.accent;ctx.fillText('RPE '+(c.rpe||'—'),pillX+pillW/2,y+24);ctx.textAlign='left';
-  c.lines.forEach((s,i)=>dayShareLine(ctx,s,x,y+c.headerHeight+20+i*47,32,500,p.ink));
+  c.lines.forEach((s,i)=>dayShareLine(ctx,s,x,y+c.headerHeight+c.bodyGap+i*47,32,500,p.ink));
  }
  ctx.fillStyle=p.border;ctx.fillRect(44,H-91,W-88,2);
  dayShareLine(ctx,'Recorded with CFitLog',44,H-74,26,700,p.accent);
@@ -3243,7 +3245,7 @@ function openDayShare(date){
  const entries=orderedDayEntries(entriesForRecordDate(date));if(!entries.length)return;
  if(activeDayShare)activeDayShare.dialog.close();
  const dlg=document.createElement('dialog');dlg.className='record-edit-dialog day-share-dialog';dlg.setAttribute('aria-labelledby','dayShareHeading');
- dlg.innerHTML='<div class="day-share-head"><div><h3 id="dayShareHeading"></h3><div class="day-share-date"></div></div><button type="button" class="btn small day-share-close" aria-label="'+esc(listT('關閉','Close'))+'">×</button></div><div class="day-share-options"><label>'+esc(listT('圖片主題','Image theme'))+'<select class="select day-share-theme"><option value="dark">'+esc(listT('深色','Dark'))+'</option><option value="light">'+esc(listT('淺色','Light'))+'</option></select></label><label class="day-share-check"><input type="checkbox" class="day-share-notes" checked> '+esc(listT('顯示訓練註記','Show workout notes'))+'</label><label class="day-share-check"><input type="checkbox" class="day-share-time" checked> '+esc(listT('顯示訓練時間','Show workout time'))+'</label></div><div class="day-share-preview"><img hidden class="day-share-image" alt="'+esc(listT('訓練成果圖片預覽','Workout image preview'))+'"><div class="day-share-placeholder"></div></div><div class="day-share-status" role="status" aria-live="polite"></div><div class="day-share-footer"><button type="button" class="btn primary day-share-save" disabled>'+esc(listT('儲存圖片','Save image'))+'</button><button type="button" class="btn day-share-send" disabled>'+esc(listT('分享圖片','Share image'))+'</button><button type="button" class="btn small day-share-download" disabled>'+esc(listT('下載 PNG','Download PNG'))+'</button></div>';
+ dlg.innerHTML='<div class="day-share-head"><div><h3 id="dayShareHeading"></h3><div class="day-share-date"></div></div><button type="button" class="btn small day-share-close" aria-label="'+esc(listT('關閉','Close'))+'">×</button></div><div class="day-share-options"><label>'+esc(listT('圖片主題','Image theme'))+'<select class="select day-share-theme"><option value="dark">'+esc(listT('深色','Dark'))+'</option><option value="light">'+esc(listT('淺色','Light'))+'</option></select></label><label class="day-share-check"><input type="checkbox" class="day-share-notes" checked> '+esc(listT('顯示訓練註記','Show workout notes'))+'</label><label class="day-share-check"><input type="checkbox" class="day-share-time" checked> '+esc(listT('顯示訓練時間','Show workout time'))+'</label><label class="day-share-check"><input type="checkbox" class="day-share-thumbnails" checked> '+esc(listT('顯示動作縮圖','Show exercise thumbnails'))+'</label></div><div class="day-share-preview"><img hidden class="day-share-image" alt="'+esc(listT('訓練成果圖片預覽','Workout image preview'))+'"><div class="day-share-placeholder"></div></div><div class="day-share-status" role="status" aria-live="polite"></div><div class="day-share-footer"><button type="button" class="btn primary day-share-save" disabled>'+esc(listT('儲存圖片','Save image'))+'</button><button type="button" class="btn day-share-send" disabled>'+esc(listT('分享圖片','Share image'))+'</button><button type="button" class="btn small day-share-download" disabled>'+esc(listT('下載 PNG','Download PNG'))+'</button></div>';
  const q=s=>dlg.querySelector(s);
  q('#dayShareHeading').textContent=listT('分享訓練紀錄','Share workout');
  q('.day-share-date').textContent=date+' · '+listT(entries.length+' 筆訓練',entries.length+' workouts');
@@ -3252,12 +3254,13 @@ function openDayShare(date){
  const preview=q('.day-share-image'),placeholder=q('.day-share-placeholder'),buttons=[q('.day-share-save'),q('.day-share-send'),q('.day-share-download')];
  const busy=()=>{buttons.forEach(b=>b.disabled=true);placeholder.hidden=false;placeholder.textContent=listT('正在產生圖片…','Generating image…');context.status.textContent='';};
  const clearPreview=()=>{if(context.url){URL.revokeObjectURL(context.url);context.url=null;}context.blob=null;preview.removeAttribute('src');preview.hidden=true;};
- const images=dayShareImages(context.rows);
+ let images=null;
  async function update(){
   const token=++context.token;busy();clearPreview();
-  const options={date,lang:context.lang,theme:q('.day-share-theme').value,notes:q('.day-share-notes').checked,time:q('.day-share-time').checked};
+  const options={date,lang:context.lang,theme:q('.day-share-theme').value,notes:q('.day-share-notes').checked,time:q('.day-share-time').checked,thumbnails:q('.day-share-thumbnails').checked};
   try{
-   const loaded=await images;
+   // Compact mode renders immediately without waiting for image downloads.
+   const loaded=options.thumbnails?await (images??=dayShareImages(context.rows)):new Map();
    if(token!==context.token||!dayShareValid(context))return;
    const {blob,width,height}=await daySharePng(context.rows,options,loaded);
    if(token!==context.token||!dayShareValid(context))return;
@@ -3270,7 +3273,7 @@ function openDayShare(date){
    buttons.forEach(b=>b.disabled=false);
   }catch{if(token===context.token&&dayShareValid(context)){placeholder.textContent=listT('圖片產生失敗，請調整選項或重新開啟分享。','Image generation failed. Change an option or reopen sharing.');context.status.textContent='';}}
  }
- for(const el of [q('.day-share-theme'),q('.day-share-notes'),q('.day-share-time')])el.addEventListener('change',update);
+ for(const el of [q('.day-share-theme'),q('.day-share-notes'),q('.day-share-time'),q('.day-share-thumbnails')])el.addEventListener('change',update);
  q('.day-share-close').onclick=()=>dlg.close();
  q('.day-share-save').onclick=()=>dayShareSend(context,false);
  q('.day-share-send').onclick=()=>dayShareSend(context,true);
