@@ -973,7 +973,7 @@ html[data-cfit-page="search"] #resultList>.empty{grid-column:1/-1}
      changes only scroll clearance, never the pane's layout or position. */
   height:100%;overflow-anchor:none;scroll-behavior:auto;
   padding-bottom:max(100px,calc(90px + env(safe-area-inset-bottom,0px)),calc(var(--cfit-keyboard-inset,0px) + 48px));
-  scroll-padding-bottom:calc(var(--cfit-keyboard-inset,0px) + 24px);
+  scroll-padding-bottom:0;
  }
  html[data-cfit-keyboard-open] #recordEditDialog[open]{
   top:calc(var(--cfit-visual-top) + 12px);bottom:auto;margin:0 auto;
@@ -2241,39 +2241,115 @@ function workoutCaretScrollDelta(rect,top,bottom){
  if(!rect||bottom-top<rect.bottom-rect.top||bottom<=top)return 0;
  return rect.top<top?rect.top-top:rect.bottom>bottom?rect.bottom-bottom:0;
 }
+// Scroll position in visual-viewport coordinates. iOS can move either the
+// inner pane or the visual viewport itself. Compensate both without trying
+// to center a newly focused input or moving the native keyboard/caret.
+function workoutVisualScrollOffset(pane,visualTop){
+ return pane.scrollTop-pane.getBoundingClientRect().top+visualTop;
+}
+function workoutVisualScrollTarget(pane,visualTop,anchor){
+ const limit=Math.max(0,pane.scrollHeight-pane.clientHeight);
+ return Math.max(0,Math.min(limit,anchor+pane.getBoundingClientRect().top-visualTop));
+}
 function bindMobileWorkoutViewport(){
  const media=matchMedia('(pointer:coarse)'),vv=window.visualViewport,root=document.documentElement;
  if(!vv)return;
  let frame=0,positionTimer=0,closeTimer=0,baseline=0,lastWidth=0,keyboard=false;
  let openingField=null,openingAt=0,initialPending=false,layoutHeight=0,clearance=0;
+ let guardFrame=0,guardTimer=0,anchor=null,lastField=null,handoffUntil=0,manualUntil=0,gesture=null,repairing=false,paused=false,attempts=[],cooldownUntil=0;
+ const fieldSelector='.qh-v2 input[data-field],.qh-unified[contenteditable=true]';
  const editable=el=>el instanceof HTMLElement&&(el.isContentEditable||el.matches('textarea,input:not([type=checkbox]):not([type=radio]):not([type=button]):not([type=submit]):not([type=file]):not([type=hidden]):not([type=date]):not([type=time])'));
- const workoutInput=()=>{const el=document.activeElement;return el?.matches('.qh-v2 input[data-field],.qh-unified[contenteditable=true]')?el:null;};
+ const workoutInput=()=>{const el=document.activeElement;return el?.matches(fieldSelector)?el:null;};
+ const targetField=el=>el?.closest?.(fieldSelector)||el?.closest?.('.qh-v2 .qh-cell')?.querySelector?.('input[data-field]')||null;
  const setVar=(name,n)=>{const value=Math.round(n*100)/100+'px';if(root.style.getPropertyValue(name)!==value)root.style.setProperty(name,value);};
+ const canGuard=()=>media.matches&&keyboard&&!initialPending&&baseline-vv.height>80;
+ const paneFor=field=>field?.isConnected?(field.closest('dialog[open]')||mobilePageScroller()):null;
+ const pageKey=()=>root.dataset.cfitPage||'';
+ function guardField(){
+  const field=workoutInput();if(field)return field;
+  const active=document.activeElement;
+  return Date.now()<handoffUntil&&lastField?.isConnected&&(active===document.body||active===root||!active)?lastField:null;
+ }
+ function remember(field=guardField(),force=false){
+  if(!canGuard())return;
+  const pane=paneFor(field);
+  if(!pane?.isConnected){anchor=null;return;}
+  if(force||!anchor||anchor.pane!==pane||anchor.page!==pageKey()){
+   anchor={pane,page:pageKey(),offset:workoutVisualScrollOffset(pane,vv.offsetTop)};
+  }
+ }
+ function stopGuard(){
+  if(guardFrame)cancelAnimationFrame(guardFrame);
+  clearTimeout(guardTimer);guardFrame=0;guardTimer=0;anchor=null;lastField=null;handoffUntil=0;gesture=null;manualUntil=0;paused=false;attempts=[];cooldownUntil=0;
+ }
+ function restoreUserPosition(){
+  if(!canGuard()||repairing||paused)return;
+  const field=guardField(),pane=paneFor(field);
+  if(!pane?.isConnected){anchor=null;return;}
+  if(gesture?.drag||Date.now()<manualUntil){remember(field,true);return;}
+  if(!anchor||anchor.pane!==pane||anchor.page!==pageKey()){remember(field,true);return;}
+  const target=workoutVisualScrollTarget(pane,vv.offsetTop,anchor.offset);
+  if(!Number.isFinite(target)||Math.abs(target-pane.scrollTop)<2)return;
+  // Some WebKit releases repeatedly insist on scrolling a focused field.
+  // Do not create a recursive back-and-forth animation with the OS.
+  const now=Date.now();attempts=attempts.filter(t=>now-t<160);
+  if(now<cooldownUntil||attempts.length>=4){
+   if(now>=cooldownUntil)cooldownUntil=now+300;
+   remember(field,true);return;
+  }
+  attempts.push(now);repairing=true;
+  try{pane.scrollTop=target;}finally{repairing=false;}
+ }
+ function queueGuard(){
+  if(!canGuard()||guardFrame)return;
+  guardFrame=requestAnimationFrame(()=>{guardFrame=0;restoreUserPosition();});
+ }
+ function settleGuard(){
+  queueGuard();clearTimeout(guardTimer);guardTimer=setTimeout(queueGuard,90);
+ }
+ function arm(field){
+  if(!canGuard()||!field?.isConnected)return;
+  lastField=field;handoffUntil=Date.now()+700;
+  const wasPaused=paused;paused=false;
+  if(wasPaused){remember(field,true);}
+  else if(Date.now()<manualUntil&&!gesture?.drag){manualUntil=0;remember(field,true);}
+  else remember(field);
+  settleGuard();
+ }
+ function scrollEvent(e){
+  if(!canGuard()||repairing||paused)return;
+  const pane=paneFor(guardField());
+  if(!pane)return;
+  // Do not react to unrelated nested lists, modals or scroll surfaces.
+  if(e?.target&&e.target!==pane&&e.target!==vv&&e.target!==window&&e.target!==document&&e.target!==root&&e.target!==document.body)return;
+  if(gesture?.drag||Date.now()<manualUntil){manualUntil=Date.now()+250;remember(guardField(),true);return;}
+  restoreUserPosition();queueGuard();
+ }
  function cancelInitial(){
   clearTimeout(positionTimer);positionTimer=0;initialPending=false;openingField=null;
  }
  function cancelClose(){clearTimeout(closeTimer);closeTimer=0;}
  function closeSession(){
-  cancelInitial();cancelClose();keyboard=false;layoutHeight=0;clearance=0;root.removeAttribute('data-cfit-keyboard-open');
+  cancelInitial();cancelClose();stopGuard();keyboard=false;layoutHeight=0;clearance=0;root.removeAttribute('data-cfit-keyboard-open');
  }
  function positionOnce(){
   positionTimer=0;if(!initialPending)return;
-  const field=openingField;
-  // Consume the permission BEFORE scrolling. No event caused by focus,
-  // composition, input, or scrolling may re-arm it during this session.
-  initialPending=false;openingField=null;
+  const field=openingField;initialPending=false;openingField=null;
   if(!media.matches||!keyboard||!field?.isConnected||field!==workoutInput()||baseline-vv.height<=80)return;
-  const caret=workoutCaretBounds(field);if(!caret)return;
-  const container=field.closest('dialog[open]')||mobilePageScroller(),bounds=container?.getBoundingClientRect();
-  const top=Math.max(vv.offsetTop+12,bounds?bounds.top+12:-Infinity),bottom=Math.min(vv.offsetTop+vv.height-24,bounds?bounds.bottom-12:Infinity);
-  const delta=workoutCaretScrollDelta(caret.rect,top,bottom);
-  if(Math.abs(delta)>=2){if(container)container.scrollTop+=delta;else pageScrollBy(0,delta);}
+  const caret=workoutCaretBounds(field);
+  if(caret){
+   const container=paneFor(field),bounds=container?.getBoundingClientRect();
+   const top=Math.max(vv.offsetTop+12,bounds?bounds.top+12:-Infinity),bottom=Math.min(vv.offsetTop+vv.height-24,bounds?bounds.bottom-12:Infinity);
+   const delta=workoutCaretScrollDelta(caret.rect,top,bottom);
+   if(Math.abs(delta)>=2){if(container)container.scrollTop+=delta;else pageScrollBy(0,delta);}
+  }
+  // This is the only caret-based movement. After it, preserve the actual
+  // visual scroll coordinate, not a calculated "best" input position.
+  lastField=field;handoffUntil=Date.now()+700;remember(field,true);
  }
  function scheduleInitial(){
   if(!initialPending)return;
   clearTimeout(positionTimer);
-  // Allow the keyboard animation to settle but never keep the automatic
-  // positioning armed indefinitely. This is a single delayed correction.
   const delay=Math.min(140,Math.max(0,420-(Date.now()-openingAt)));
   positionTimer=setTimeout(positionOnce,delay);
  }
@@ -2281,7 +2357,7 @@ function bindMobileWorkoutViewport(){
   layoutHeight=h;setVar('--cfit-visual-top',vv.offsetTop);setVar('--cfit-visual-height',h);
  }
  function startSession(h,inset){
-  keyboard=true;clearance=inset;root.setAttribute('data-cfit-keyboard-open','');
+  stopGuard();keyboard=true;clearance=inset;root.setAttribute('data-cfit-keyboard-open','');
   setVar('--cfit-keyboard-inset',clearance);updateOpeningGeometry(h);
   openingField=workoutInput();openingAt=Date.now();initialPending=Boolean(openingField);
   scheduleInitial();
@@ -2289,38 +2365,74 @@ function bindMobileWorkoutViewport(){
  function update(){
   if(!media.matches){closeSession();baseline=0;lastWidth=0;return;}
   const h=vv.height,w=vv.width;if(!Number.isFinite(h)||h<=0)return;
-  // Rotation changes the baseline, but is not itself a keyboard reopen.
-  if(!lastWidth||Math.abs(w-lastWidth)>70){baseline=Math.max(h,root.clientHeight);if(keyboard)cancelInitial();}
+  if(!lastWidth||Math.abs(w-lastWidth)>70){baseline=Math.max(h,root.clientHeight);if(keyboard){cancelInitial();anchor=null;}}
   lastWidth=w;baseline=Math.max(baseline,h,root.clientHeight);
   const inset=Math.max(0,baseline-h);
   if(!keyboard){if(inset>100&&editable(document.activeElement))startSession(h,inset);return;}
   if(inset<=80){
-   // Ignore brief resize/focus handoffs between different native keyboards.
-   // Require the viewport to remain expanded before permitting a new session.
    cancelInitial();
    if(!closeTimer)closeTimer=setTimeout(()=>{closeTimer=0;if(!media.matches||baseline-vv.height<=80)closeSession();},150);
    return;
   }
   cancelClose();
-  // Expand scroll clearance when a larger keyboard appears, but never
-  // shrink it or move the dialog while the keyboard is still open.
   if(inset>clearance){clearance=inset;setVar('--cfit-keyboard-inset',clearance);}
   if(initialPending&&Math.abs(h-layoutHeight)>1){updateOpeningGeometry(h);scheduleInitial();}
+  else if(canGuard())queueGuard();
  }
  function queue(){if(!frame)frame=requestAnimationFrame(()=>{frame=0;update();});}
- function userTakesControl(){if(keyboard&&initialPending)cancelInitial();}
+ function beginGesture(e){
+  if(!keyboard)return;
+  if(initialPending)cancelInitial();
+  const p=e.touches?.[0]||e;
+  gesture={x:p.clientX,y:p.clientY,drag:false};manualUntil=0;attempts=[];cooldownUntil=0;
+  const field=targetField(e.target);
+  // A tap captures the user's current screen position before native
+  // focus/keyboard scrolling starts. A non-editor action releases it.
+  if(field){paused=false;lastField=field;handoffUntil=Date.now()+700;remember(field,true);}
+  else{paused=true;anchor=null;lastField=null;handoffUntil=0;}
+ }
+ function moveGesture(e){
+  if(!keyboard)return;
+  if(initialPending)cancelInitial();
+  const p=e.touches?.[0]||e;
+  if(!gesture)gesture={x:p.clientX,y:p.clientY,drag:true};
+  if(gesture.drag||Math.abs((p.clientY??0)-(gesture.y??0))>7||Math.abs((p.clientX??0)-(gesture.x??0))>7){
+   gesture.drag=true;paused=false;manualUntil=Date.now()+350;remember(guardField(),true);
+  }
+ }
+ function endGesture(){
+  if(gesture?.drag){manualUntil=Date.now()+350;remember(guardField(),true);}
+  gesture=null;
+ }
  vv.addEventListener('resize',queue);
+ vv.addEventListener('scroll',scrollEvent,{passive:true});
+ document.addEventListener('scroll',scrollEvent,{capture:true,passive:true});
+ window.addEventListener('scroll',scrollEvent,{passive:true});
  window.addEventListener('resize',queue);
  window.addEventListener('pageshow',queue);media.addEventListener?.('change',queue);
- // A new tap or drag after the keyboard starts opening cancels any
- // unconsumed initial correction. Never intercept native touch or focus.
- document.addEventListener('pointerdown',userTakesControl,{capture:true,passive:true});
- document.addEventListener('touchstart',userTakesControl,{capture:true,passive:true});
- document.addEventListener('touchmove',userTakesControl,{capture:true,passive:true});
- document.addEventListener('focusin',()=>{if(initialPending&&workoutInput()!==openingField)cancelInitial();queue();});
- document.addEventListener('focusout',queue);
- // Deliberately no input, composition, visualViewport scroll, or click
- // corrections. The OS/browser remains responsible for its native caret.
+ // Touch/pointer gestures are only observed, never cancelled. Deliberate
+ // drags (including momentum after release) always update the anchor.
+ document.addEventListener('touchstart',beginGesture,{capture:true,passive:true});
+ document.addEventListener('touchmove',moveGesture,{capture:true,passive:true});
+ document.addEventListener('touchend',endGesture,{capture:true,passive:true});
+ document.addEventListener('touchcancel',endGesture,{capture:true,passive:true});
+ document.addEventListener('pointerdown',e=>{if(e.pointerType!=='touch')beginGesture(e);},{capture:true,passive:true});
+ document.addEventListener('pointermove',e=>{if(e.pointerType!=='touch'&&gesture&&e.buttons)moveGesture(e);},{capture:true,passive:true});
+ document.addEventListener('pointerup',e=>{if(e.pointerType!=='touch')endGesture();},{capture:true,passive:true});
+ document.addEventListener('pointercancel',e=>{if(e.pointerType!=='touch')endGesture();},{capture:true,passive:true});
+ document.addEventListener('focusin',()=>{
+  const field=workoutInput();if(initialPending&&field!==openingField)cancelInitial();
+  if(field)arm(field);else{paused=true;anchor=null;lastField=null;handoffUntil=0;}
+  queue();
+ });
+ document.addEventListener('focusout',e=>{
+  if(e.relatedTarget&&!targetField(e.relatedTarget)){paused=true;anchor=null;lastField=null;handoffUntil=0;}
+  else if(lastField)handoffUntil=Date.now()+700;
+  queue();
+ });
+ for(const name of ['beforeinput','input','compositionstart','compositionupdate','compositionend']){
+  document.addEventListener(name,e=>{const field=targetField(e.target);if(field)arm(field);});
+ }
  update();
 }
 document.addEventListener('DOMContentLoaded',bindMobileWorkoutViewport,{once:true});
