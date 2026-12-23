@@ -2012,13 +2012,117 @@ function createUnifiedEditor(record){
   // Skip the indivisible group/automatic line break without deleting it.
   const i=index+direction;if(i>=0&&i<slots().length)position(direction<0?end(i):start(i));
  }
+ // Convert a visual tap into a note offset. A Range's rendered glyph
+ // rectangles include zero-width anchors and explicit line breaks, so
+ // tapping a deliberately empty line does not jump to the token or tail.
+ function hitNote(picks,n,index){
+  let offset=0;const range=document.createRange();
+  const add=(rect,x,at)=>{
+   if(rect&&Number.isFinite(x)&&Number.isFinite(rect.top)&&Number.isFinite(rect.bottom)&&rect.bottom>rect.top)
+    picks.push({index,offset:at,x,top:rect.top,bottom:rect.bottom});
+  };
+  function glyphRects(node,from,to){
+   try{
+    range.setStart(node,from);range.setEnd(node,to);
+    const rects=Array.from(range.getClientRects()).filter(r=>r.bottom>r.top);
+    if(rects.length)return rects;
+    // Some WebKit versions return no rectangle for an invisible glyph.
+    range.setStart(node,from);range.collapse(true);
+    const caret=range.getBoundingClientRect();
+    return caret&&caret.bottom>caret.top?[caret]:[];
+   }catch{return [];}
+  }
+  function scan(node){
+   if(node.nodeType!==3){for(const child of node.childNodes)scan(child);return;}
+   const raw=node.data??node.textContent??'';
+   const parts=typeof Intl.Segmenter==='function'?[...new Intl.Segmenter(undefined,{granularity:'grapheme'}).segment(raw)]:Array.from(raw).map(segment=>({segment}));
+   let at=0;
+   for(const part of parts){
+    const str=part.segment,next=offset+clean(str).length,rects=glyphRects(node,at,at+str.length);
+    if(rects.length){
+     const first=rects[0],last=rects[rects.length-1];
+     // A newline ends this visual line. Its after-position belongs to
+     // the next glyph/anchor, including another newline or the end anchor.
+     add(first,first.left,offset);
+     if(!/[\r\n]/.test(str))add(last,last.right,next);
+    }
+    at+=str.length;offset=next;
+   }
+  }
+  scan(n);
+ }
+ // If an engine omits every rectangle on a blank line, infer only that
+ // explicit empty line from the next/previous rendered line and line-height.
+ // This adds hit-test positions, never DOM elements or reserved space.
+ function fillBlankLineHits(picks,n,index,line,skipFirst=false){
+  const text=read(n);if(!text.includes('\n')||typeof getComputedStyle!=='function')return;
+  const style=getComputedStyle(line),h=parseFloat(style.lineHeight)||parseFloat(style.fontSize)*1.5;
+  if(!Number.isFinite(h)||h<=0)return;
+  const left=line.getBoundingClientRect().left+(parseFloat(style.paddingLeft)||0)+(parseFloat(style.borderLeftWidth)||0);
+  const parts=text.split('\n'),offsets=[];let at=0;
+  for(const part of parts){offsets.push(at);at+=part.length+1;}
+  const find=offset=>picks.find(p=>p.index===index&&p.offset===offset);
+  const fill=(i,direction)=>{
+   if(parts[i]!==''||(skipFirst&&i===0)||find(offsets[i]))return;
+   const neighbor=direction>0&&i<parts.length-1?find(offsets[i]+1):direction<0&&i>0?find(offsets[i]-1):null;
+   if(neighbor)picks.push({index,offset:offsets[i],x:left,top:neighbor.top-direction*h,bottom:neighbor.bottom-direction*h});
+  };
+  for(let i=parts.length-1;i>=0;i--)fill(i,1);
+  for(let i=0;i<parts.length;i++)fill(i,-1);
+ }
+ function closestTapPoint(picks,x,y){
+  let best=null,bestY=Infinity,bestX=Infinity;
+  for(const p of picks){
+   const dy=Math.max(p.top-y,y-p.bottom,0),dx=Math.abs(p.x-x);
+   // First match the visual line, then the horizontal insertion position.
+   if(dy<bestY-0.5||(Math.abs(dy-bestY)<=0.5&&dx<bestX)){
+    best=p;bestY=dy;bestX=dx;
+   }
+  }
+  return best?{index:best.index,offset:best.offset}:null;
+ }
+ function tapPoint(x,y){
+  const list=slots(),picks=[];
+  if(!rows.length){
+   hitNote(picks,free,0);fillBlankLineHits(picks,free,0,editor);
+   let top=Infinity,bottom=-Infinity;for(const p of picks){top=Math.min(top,p.top);bottom=Math.max(bottom,p.bottom);}
+   if(picks.length&&y<top)return start(0);
+   if(picks.length&&y>bottom)return end(0);
+   return closestTapPoint(picks,x,y)||end(0);
+  }
+  // Hit the actual row, even if the browser reports the editor itself
+  // when the tap lands in whitespace alongside the inline note.
+  const bounds=rows.map(r=>r.line.getBoundingClientRect());
+  if(y<bounds[0].top)return start(0);
+  if(y>bounds[bounds.length-1].bottom)return end(list.length-1);
+  let row=0,distance=Infinity;
+  bounds.forEach((r,i)=>{const d=Math.max(r.top-y,y-r.bottom,0);if(d<distance){distance=d;row=i;}});
+  const r=rows[row],before=row*2,after=before+1,rect=r.token.getBoundingClientRect();
+  hitNote(picks,r.prefix,before);hitNote(picks,r.suffix,after);
+  // Boundary options are also available for truly empty notes whose
+  // zero-width anchors have no range rectangles in a particular browser.
+  if(!r.token.hidden&&rect.bottom>rect.top){
+   picks.push({index:before,offset:read(r.prefix).length,x:rect.left,top:rect.top,bottom:rect.bottom});
+   picks.push({index:after,offset:0,x:rect.right,top:rect.top,bottom:rect.bottom});
+  }
+  fillBlankLineHits(picks,r.prefix,before,r.line);
+  fillBlankLineHits(picks,r.suffix,after,r.line,true);
+  return closestTapPoint(picks,x,y)|| (y<rect.top||y<=rect.bottom&&x<rect.left?end(before):end(after));
+ }
  editor.addEventListener('click',ev=>{
-  if(composing)return;
+  if(composing||ev.detail>1)return;
   const i=rows.findIndex(r=>r.token===ev.target||r.token.contains(ev.target));
   if(i>=0){const rect=rows[i].token.getBoundingClientRect();position(ev.clientX<rect.left+rect.width/2?end(i*2):start(i*2+1),true);return;}
-  if(ev.target===editor){position(end(slots().length-1),true);return;}
-  const row=rows.findIndex(r=>r.line===ev.target);
-  if(row>=0){const rect=rows[row].token.getBoundingClientRect();position(ev.clientY<rect.top||ev.clientY<=rect.bottom&&ev.clientX<rect.left?end(row*2):end(row*2+1),true);}
+  // Respect native long-press/double-click text selection and IME. Do not
+  // rebuild the note if the browser already placed a correct text caret.
+  const selected=selection();
+  if(selected&&!collapsed(selected))return;
+  if(!Number.isFinite(ev.clientX)||!Number.isFinite(ev.clientY))return;
+  const p=tapPoint(ev.clientX,ev.clientY);
+  if(!p)return;
+  const n=slots()[p.index],native=window.getSelection(),range=native?.rangeCount?native.getRangeAt(0):null;
+  if(document.activeElement===editor&&selected&&selected.from.index===p.index&&selected.from.offset===p.offset&&range?.startContainer?.nodeType===3&&n.contains(range.startContainer))return;
+  position(p,true);
  });
  editor.addEventListener('keydown',ev=>{
   if(composing||ev.isComposing)return;
