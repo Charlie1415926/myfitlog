@@ -969,8 +969,11 @@ html[data-cfit-page="search"] #resultList>.empty{grid-column:1/-1}
  html[data-theme=light] .tabs{background:#f8f7ff}
  html[data-cfit-keyboard-open] .tabs{visibility:hidden;pointer-events:none}
  html[data-cfit-keyboard-open] .app{
-  height:min(100%,calc(var(--cfit-visual-height) + var(--cfit-visual-top)));
-  overflow-anchor:none;
+  /* Keep the scrolling pane at its ordinary height. Keyboard/IME panning
+     changes only scroll clearance, never the pane's layout or position. */
+  height:100%;overflow-anchor:none;scroll-behavior:auto;
+  padding-bottom:max(100px,calc(90px + env(safe-area-inset-bottom,0px)),calc(var(--cfit-keyboard-inset,0px) + 48px));
+  scroll-padding-bottom:calc(var(--cfit-keyboard-inset,0px) + 24px);
  }
  html[data-cfit-keyboard-open] #recordEditDialog[open]{
   top:calc(var(--cfit-visual-top) + 12px);bottom:auto;margin:0 auto;
@@ -2206,51 +2209,146 @@ window.addEventListener('pagehide',()=>activeWorkoutDraft?.capture(false));
 window.addEventListener('pageshow',scheduleWorkoutDraft);
 window.addEventListener('focus',scheduleWorkoutDraft);
 if(matchMedia('(pointer:coarse)').matches){for(const name of ['gesturestart','gesturechange'])document.addEventListener(name,e=>e.preventDefault(),{passive:false});}
-// Only use VisualViewport to keep inputs visible while typing. The dock is
-// entirely CSS-anchored to the non-scrolling shell, independent of this API.
+// Measure the caret, not the height of the complete workout editor. Safari
+// may expose a zero-width caret during IME; a neighboring grapheme or the
+// current note line is a usable fallback without touching the selection.
+function workoutCaretBounds(input){
+ if(!input.matches('.qh-unified[contenteditable=true]'))return {rect:input.getBoundingClientRect(),line:input};
+ const sel=window.getSelection();
+ if(!sel?.rangeCount||!sel.focusNode||!input.contains(sel.focusNode))return null;
+ const node=sel.focusNode,offset=sel.focusOffset,el=node.nodeType===1?node:node.parentElement;
+ const line=el?.closest('.qh-record-line')||input;
+ const usable=r=>r&&Number.isFinite(r.top)&&Number.isFinite(r.bottom)&&r.bottom-r.top>0;
+ try{
+  const range=document.createRange();range.setStart(node,offset);range.collapse(true);
+  const rect=[...range.getClientRects()].find(usable)||range.getBoundingClientRect();
+  if(usable(rect))return {rect,line};
+  if(node.nodeType===3&&node.length){
+   const from=offset>0?offset-1:0,to=offset>0?offset:Math.min(1,node.length);
+   range.setStart(node,from);range.setEnd(node,to);
+   const fallback=[...range.getClientRects()].find(usable)||range.getBoundingClientRect();
+   if(usable(fallback))return {rect:fallback,line};
+  }
+ }catch{}
+ const rect=line.getBoundingClientRect();
+ // The whole rich editor can be taller than the keyboard's available
+ // viewport. Never use it as a fake caret in that situation.
+ return line!==input&&usable(rect)?{rect,line}:null;
+}
+function workoutCaretScrollDelta(rect,top,bottom,anchorY=null,drift=0){
+ if(!rect||bottom-top<rect.bottom-rect.top||bottom<=top)return 0;
+ const visible=rect.top>=top&&rect.bottom<=bottom;
+ if(visible){
+  // Keep a row stationary during typing if Safari panned its scroll pane
+  // but the same caret would still fit at the earlier visual location.
+  return Math.abs(drift)>16&&rect.top-drift>=top&&rect.bottom-drift<=bottom?drift:0;
+ }
+ if(Number.isFinite(anchorY)){
+  const desired=Math.max(top,Math.min(bottom-(rect.bottom-rect.top),anchorY));
+  return rect.top-desired;
+ }
+ return rect.top<top?rect.top-top:rect.bottom-bottom;
+}
 function bindMobileWorkoutViewport(){
- const media=matchMedia('(pointer:coarse)'),vv=window.visualViewport;
- const root=document.documentElement;
+ const media=matchMedia('(pointer:coarse)'),vv=window.visualViewport,root=document.documentElement;
  if(!vv)return;
- let frame=0,focusTimer=0,baseline=0,lastWidth=0,keyboard=false;
+ let frame=0,settle1=0,settle2=0,baseline=0,lastWidth=0,keyboard=false,layoutHeight=0;
+ let pendingCorrection=false,editUntil=0,manualUntil=0,anchor=null,composing=false,lastField=null;
  const editable=el=>el instanceof HTMLElement&&(el.isContentEditable||el.matches('textarea,input:not([type=checkbox]):not([type=radio]):not([type=button]):not([type=submit]):not([type=file]):not([type=hidden]):not([type=date]):not([type=time])'));
- const workoutInput=()=>{const el=document.activeElement;return el?.matches('.qh-v2 input[data-field],.qh-unified[contenteditable=true]')?el:null;};
+ const workoutInput=()=>{
+  const el=document.activeElement;
+  if(el?.matches('.qh-v2 input[data-field],.qh-unified[contenteditable=true]')){lastField=el;return el;}
+  // WebKit can temporarily expose body as the active element during IME.
+  // Retain the last connected editor only during that composition.
+  return keyboard&&composing&&lastField?.isConnected&&(el===document.body||el===root)?lastField:null;
+ };
  const setVar=(name,n)=>{const value=Math.round(n*100)/100+'px';if(root.style.getPropertyValue(name)!==value)root.style.setProperty(name,value);};
  function update(){
-  frame=0;
-  if(!media.matches){delete root.dataset.cfitKeyboardOpen;keyboard=false;baseline=0;return;}
-  const h=vv.height,w=vv.width,top=vv.offsetTop;
+  if(!media.matches){root.removeAttribute('data-cfit-keyboard-open');keyboard=false;baseline=0;layoutHeight=0;anchor=null;return;}
+  const h=vv.height,w=vv.width;
   if(!Number.isFinite(h)||h<=0)return;
-  if(!lastWidth||Math.abs(w-lastWidth)>70){baseline=Math.max(h,root.clientHeight);keyboard=false;}
-  lastWidth=w;
-  baseline=Math.max(baseline,h,root.clientHeight);
-  keyboard=(baseline-h>100)&&editable(document.activeElement);
+  if(!lastWidth||Math.abs(w-lastWidth)>70){baseline=Math.max(h,root.clientHeight);keyboard=false;layoutHeight=0;anchor=null;}
+  lastWidth=w;baseline=Math.max(baseline,h,root.clientHeight);
+  const wasOpen=keyboard,inset=Math.max(0,baseline-h);
+  // Once the keyboard is open, temporary IME focus changes must not
+  // repeatedly re-show the navigation and resize the scroll pane.
+  keyboard=inset>100&&(keyboard||editable(document.activeElement));
   root.toggleAttribute('data-cfit-keyboard-open',keyboard);
-  if(keyboard){setVar('--cfit-visual-top',top);setVar('--cfit-visual-height',h);}
+  if(!keyboard){layoutHeight=0;anchor=null;composing=false;lastField=null;return;}
+  setVar('--cfit-keyboard-inset',inset);
+  // Dialog geometry updates only for genuine keyboard-height changes,
+  // not on visualViewport scroll/pan notifications.
+  if(!wasOpen||!layoutHeight||Math.abs(h-layoutHeight)>12){
+   layoutHeight=h;setVar('--cfit-visual-top',vv.offsetTop);setVar('--cfit-visual-height',h);
+  }
  }
- function queue(){if(!frame)frame=requestAnimationFrame(update);}
+ function visibleBounds(container){
+  const bounds=container?.getBoundingClientRect();
+  return {top:Math.max(vv.offsetTop+12,bounds?bounds.top+12:-Infinity),bottom:Math.min(vv.offsetTop+vv.height-24,bounds?bounds.bottom-12:Infinity)};
+ }
  function keepFieldVisible(){
-  focusTimer=0;if(frame)cancelAnimationFrame(frame);update();
-  const input=workoutInput();if(!media.matches||!keyboard||!input?.isConnected)return;
-  const rect=input.getBoundingClientRect(),dialog=input.closest('dialog[open]'),bounds=dialog?.getBoundingClientRect();
-  const top=Math.max(vv.offsetTop+12,bounds?bounds.top+12:-Infinity);
-  const bottom=Math.min(vv.offsetTop+vv.height-20,bounds?bounds.bottom-12:Infinity);
-  if(bottom-top<rect.height)return;
-  const delta=rect.top<top?rect.top-top:rect.bottom>bottom?rect.bottom-bottom:0;
-  if(Math.abs(delta)<2)return;
-  if(dialog)dialog.scrollTop+=delta;else pageScrollBy(0,delta);
+  const field=workoutInput();if(!media.matches||!keyboard||!field?.isConnected||Date.now()<manualUntil)return;
+  let caret=workoutCaretBounds(field);
+  // During native candidate composition, Selection may briefly be absent.
+  // Track the last real caret relative to its unchanged row instead.
+  if(!caret&&anchor?.field===field&&anchor.line.isConnected){
+   const y=anchor.line.getBoundingClientRect().top+anchor.caretOffset;
+   caret={line:anchor.line,rect:{top:y,bottom:y+anchor.caretHeight}};
+  }
+  if(!caret)return;
+  const container=field.closest('dialog[open]')||mobilePageScroller();
+  const {top,bottom}=visibleBounds(container),lineTop=caret.line.getBoundingClientRect().top-vv.offsetTop;
+  // A remembered position follows the active line, not the entire editor.
+  // Normal wrapping/newlines stay native; only unexpected container panning
+  // is corrected. Switching lines creates a new anchor.
+  const same=anchor?.field===field&&anchor.line===caret.line;
+  const activeEdit=composing||Date.now()<editUntil;
+  const drift=same&&activeEdit&&field.matches('.qh-unified')?lineTop-anchor.lineTop:0;
+  const anchorY=same&&activeEdit?anchor.caretY+vv.offsetTop:null;
+  const delta=workoutCaretScrollDelta(caret.rect,top,bottom,anchorY,drift);
+  if(Math.abs(delta)>=2){
+   if(container)container.scrollTop+=delta;else pageScrollBy(0,delta);
+  }
+  const after=workoutCaretBounds(field);
+  if(after){
+   const b=visibleBounds(container);
+   if(after.rect.top>=b.top-2&&after.rect.bottom<=b.bottom+2){
+    anchor={field,line:after.line,lineTop:after.line.getBoundingClientRect().top-vv.offsetTop,caretY:after.rect.top-vv.offsetTop,caretOffset:after.rect.top-after.line.getBoundingClientRect().top,caretHeight:after.rect.bottom-after.rect.top};
+   }
+  }
  }
- function scheduleCorrection(){if(!media.matches||!workoutInput())return;clearTimeout(focusTimer);focusTimer=setTimeout(keepFieldVisible,100);}
- function resize(){queue();scheduleCorrection();}
+ function queue(correct=false){
+  pendingCorrection=pendingCorrection||correct;
+  if(!frame)frame=requestAnimationFrame(()=>{frame=0;const shouldCorrect=pendingCorrection;pendingCorrection=false;update();if(shouldCorrect)keepFieldVisible();});
+ }
+ function settle(){
+  clearTimeout(settle1);clearTimeout(settle2);
+  settle1=setTimeout(()=>queue(true),80);settle2=setTimeout(()=>queue(true),220);
+ }
+ function markEdit(resetAnchor=false){
+  if(!media.matches||!workoutInput())return;
+  if(resetAnchor)anchor=null;
+  manualUntil=0;editUntil=Date.now()+600;queue(true);settle();
+ }
+ function resize(){queue(true);settle();}
+ function pan(){if(keyboard)queue((composing||Date.now()<editUntil)&&Date.now()>=manualUntil);}
  vv.addEventListener('resize',resize);
- // A viewport pan while the keyboard is open may change input visibility.
- // Ordinary scrolling never changes dock placement or shell height.
- vv.addEventListener('scroll',()=>{if(keyboard)queue();},{passive:true});
+ vv.addEventListener('scroll',pan,{passive:true});
+ // Safari can scroll the inner pane instead of the visual viewport while
+ // composing. Check its caret only during real keyboard activity, never
+ // fight an intentional touch scroll.
+ document.addEventListener('scroll',pan,{capture:true,passive:true});
+ document.addEventListener('touchmove',()=>{manualUntil=Date.now()+500;anchor=null;},{passive:true,capture:true});
  window.addEventListener('resize',resize);
  window.addEventListener('pageshow',resize);media.addEventListener?.('change',resize);
- document.addEventListener('focusin',()=>{queue();scheduleCorrection();});
- document.addEventListener('focusout',queue);
- document.addEventListener('input',e=>{if(e.target===workoutInput())scheduleCorrection();});
+ document.addEventListener('focusin',()=>{anchor=null;composing=false;queue(true);settle();});
+ document.addEventListener('focusout',e=>{if(!composing||e.relatedTarget){anchor=null;composing=false;lastField=null;}queue();});
+ document.addEventListener('click',e=>{const field=workoutInput();if(field?.contains(e.target))markEdit(true);else if(composing){composing=false;anchor=null;lastField=null;}});
+ document.addEventListener('beforeinput',e=>{if(e.target===workoutInput())markEdit();});
+ document.addEventListener('input',e=>{if(e.target===workoutInput())markEdit();});
+ document.addEventListener('compositionstart',e=>{if(e.target===workoutInput()){composing=true;markEdit();}});
+ document.addEventListener('compositionupdate',e=>{if(e.target===workoutInput())markEdit();});
+ document.addEventListener('compositionend',e=>{if(e.target===workoutInput()){composing=false;markEdit();}});
  update();
 }
 document.addEventListener('DOMContentLoaded',bindMobileWorkoutViewport,{once:true});
