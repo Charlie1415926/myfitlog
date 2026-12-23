@@ -996,6 +996,16 @@ html[data-cfit-page="search"] #resultList>.empty{grid-column:1/-1}
 .qh-unified .qh-token-row.qh-locked{display:inline-block;max-width:100%;margin:0;padding:1px 4px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.6;vertical-align:baseline;cursor:text;user-select:none;-webkit-user-select:none}
 .qh-unified .qh-token-row[hidden]{display:none!important}
 .qh-unified .qh-note-slot{display:inline;min-width:0;min-height:0;padding:0;margin:0;outline:none;white-space:pre-wrap;overflow-wrap:anywhere}
+.qh-record-entry[hidden]{display:none!important}
+.qh-entry-toggle{margin-top:12px}
+.qh-v2 .qh-options{grid-template-columns:repeat(3,minmax(0,1fr))}
+.qh-v2 .qh-options label{min-width:0}
+.qh-v2 .qh-options select{width:100%;min-width:0}
+.qh-v2 .qh-row[data-active="true"]{border-bottom-color:var(--brand)}
+.qh-v2 .qh-delete{font-weight:800}
+.qh-confirm-hint{font-size:12px;align-self:center}
+@media(max-width:440px){.qh-v2 .qh-options{grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}.qh-v2 .qh-options select{padding:7px 4px;font-size:13px}}
+
 </style>
 </head><body><svg aria-hidden="true" width="0" height="0" style="position:absolute;pointer-events:none" xmlns="http://www.w3.org/2000/svg"><defs><filter id="muscle-light-alpha" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="0 0 0 0 0.12  0 0 0 0 0.14  0 0 0 0 0.22  -0.3189 -1.0728 -0.1083 0 1.25"/></filter><filter id="lava-neon-palette" color-interpolation-filters="sRGB"><feComponentTransfer><feFuncR type="table" tableValues="0.025 0.075 0.20 0.43 0.77 1 1"/><feFuncG type="table" tableValues="0.025 0.033 0.045 0.09 0.19 0.40 0.69"/><feFuncB type="table" tableValues="0.032 0.035 0.04 0.035 0.025 0.035 0.20"/></feComponentTransfer></filter><filter id="muscle-dark-alpha" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  -0.3189 -1.0728 -0.1083 0 1.25"/></filter></defs></svg><div class="app"><div id="cfitSearchHeader"><header class="topbar"><div class="brand" style="display:flex;align-items:center;gap:10px"><span class="myfitlog-brand-icon" aria-hidden="true"></span><h1>CFitLog</h1></div><div class="top-actions cfit-header-actions"><button type="button" id="mf-language-switch" hidden tabindex="-1" aria-hidden="true">EN</button><div class="cfit-header-controls"><button type="button" class="cfit-language-trigger" id="cfitLanguageOpen" aria-label="選擇語言" aria-haspopup="dialog"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg><span id="cfitLanguageCode">中文</span></button><button type="button" id="cfitAccountOpen" class="cfit-account-trigger" aria-expanded="false" aria-controls="cfitAccountMenu"><span id="cfitAccountName">訪客</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="7" r="3"/><path d="M5 21v-3a7 7 0 0 1 14 0v3"/></svg><svg class="cfit-account-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></div><div id="cfitAccountMenu" class="cfit-account-menu" hidden><div class="cfit-account-menu-title" id="cfitAccountMenuTitle">訪客</div><p class="muted" id="cfitAccountHint">登入後即可儲存及同步個人訓練紀錄。</p><button type="button" class="btn small primary" id="googleLogin" hidden>使用 Google 登入</button><button type="button" class="btn small" id="googleLogout" hidden>登出</button><button type="button" class="btn small" id="adminModeSwitch" hidden>進入管理員模式</button><div class="cloudbar" id="cloudBar"><div><strong>☁ 雲端同步</strong> <span id="cloudUser" class="username"></span></div><span id="cloudStatus" class="status" role="status" aria-live="polite">正在確認設定…</span><div class="actions"><button type="button" class="btn small" id="publishCatalog" hidden>發布管理員動作庫</button><a id="cloudSetup" class="btn small" href="SETUP.md" hidden>Firebase 設定教學</a></div></div></div></div></header>
 <div class="card filters unified-search" id="searchFilters">
@@ -1025,7 +1035,7 @@ html[data-cfit-page="search"] #resultList>.empty{grid-column:1/-1}
 <section class="page" data-page="history"><div class="card"><div class="exercise-head"><div><div class="crumb">依日期整理</div><h2>訓練紀錄總覽</h2></div></div><div class="history-toolbar" id="recordBulkToolbar"><span class="muted" id="selectedRecordCount">已選 0 筆</span><button class="btn small" id="selectAllRecords">全選</button><button class="btn small" id="clearSelectedRecords">全不選</button><button class="btn small danger" id="deleteSelectedRecords" type="button" aria-label="刪除已選紀錄" title="刪除已選紀錄" disabled><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M5 6l1 14h12l1-14M10 10v6M14 10v6"/></svg></button></div><div class="history-overview" id="historyOverview"></div></div></section>
 <section class="page" data-page="manage"><div class="card"><h2>圖片來源與授權</h2><p class="muted"><a href="https://repdb.co/" target="_blank" rel="noopener">Exercise data by RepDB (repdb.co)</a> · <a href="https://github.com/RepDB/exercise-dataset/blob/main/LICENSE-DATA.md" target="_blank" rel="noopener">Free Tier License</a><br><a href="https://github.com/hitmanrepo/open-exercise-illustrations" target="_blank" rel="noopener">Open Exercise Illustrations</a> · CC0 1.0</p></div><div class="card"><h2>CFitLog 版本管理</h2><p class="muted">Language engine: fedb-zh-v2</p><p>目前版本：<code id="mf-current-version">—</code></p><p class="muted">採手動更新，不會在背景自動檢查版本。</p><p>版本狀態：<span id="mf-version-status" aria-live="polite">尚未檢查</span></p><p>上次檢查：<span id="mf-last-check">—</span></p><div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn primary" id="mf-check">檢查更新</button><button type="button" class="btn" id="mf-reload">重新載入</button></div><details style="margin-top:14px"><summary>鍵盤捲動診斷 · K2</summary><label><input type="checkbox" id="kb-debug"> 啟用本機診斷（僅記錄位置與事件，取消勾選即清除）</label><pre hidden id="kb-report" style="max-height:220px;overflow:auto;font-size:12px;white-space:pre-wrap;overflow-wrap:anywhere"></pre></details></div><div class="card"><div class="exercise-head"><div><div class="crumb">雲端資料管理</div><h2>備份與還原</h2></div></div><div class="notice">訓練紀錄只屬於各自帳號，未登入訪客無法查看。請定期匯出 JSON 備份。</div><p id="managerStats" style="line-height:1.7"></p><div class="toolbar"><button class="btn primary" data-export>匯出 JSON 備份</button><button class="btn" data-import>匯入 JSON 備份</button><button class="btn danger" id="resetData" hidden>還原 Excel 初始資料</button><button class="btn" id="restorePublicCatalog" hidden>全部動作還原成與公用動作庫相同</button></div></div><div class="card" id="legacyMigrationPanel" hidden><div class="exercise-head"><div><h2 id="legacyMigrationTitle">動作庫儲存最佳化</h2></div></div><p class="muted" id="legacyMigrationNote" style="line-height:1.6"></p><div class="toolbar"><button type="button" class="btn" id="legacyMigrationPreview">比對並下載遷移備份</button><button type="button" class="btn primary" id="legacyMigrationApply">選擇備份並執行遷移</button><button type="button" class="btn" id="legacyMigrationRollback" hidden>使用遷移備份復原</button><input type="file" id="legacyMigrationFile" accept="application/json,.json" hidden></div><p id="legacyMigrationResult" role="status" aria-live="polite" style="white-space:pre-line;line-height:1.6"></p></div><div class="card theme-settings appearance-panel"><div class="exercise-head"><div><div class="crumb">個人化設定</div><h2>介面外觀</h2></div></div><div class="appearance-picker" role="group" aria-label="介面主題"><button type="button" class="appearance-option" data-appearance="light" aria-pressed="false"><span class="appearance-phone preview-light" aria-hidden="true"><span class="appearance-mini-title">// CFitLog</span><span class="appearance-mini-cloud">☁ 雲端同步</span><span class="appearance-mini-card"><b>訓練紀錄</b><span class="appearance-mini-line"></span><span class="appearance-mini-inputs"><i>8.5</i><i>12</i><i>3</i></span><span class="appearance-mini-save">儲存紀錄</span></span><span class="appearance-mini-nav"><i>⌕</i><i>＋</i><i>◷</i><i>⚙</i></span></span><span class="appearance-label">淺色</span><span class="appearance-check" aria-hidden="true"></span></button><button type="button" class="appearance-option" data-appearance="dark" aria-pressed="false"><span class="appearance-phone preview-dark" aria-hidden="true"><span class="appearance-mini-title">// CFitLog</span><span class="appearance-mini-cloud">☁ 雲端同步</span><span class="appearance-mini-card"><b>訓練紀錄</b><span class="appearance-mini-line"></span><span class="appearance-mini-inputs"><i>8.5</i><i>12</i><i>3</i></span><span class="appearance-mini-save">儲存紀錄</span></span><span class="appearance-mini-nav"><i>⌕</i><i>＋</i><i>◷</i><i>⚙</i></span></span><span class="appearance-label">深色</span><span class="appearance-check" aria-hidden="true"></span></button></div></div></section>
 </main></div>
-<dialog id="cfitLanguageDialog" class="record-edit-dialog" aria-labelledby="cfitLanguageHeading"><div class="cfit-language-head"><h3 id="cfitLanguageHeading">選擇語言</h3><button type="button" id="cfitLanguageClose" aria-label="關閉" class="btn small">×</button></div><button type="button" class="cfit-language-option" data-cfit-language="zh-Hant" aria-pressed="true"><span>繁體中文</span><span class="cfit-language-tick" aria-hidden="true">✓</span></button><button type="button" class="cfit-language-option" data-cfit-language="en" aria-pressed="false"><span>English</span><span class="cfit-language-tick" aria-hidden="true">✓</span></button></dialog><dialog id="recordEditDialog" class="record-edit-dialog" aria-labelledby="recordEditHeading"><h3 id="recordEditHeading" tabindex="-1" autofocus>編輯訓練紀錄</h3><form method="dialog" id="recordEditForm"><div class="dialog-fields"><label>日期<input class="input" type="date" id="recordEditDate" required></label><label>時間<input class="input" type="time" id="recordEditTime"></label><label>訓練內容<textarea class="textarea" id="recordEditContent" required rows="5"></textarea></label><label>總 RPE（1～10，可留空）<input class="input" type="number" id="recordEditRpe" min="1" max="10" step="1" placeholder="1～10"></label></div><div class="toolbar"><button class="btn primary" type="submit" value="save">儲存修改</button><button class="btn" type="button" id="cancelRecordEdit">取消</button></div></form></dialog>
+<dialog id="cfitLanguageDialog" class="record-edit-dialog" aria-labelledby="cfitLanguageHeading"><div class="cfit-language-head"><h3 id="cfitLanguageHeading">選擇語言</h3><button type="button" id="cfitLanguageClose" aria-label="關閉" class="btn small">×</button></div><button type="button" class="cfit-language-option" data-cfit-language="zh-Hant" aria-pressed="true"><span>繁體中文</span><span class="cfit-language-tick" aria-hidden="true">✓</span></button><button type="button" class="cfit-language-option" data-cfit-language="en" aria-pressed="false"><span>English</span><span class="cfit-language-tick" aria-hidden="true">✓</span></button></dialog><dialog id="recordEditDialog" class="record-edit-dialog" aria-labelledby="recordEditHeading"><h3 id="recordEditHeading" tabindex="-1" autofocus>編輯訓練紀錄</h3><form method="dialog" id="recordEditForm"><div class="dialog-fields"><label>日期<input class="input" type="date" id="recordEditDate" required></label><label>時間<input class="input" type="time" id="recordEditTime"></label><label>訓練內容<textarea class="textarea" id="recordEditContent" required rows="5"></textarea></label><label>rpe<input class="input" type="number" aria-label="rpe（1～10，可留空）" id="recordEditRpe" min="1" max="10" step="1" placeholder="1～10"></label></div><div class="toolbar"><button class="btn primary" type="submit" value="save">儲存修改</button><button class="btn" type="button" id="cancelRecordEdit">取消</button></div></form></dialog>
  <dialog class="cfit-list-dialog muscle-map-dialog" id="muscleMapDialog" aria-labelledby="muscleMapHeading">
   <div class="cfit-list-dialog-head"><h3 id="muscleMapHeading">肌群圖查找</h3><button type="button" class="btn small" id="closeMuscleMap" aria-label="關閉" autofocus>×</button></div>
   <div class="visual-diagram" id="visualMuscleDiagram" aria-label="前後人體 18 肌群選取圖"></div>
@@ -1776,20 +1786,49 @@ function renderDetail(){const e=getSelected(),p=document.querySelector('#detailP
 
 let quickHistoryMode='quick';
 let editQuickWidget=null;
-function quickValid(v){return v.blocks.length>0&&v.blocks.every(b=>Number.isFinite(Number(b.kg))&&Number.isSafeInteger(Number(b.reps))&&Number(b.reps)>0&&Number.isSafeInteger(Number(b.sets))&&Number(b.sets)>0);}
-function quickPayload(v){return {side:v.side,unit:v.unit,blocks:v.blocks.map(b=>({weightKg:Number(b.kg),reps:Number(b.reps),sets:Number(b.sets)}))};}
-function quickContent(v){return v.blocks.map(b=>(Number(b.kg)?Number(b.kg)+' kg × ':'')+Number(b.reps)+(v.unit==='seconds'?' 秒':' 下')+(v.side==='single'?'/側':'')+' × '+Number(b.sets)+' 組').join('\n');}
+let quickEntryState=null;
+const QUICK_LB_KG=0.45359237;
+function quickWeightUnit(v){return v?.weightUnit==='lb'?'lb':'kg';}
+function quickWeightKg(v,b){
+ if(b.kg==null||String(b.kg).trim()==='')return 0;
+ if(typeof b.canonicalKg==='number'&&Number.isFinite(b.canonicalKg))return b.canonicalKg;
+ return Number(b.kg)*(quickWeightUnit(v)==='lb'?QUICK_LB_KG:1);
+}
+function quickWeightString(n){return String(Number(n.toFixed(6)));}
+function quickConvertWeight(b,from,to){
+ if(b.kg==null||String(b.kg).trim()==='')return {...b,kg:'',canonicalKg:undefined};
+ const kg=quickWeightKg({weightUnit:from},b);
+ if(!Number.isFinite(kg))return {...b,canonicalKg:undefined};
+ return {...b,kg:quickWeightString(kg/(to==='lb'?QUICK_LB_KG:1)),canonicalKg:kg};
+}
+function quickValid(v){return v.blocks.length>0&&v.blocks.every(b=>Number.isFinite(Number(b.kg))&&Number.isFinite(quickWeightKg(v,b))&&Number.isSafeInteger(Number(b.reps))&&Number(b.reps)>0&&Number.isSafeInteger(Number(b.sets))&&Number(b.sets)>0);}
+function quickPayload(v){
+ const lb=quickWeightUnit(v)==='lb';
+ return {side:v.side,unit:v.unit,...(lb?{weightUnit:'lb'}:{}),blocks:v.blocks.map(b=>({weightKg:quickWeightKg(v,b),reps:Number(b.reps),sets:Number(b.sets),...(lb?{weightLb:Number(b.kg)}:{})}))};
+}
+function quickContent(v){const w=quickWeightUnit(v);return v.blocks.map(b=>(Number(b.kg)?Number(b.kg)+' '+w+' × ':'')+Number(b.reps)+(v.unit==='seconds'?' 秒':' 下')+(v.side==='single'?'/側':'')+' × '+Number(b.sets)+' 組').join('\n');}
 function parseQuickRecord(h){
  if(!h)return null;
  const structured=h.workout;
  if(structured&&Array.isArray(structured.blocks)&&structured.blocks.length&&['normal','single'].includes(structured.side)&&['reps','seconds'].includes(structured.unit)){
-  const v={side:structured.side,unit:structured.unit,blocks:structured.blocks.map(b=>({kg:String(b.weightKg??''),reps:String(b.reps??''),sets:String(b.sets??'')}))};
+  const weightUnit=quickWeightUnit(structured);
+  const v={side:structured.side,unit:structured.unit,...(weightUnit==='lb'?{weightUnit}:{}),blocks:structured.blocks.map(b=>{
+   const kg=Number(b.weightKg),lb=b.weightLb!=null&&Number.isFinite(Number(b.weightLb))?String(b.weightLb):quickWeightString(kg/QUICK_LB_KG);
+   return {kg:weightUnit==='lb'?lb:String(b.weightKg??''),reps:String(b.reps??''),sets:String(b.sets??''),...(weightUnit==='lb'&&Number.isFinite(kg)?{canonicalKg:kg}:{})};
+  })};
   if(quickValid(v))return v;
  }
  const lines=String(h.content||'').trim().split(/[\n、；;]+/).filter(x=>x.trim());
- let side,unit;const blocks=[];
- for(const line of lines){const m=line.trim().match(/^(?:([+\-−]?\d+(?:\.\d+)?)\s*(?:kg|公斤)\s*[×xX*＊]\s*)?(\d+)\s*(下|次|秒)(\s*[/／]\s*側)?\s*[×xX*＊]\s*(\d+)\s*組$/i);if(!m)return null;const a=m[4]?'single':'normal',u=m[3]==='秒'?'seconds':'reps';if(side&&side!==a||unit&&unit!==u)return null;side=a;unit=u;blocks.push({kg:(m[1]||'').replace('−','-'),reps:m[2],sets:m[5]});}
- const v={side:side||'normal',unit:unit||'reps',blocks};return quickValid(v)?v:null;
+ let side,unit,weightUnit;const blocks=[];
+ for(const line of lines){
+  const m=line.trim().match(/^(?:([+\-−]?\d+(?:\.\d+)?)\s*(kg|公斤|lbs?|磅)\s*[×xX*＊]\s*)?(\d+)\s*(下|次|秒)(\s*[/／]\s*側)?\s*[×xX*＊]\s*(\d+)\s*組$/i);
+  if(!m)return null;
+  const a=m[5]?'single':'normal',u=m[4]==='秒'?'seconds':'reps',w=m[2]?(/^(lbs?|磅)$/i.test(m[2])?'lb':'kg'):null;
+  if(side&&side!==a||unit&&unit!==u||w&&weightUnit&&w!==weightUnit)return null;
+  side=a;unit=u;if(w)weightUnit=w;
+  blocks.push({kg:(m[1]||'').replace('−','-'),reps:m[3],sets:m[6]});
+ }
+ const v={side:side||'normal',unit:unit||'reps',...(weightUnit==='lb'?{weightUnit}:{}),blocks};return quickValid(v)?v:null;
 }
 
 function bindQuickScrub(input,key,step,refresh){
@@ -1814,45 +1853,99 @@ function bindQuickScrub(input,key,step,refresh){
  input.title='點一下手動輸入；手機長按後上下滑動調整';
 }
 
-function createQuickWidget({initial,previous,onReuse,onChange}={}){
+function createQuickWidget({initial,onChange}={}){
  const panel=document.createElement('div');panel.className='quick-history qh-v2';
- panel.innerHTML='<div class="qh-options"><label>動作方式<select class="select qh-side"><option value="normal">一般／雙側</option><option value="single">單側各做</option></select></label><label>紀錄單位<select class="select qh-unit"><option value="reps">次數</option><option value="seconds">秒數</option></select></label></div><div class="qh-rows"></div><div class="qh-actions"><button type="button" class="btn small qh-add">＋ 新增一組</button><button type="button" class="btn small qh-last">↻ 帶入上次紀錄</button></div>';
- const rows=panel.querySelector('.qh-rows'),side=panel.querySelector('.qh-side'),unit=panel.querySelector('.qh-unit'),reuse=panel.querySelector('.qh-last');
- const readRow=row=>({...Object.fromEntries(Array.from(row.querySelectorAll('input')).map(i=>[i.dataset.field,i.value])),blockId:row.dataset.blockId});
- const value=()=>({side:side.value,unit:unit.value,blocks:[...rows.querySelectorAll('.qh-row[data-confirmed="true"]')].map(readRow),pending:[...rows.querySelectorAll('.qh-row[data-confirmed="false"]')].map(row=>({...readRow(row),dirty:row.dataset.dirty==='true'}))});
- const validRow=row=>quickValid({blocks:[readRow(row)]});
- function confirmRow(row){if(!validRow(row)){toast('請填入有效次數與組數；重量可留空');return false;}row.dataset.confirmed='true';row.dataset.dirty='false';return true;}
+ panel.innerHTML='<div class="qh-options"><label>動作方式<select class="select qh-side"><option value="normal">一般／雙側</option><option value="single">單側各做</option></select></label><label>紀錄單位<select class="select qh-unit"><option value="reps">次數</option><option value="seconds">秒數</option></select></label><label>重量單位<select class="select qh-weight-unit"><option value="kg">公斤 (kg)</option><option value="lb">磅 (lb)</option></select></label></div><div class="qh-rows"></div><div class="qh-actions"><button type="button" class="btn small qh-add">＋ 新增一組</button><button type="button" class="btn small qh-last">− 刪除一組</button><span class="qh-confirm-hint muted">× 未確認（點一下確認） · ✓ 已確認</span></div>';
+ const rows=panel.querySelector('.qh-rows'),side=panel.querySelector('.qh-side'),unit=panel.querySelector('.qh-unit'),weight=panel.querySelector('.qh-weight-unit'),remove=panel.querySelector('.qh-last');
+ let active=null,weightUnit='kg',loading=false;
+ const readRow=row=>{
+  const b={...Object.fromEntries(Array.from(row.querySelectorAll('input')).map(i=>[i.dataset.field,i.value])),blockId:row.dataset.blockId};
+  if(b.kg!==''&&row._canonicalText===b.kg&&Number.isFinite(row._canonicalKg))b.canonicalKg=row._canonicalKg;
+  return b;
+ };
+ function writeWeight(row,b){
+  const input=row.querySelector('input[data-field="kg"]');input.value=b.kg??'';
+  row._canonicalKg=b.canonicalKg;row._canonicalText=input.value;
+ }
+ const dirty=row=>!!row._confirmed||['kg','reps','sets'].some(k=>String(readRow(row)[k]??'').trim()!=='');
+ const value=()=>{
+  const list=[...rows.children].map(row=>{
+   const b=readRow(row),confirmed=row.dataset.confirmed==='true';
+   return {...b,confirmed,dirty:!confirmed&&dirty(row),...(row._confirmed?{confirmedValue:{...row._confirmed}}:{})};
+  });
+  return {side:side.value,unit:unit.value,weightUnit,blocks:list.filter(b=>b.confirmedValue).map(b=>b.confirmedValue),pending:list.filter(b=>!b.confirmed).map(({confirmed,confirmedValue,...b})=>b),rows:list};
+ };
+ function selectRow(row){active=row;for(const r of rows.children)r.dataset.active=String(r===active);}
+ function confirmRow(row){
+  const b=readRow(row);
+  if(!quickValid({weightUnit,blocks:[b]})){toast('請填入有效次數與組數；重量可留空');return false;}
+  row._confirmed={...b};row.dataset.confirmed='true';return true;
+ }
  function refresh(){
-  for(const row of rows.children){const b=readRow(row),k=Number(b.kg)||0,confirmed=row.dataset.confirmed==='true';
+  for(const row of rows.children){
+   const b=readRow(row),k=Number(b.kg)||0,confirmed=row.dataset.confirmed==='true';
    const setText=(el,text)=>{if(el.textContent!==text)el.textContent=text;};
-   // Do not rebuild labels/buttons on every keystroke; keep the focused
-   // control and its surrounding layout stable during native keyboard input.
    const unitLabel=row.querySelector('.qh-unit-label');
    if(unitLabel.dataset.qhUnit!==unit.value){unitLabel.dataset.qhUnit=unit.value;setText(unitLabel,unit.value==='seconds'?'秒數':'次數');}
-   setText(row.querySelector('.qh-assist'),k<0?'輔助減重 '+Math.abs(k)+' kg':'');
-   const action=row.querySelector('.qh-delete'),symbol=confirmed?'×':'✓';
+   const weightLabel=row.querySelector('.qh-weight-label');
+   if(weightLabel.dataset.qhUnit!==weightUnit){weightLabel.dataset.qhUnit=weightUnit;setText(weightLabel,'重量 '+weightUnit);}
+   setText(row.querySelector('.qh-assist'),k<0?'輔助減重 '+Math.abs(k)+' '+weightUnit:'');
+   const action=row.querySelector('.qh-delete'),symbol=confirmed?'✓':'×';
    if(action.textContent!==symbol||action.dataset.qhConfirmed!==String(confirmed)){
-    action.dataset.qhConfirmed=String(confirmed);setText(action,symbol);action.classList.toggle('danger',confirmed);action.classList.toggle('qh-confirm',!confirmed);action.title=confirmed?'移除這組':'確認這組';action.setAttribute('aria-label',action.title);
+    action.dataset.qhConfirmed=String(confirmed);setText(action,symbol);action.classList.toggle('danger',!confirmed);action.classList.toggle('qh-confirm',confirmed);action.title=confirmed?'已確認這組':'尚未確認，點一下確認';action.setAttribute('aria-label',action.title);action.setAttribute('aria-pressed',String(confirmed));
    }
-  }onChange?.(value());
+  }
+  remove.disabled=!rows.children.length;
+  if(!loading)onChange?.(value());
  }
- function append(b={kg:'',reps:'12',sets:'3'},confirmed=false){
-  const row=document.createElement('div');row.className='qh-row';row.dataset.blockId=b.blockId||uid('block');row.dataset.confirmed=String(confirmed);row.dataset.dirty=String(!confirmed&&!!b.dirty);
-  for(const [key,label,step] of [['kg','重量 kg',0.5],['reps','次數',1],['sets','組數',1]]){
-   const cell=document.createElement('div');cell.className='qh-cell';const lab=document.createElement('label'),caption=document.createElement('span');caption.textContent=label;if(key==='reps')caption.className='qh-unit-label';lab.append(caption);
-   const input=document.createElement('input');input.className='input';input.type='number';if(key!=='kg'){input.inputMode='numeric';input.min='1';}input.step=key==='kg'?'0.5':'1';input.dataset.field=key;input.value=b[key]??'';lab.append(input);cell.append(lab);
-   const changed=()=>{if(row.dataset.confirmed!=='true')row.dataset.dirty='true';refresh();};
+ function append(b={},confirmed=false,confirmedValue=null){
+  const row=document.createElement('div');row.className='qh-row';row.dataset.blockId=b.blockId||uid('block');row.dataset.confirmed=String(confirmed);
+  for(const [key,label,step] of [['kg','重量 '+weightUnit,0.5],['reps','次數',1],['sets','組數',1]]){
+   const cell=document.createElement('div');cell.className='qh-cell';const lab=document.createElement('label'),caption=document.createElement('span');caption.textContent=label;if(key==='reps')caption.className='qh-unit-label';if(key==='kg')caption.className='qh-weight-label';lab.append(caption);
+   const input=document.createElement('input');input.className='input';input.type='number';if(key!=='kg'){input.inputMode='numeric';input.min='1';}input.step=key==='kg'?'any':'1';input.dataset.field=key;input.value=b[key]??'';lab.append(input);cell.append(lab);
+   const changed=()=>{
+    row.dataset.confirmed='false';
+    if(key==='kg'&&row._canonicalText!==input.value){row._canonicalKg=undefined;row._canonicalText=undefined;}
+    selectRow(row);refresh();
+   };
    bindQuickScrub(input,key,step,changed);
    input.addEventListener('input',changed);row.append(cell);
   }
-  const del=document.createElement('button');del.type='button';del.className='btn small danger qh-delete';del.textContent='×';del.setAttribute('aria-label','移除這組');del.title='移除這組';del.onclick=()=>{if(row.dataset.confirmed==='true'){row.remove();if(!rows.children.length)append();}else if(!confirmRow(row))return;refresh();};row.append(del);
-  const note=document.createElement('div');note.className='qh-assist';row.append(note);rows.append(row);refresh();
+  const action=document.createElement('button');action.type='button';action.className='btn small qh-delete';action.onclick=()=>{selectRow(row);if(row.dataset.confirmed==='true')return;confirmRow(row);refresh();};row.append(action);
+  const note=document.createElement('div');note.className='qh-assist';row.append(note);rows.append(row);
+  writeWeight(row,b);
+  row._confirmed=confirmedValue?{...confirmedValue,blockId:row.dataset.blockId}:confirmed?readRow(row):null;
+  row.addEventListener('focusin',()=>selectRow(row));row.addEventListener('pointerdown',()=>selectRow(row),{passive:true});
+  selectRow(row);return row;
  }
- function load(v){side.value=v?.side||'normal';unit.value=v?.unit||'reps';rows.replaceChildren();if(v?.blocks?.length)v.blocks.forEach(b=>append(b,true));if(Array.isArray(v?.pending))v.pending.forEach(b=>append(b,false));if(!rows.children.length)append();refresh();}
+ function load(v){
+  loading=true;side.value=v?.side||'normal';unit.value=v?.unit||'reps';weightUnit=quickWeightUnit(v);weight.value=weightUnit;rows.replaceChildren();active=null;
+  if(Array.isArray(v?.rows)&&v.rows.length)v.rows.forEach(b=>append(b,b.confirmed===true,b.confirmedValue||null));
+  else{
+   if(v?.blocks?.length)v.blocks.forEach(b=>append(b,true));
+   if(Array.isArray(v?.pending))v.pending.forEach(b=>append(b.dirty?b:{blockId:b.blockId},false));
+  }
+  if(!rows.children.length)append();
+  loading=false;refresh();
+ }
  side.onchange=unit.onchange=refresh;
- panel.querySelector('.qh-add').onclick=()=>{const drafts=[...rows.children].filter(row=>row.dataset.confirmed==='false');if(drafts.some(row=>!validRow(row)))return toast('請先填寫有效次數與組數');drafts.forEach(confirmRow);const last=rows.lastElementChild;append(last?readRow(last):undefined);refresh();};
- reuse.hidden=!onReuse;reuse.disabled=!previous;reuse.title=previous?'帶入最近一筆完整紀錄':'最近一筆不是可辨識的數字紀錄';
- reuse.onclick=()=>{if(previous&&confirm('以上次完整紀錄取代目前數值與註解？')){load(previous);onReuse?.();}};
+ weight.onchange=()=>{
+  const next=weight.value==='lb'?'lb':'kg';
+  if(next===weightUnit)return;
+  for(const row of rows.children){
+   writeWeight(row,quickConvertWeight(readRow(row),weightUnit,next));
+   if(row._confirmed)row._confirmed=quickConvertWeight(row._confirmed,weightUnit,next);
+  }
+  weightUnit=next;refresh();
+ };
+ panel.querySelector('.qh-add').onclick=()=>{append();refresh();};
+ remove.title='刪除選取的一組，未選取時刪除最後一組';
+ remove.onclick=()=>{
+  const row=active&&rows.contains(active)?active:rows.lastElementChild;
+  if(!row)return;
+  const neighbor=row.previousElementSibling||row.nextElementSibling;
+  row.remove();if(!rows.children.length)append();else selectRow(neighbor||rows.lastElementChild);refresh();
+ };
  load(initial);return {panel,value,load};
 }
 
@@ -2298,7 +2391,7 @@ function attachWorkoutDraft(e,widget,unified,date,time,rpe){
  const eid=String(e.id),key=workoutDraftKey(eid);
  let stopped=false,restoring=true,lastSignature='';
  const snapshot=()=>({v:widget.value(),notes:unified.notes(),noteBreakOffsets:unified.noteBreakOffsets(),date:date.value,time:time.value,rpe:rpe.value});
- const meaningful=s=>s.v.blocks.length||s.v.pending.some(b=>b.dirty)||s.notes.some(n=>n.length)||s.rpe||s.v.side!=='normal'||s.v.unit!=='reps';
+ const meaningful=s=>s.v.blocks.length||s.v.pending.some(b=>b.dirty)||s.notes.some(n=>n.length)||s.rpe||s.v.side!=='normal'||s.v.unit!=='reps'||quickWeightUnit(s.v)!=='kg';
  // Ignore random row identifiers in change detection; IDs only map note slots during restoration.
  const signature=s=>JSON.stringify(s);
  const d={eid,key,capture(activity=true){
@@ -2580,13 +2673,24 @@ function bindMobileWorkoutViewport(){
 }
 document.addEventListener('DOMContentLoaded',bindMobileWorkoutViewport,{once:true});
 function bindQuickHistory(e,prior){
- const area=document.querySelector('.history-add'),submit=document.querySelector('#addHist'),rpe=document.querySelector('#histRpe');
+ const area=document.querySelector('.history-add'),submit=document.querySelector('#addHist'),rpe=document.querySelector('#histRpe'),dateInput=document.querySelector('#histDate');
  const unified=createUnifiedEditor(null);
- const prevRecord=prior[0],previous=prevRecord?(parseQuickRecord(prevRecord)||{side:'normal',unit:'reps',blocks:[]}):null;
- let draft=null;const widget=createQuickWidget({previous,onChange:v=>{unified.sync(v);draft?.capture();},onReuse:()=>{unified.restore(prevRecord,widget.value());rpe.value=rpeValue(prevRecord);draft?.capture();}});
- const time=document.createElement('input');time.type='time';time.className='input qh-time-input';time.value=recordTime();time.setAttribute('aria-label','訓練時間');const timeLabel=document.createElement('label');timeLabel.className='qh-time-label';const timeDisplay=document.createElement('span');timeDisplay.className='qh-mobile-time';timeDisplay.setAttribute('aria-hidden','true');const updateTimeDisplay=()=>{const [h,m]=time.value.split(':');timeDisplay.textContent=h===undefined||m===undefined?'選擇時間':`${Number(h)<12?'上午':'下午'}${Number(h)%12||12}:${m}`;};bindNativeReset(time,recordTime,updateTimeDisplay);updateTimeDisplay();timeLabel.append(timeDisplay,time);area.querySelector('.history-date-wrap').after(timeLabel);area.before(widget.panel,unified.box);area.classList.add('qh-numeric');submit.textContent='儲存為一筆紀錄';
- rpe.options[0].textContent='總 RPE';rpe.setAttribute('aria-label','總 RPE（1～10，可留空）');draft=attachWorkoutDraft(e,widget,unified,document.querySelector('#histDate'),time,rpe);
- submit.onclick=()=>{if(window.CloudTraining?.configured&&(!window.CloudTraining?.hasUser||!window.CloudTraining?.ready))return toast('請先登入並等待雲端同步');const date=document.querySelector('#histDate').value,v=widget.value(),rating=rpe.value.trim();if(!date||!quickDraftValid(v)||!rpeValid(rating))return toast('請確認所有已修改的組別（✓），並填日期；總 RPE 限 1～10');const data=unified.result(v);if(!data.content)return toast('請輸入訓練數值或文字');if(draft.key!==workoutDraftKey(e.id))return toast('帳號已變更，請重新開啟動作');e.history=e.history||[];e.history.push({id:uid('hist'),date,time:time.value||recordTime(),createdAt:new Date().toISOString(),...data,...(rating===''?{}:{rpe:Number(rating)})});if(save({recordIds:[String(e.id)]})===false)return toast('尚未儲存，草稿仍保留');draft.clear();renderDetail();toast('已新增一筆紀錄，等待雲端確認');};
+ let draft=null;const widget=createQuickWidget({onChange:v=>{unified.sync(v);draft?.capture();}});
+ const time=document.createElement('input');time.type='time';time.className='input qh-time-input';time.value=recordTime();time.setAttribute('aria-label','訓練時間');const timeLabel=document.createElement('label');timeLabel.className='qh-time-label';const timeDisplay=document.createElement('span');timeDisplay.className='qh-mobile-time';timeDisplay.setAttribute('aria-hidden','true');const updateTimeDisplay=()=>{const [h,m]=time.value.split(':');timeDisplay.textContent=h===undefined||m===undefined?'選擇時間':`${Number(h)<12?'上午':'下午'}${Number(h)%12||12}:${m}`;};bindNativeReset(time,recordTime,updateTimeDisplay);updateTimeDisplay();timeLabel.append(timeDisplay,time);area.querySelector('.history-date-wrap').after(timeLabel);
+ const toggle=document.createElement('button');toggle.type='button';toggle.className='btn primary qh-entry-toggle';toggle.setAttribute('aria-controls','qhNewRecordEntry');
+ const entry=document.createElement('div');entry.id='qhNewRecordEntry';entry.className='qh-record-entry';area.before(toggle,entry);entry.append(widget.panel,unified.box,area);
+ area.classList.add('qh-numeric');submit.textContent='儲存';rpe.options[0].textContent='rpe';rpe.setAttribute('aria-label','rpe（1～10，可留空）');
+ draft=attachWorkoutDraft(e,widget,unified,dateInput,time,rpe);
+ const key=draft.key||String(e.id),saved=!!readWorkoutDraft(draft.key);
+ const setOpen=open=>{
+  entry.hidden=!open;toggle.setAttribute('aria-expanded',String(open));toggle.textContent=open?'收合紀錄':readWorkoutDraft(draft.key)?'繼續新增紀錄':'＋ 新增一筆紀錄';quickEntryState={key,open};
+ };
+ toggle.onclick=()=>{
+  if(entry.hidden&&!readWorkoutDraft(draft.key)){dateInput.value=todayTaipei();time.value=recordTime();dateInput.dispatchEvent(new Event('change'));time.dispatchEvent(new Event('change'));updateTimeDisplay();}
+  setOpen(entry.hidden);
+ };
+ setOpen(quickEntryState?.key===key?quickEntryState.open:saved);
+ submit.onclick=()=>{if(window.CloudTraining?.configured&&(!window.CloudTraining?.hasUser||!window.CloudTraining?.ready))return toast('請先登入並等待雲端同步');const date=dateInput.value,v=widget.value(),rating=rpe.value.trim();if(!date||!quickDraftValid(v)||!rpeValid(rating))return toast('請確認所有已修改的組別（✓），並填日期；RPE 限 1～10');const data=unified.result(v);if(!data.content)return toast('請輸入訓練數值或文字');if(draft.key!==workoutDraftKey(e.id))return toast('帳號已變更，請重新開啟動作');e.history=e.history||[];e.history.push({id:uid('hist'),date,time:time.value||recordTime(),createdAt:new Date().toISOString(),...data,...(rating===''?{}:{rpe:Number(rating)})});if(save({recordIds:[String(e.id)]})===false)return toast('尚未儲存，草稿仍保留');draft.clear();quickEntryState=null;renderDetail();toast('已新增一筆紀錄，等待雲端確認');};
 }
 function setupQuickRecordEditor(record){
  const text=document.querySelector('#recordEditContent'),label=text.closest('label');document.querySelector('#recordEditQuickHost')?.remove();
@@ -3404,7 +3508,7 @@ async function check(){
 function start(){el('mf-current-version').textContent=current.slice(0,10);el('mf-check').onclick=()=>check();el('mf-reload').onclick=reload;}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});else start();
 })();
-</script><script src="assets/fedb-zh-Hant-v2.js?v=20261221-core-catalog1" defer></script><script src="assets/myfitlog-language-fedb-zh-v2.js?v=20261223-side-tuck1" defer></script><script id="cfitlog-header-controls">(function(){
+</script><script src="assets/fedb-zh-Hant-v2.js?v=20261221-core-catalog1" defer></script><script src="assets/myfitlog-language-fedb-zh-v2.js?v=20261223-manual-record1" defer></script><script id="cfitlog-header-controls">(function(){
 const $=id=>document.getElementById(id),account=$('cfitAccountOpen'),menu=$('cfitAccountMenu'),language=$('cfitLanguageDialog'),legacy=$('mf-language-switch'),cloudUser=$('cloudUser'),login=$('googleLogin'),logout=$('googleLogout');
 const setText=(el,value)=>{if(el.textContent!==value)el.textContent=value;};
 const en=()=>document.documentElement.lang==='en';
