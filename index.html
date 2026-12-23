@@ -2235,120 +2235,92 @@ function workoutCaretBounds(input){
  // viewport. Never use it as a fake caret in that situation.
  return line!==input&&usable(rect)?{rect,line}:null;
 }
-function workoutCaretScrollDelta(rect,top,bottom,anchorY=null,drift=0){
+// Only the initial keyboard reveal may request a scroll correction.
+// During the same open session the user controls the scroll position.
+function workoutCaretScrollDelta(rect,top,bottom){
  if(!rect||bottom-top<rect.bottom-rect.top||bottom<=top)return 0;
- const visible=rect.top>=top&&rect.bottom<=bottom;
- if(visible){
-  // Keep a row stationary during typing if Safari panned its scroll pane
-  // but the same caret would still fit at the earlier visual location.
-  return Math.abs(drift)>16&&rect.top-drift>=top&&rect.bottom-drift<=bottom?drift:0;
- }
- if(Number.isFinite(anchorY)){
-  const desired=Math.max(top,Math.min(bottom-(rect.bottom-rect.top),anchorY));
-  return rect.top-desired;
- }
- return rect.top<top?rect.top-top:rect.bottom-bottom;
+ return rect.top<top?rect.top-top:rect.bottom>bottom?rect.bottom-bottom:0;
 }
 function bindMobileWorkoutViewport(){
  const media=matchMedia('(pointer:coarse)'),vv=window.visualViewport,root=document.documentElement;
  if(!vv)return;
- let frame=0,settle1=0,settle2=0,baseline=0,lastWidth=0,keyboard=false,layoutHeight=0;
- let pendingCorrection=false,editUntil=0,manualUntil=0,anchor=null,composing=false,lastField=null;
+ let frame=0,positionTimer=0,closeTimer=0,baseline=0,lastWidth=0,keyboard=false;
+ let openingField=null,openingAt=0,initialPending=false,layoutHeight=0,clearance=0;
  const editable=el=>el instanceof HTMLElement&&(el.isContentEditable||el.matches('textarea,input:not([type=checkbox]):not([type=radio]):not([type=button]):not([type=submit]):not([type=file]):not([type=hidden]):not([type=date]):not([type=time])'));
- const workoutInput=()=>{
-  const el=document.activeElement;
-  if(el?.matches('.qh-v2 input[data-field],.qh-unified[contenteditable=true]')){lastField=el;return el;}
-  // WebKit can temporarily expose body as the active element during IME.
-  // Retain the last connected editor only during that composition.
-  return keyboard&&composing&&lastField?.isConnected&&(el===document.body||el===root)?lastField:null;
- };
+ const workoutInput=()=>{const el=document.activeElement;return el?.matches('.qh-v2 input[data-field],.qh-unified[contenteditable=true]')?el:null;};
  const setVar=(name,n)=>{const value=Math.round(n*100)/100+'px';if(root.style.getPropertyValue(name)!==value)root.style.setProperty(name,value);};
+ function cancelInitial(){
+  clearTimeout(positionTimer);positionTimer=0;initialPending=false;openingField=null;
+ }
+ function cancelClose(){clearTimeout(closeTimer);closeTimer=0;}
+ function closeSession(){
+  cancelInitial();cancelClose();keyboard=false;layoutHeight=0;clearance=0;root.removeAttribute('data-cfit-keyboard-open');
+ }
+ function positionOnce(){
+  positionTimer=0;if(!initialPending)return;
+  const field=openingField;
+  // Consume the permission BEFORE scrolling. No event caused by focus,
+  // composition, input, or scrolling may re-arm it during this session.
+  initialPending=false;openingField=null;
+  if(!media.matches||!keyboard||!field?.isConnected||field!==workoutInput()||baseline-vv.height<=80)return;
+  const caret=workoutCaretBounds(field);if(!caret)return;
+  const container=field.closest('dialog[open]')||mobilePageScroller(),bounds=container?.getBoundingClientRect();
+  const top=Math.max(vv.offsetTop+12,bounds?bounds.top+12:-Infinity),bottom=Math.min(vv.offsetTop+vv.height-24,bounds?bounds.bottom-12:Infinity);
+  const delta=workoutCaretScrollDelta(caret.rect,top,bottom);
+  if(Math.abs(delta)>=2){if(container)container.scrollTop+=delta;else pageScrollBy(0,delta);}
+ }
+ function scheduleInitial(){
+  if(!initialPending)return;
+  clearTimeout(positionTimer);
+  // Allow the keyboard animation to settle but never keep the automatic
+  // positioning armed indefinitely. This is a single delayed correction.
+  const delay=Math.min(140,Math.max(0,420-(Date.now()-openingAt)));
+  positionTimer=setTimeout(positionOnce,delay);
+ }
+ function updateOpeningGeometry(h){
+  layoutHeight=h;setVar('--cfit-visual-top',vv.offsetTop);setVar('--cfit-visual-height',h);
+ }
+ function startSession(h,inset){
+  keyboard=true;clearance=inset;root.setAttribute('data-cfit-keyboard-open','');
+  setVar('--cfit-keyboard-inset',clearance);updateOpeningGeometry(h);
+  openingField=workoutInput();openingAt=Date.now();initialPending=Boolean(openingField);
+  scheduleInitial();
+ }
  function update(){
-  if(!media.matches){root.removeAttribute('data-cfit-keyboard-open');keyboard=false;baseline=0;layoutHeight=0;anchor=null;return;}
-  const h=vv.height,w=vv.width;
-  if(!Number.isFinite(h)||h<=0)return;
-  if(!lastWidth||Math.abs(w-lastWidth)>70){baseline=Math.max(h,root.clientHeight);keyboard=false;layoutHeight=0;anchor=null;}
+  if(!media.matches){closeSession();baseline=0;lastWidth=0;return;}
+  const h=vv.height,w=vv.width;if(!Number.isFinite(h)||h<=0)return;
+  // Rotation changes the baseline, but is not itself a keyboard reopen.
+  if(!lastWidth||Math.abs(w-lastWidth)>70){baseline=Math.max(h,root.clientHeight);if(keyboard)cancelInitial();}
   lastWidth=w;baseline=Math.max(baseline,h,root.clientHeight);
-  const wasOpen=keyboard,inset=Math.max(0,baseline-h);
-  // Once the keyboard is open, temporary IME focus changes must not
-  // repeatedly re-show the navigation and resize the scroll pane.
-  keyboard=inset>100&&(keyboard||editable(document.activeElement));
-  root.toggleAttribute('data-cfit-keyboard-open',keyboard);
-  if(!keyboard){layoutHeight=0;anchor=null;composing=false;lastField=null;return;}
-  setVar('--cfit-keyboard-inset',inset);
-  // Dialog geometry updates only for genuine keyboard-height changes,
-  // not on visualViewport scroll/pan notifications.
-  if(!wasOpen||!layoutHeight||Math.abs(h-layoutHeight)>12){
-   layoutHeight=h;setVar('--cfit-visual-top',vv.offsetTop);setVar('--cfit-visual-height',h);
+  const inset=Math.max(0,baseline-h);
+  if(!keyboard){if(inset>100&&editable(document.activeElement))startSession(h,inset);return;}
+  if(inset<=80){
+   // Ignore brief resize/focus handoffs between different native keyboards.
+   // Require the viewport to remain expanded before permitting a new session.
+   cancelInitial();
+   if(!closeTimer)closeTimer=setTimeout(()=>{closeTimer=0;if(!media.matches||baseline-vv.height<=80)closeSession();},150);
+   return;
   }
+  cancelClose();
+  // Expand scroll clearance when a larger keyboard appears, but never
+  // shrink it or move the dialog while the keyboard is still open.
+  if(inset>clearance){clearance=inset;setVar('--cfit-keyboard-inset',clearance);}
+  if(initialPending&&Math.abs(h-layoutHeight)>1){updateOpeningGeometry(h);scheduleInitial();}
  }
- function visibleBounds(container){
-  const bounds=container?.getBoundingClientRect();
-  return {top:Math.max(vv.offsetTop+12,bounds?bounds.top+12:-Infinity),bottom:Math.min(vv.offsetTop+vv.height-24,bounds?bounds.bottom-12:Infinity)};
- }
- function keepFieldVisible(){
-  const field=workoutInput();if(!media.matches||!keyboard||!field?.isConnected||Date.now()<manualUntil)return;
-  let caret=workoutCaretBounds(field);
-  // During native candidate composition, Selection may briefly be absent.
-  // Track the last real caret relative to its unchanged row instead.
-  if(!caret&&anchor?.field===field&&anchor.line.isConnected){
-   const y=anchor.line.getBoundingClientRect().top+anchor.caretOffset;
-   caret={line:anchor.line,rect:{top:y,bottom:y+anchor.caretHeight}};
-  }
-  if(!caret)return;
-  const container=field.closest('dialog[open]')||mobilePageScroller();
-  const {top,bottom}=visibleBounds(container),lineTop=caret.line.getBoundingClientRect().top-vv.offsetTop;
-  // A remembered position follows the active line, not the entire editor.
-  // Normal wrapping/newlines stay native; only unexpected container panning
-  // is corrected. Switching lines creates a new anchor.
-  const same=anchor?.field===field&&anchor.line===caret.line;
-  const activeEdit=composing||Date.now()<editUntil;
-  const drift=same&&activeEdit&&field.matches('.qh-unified')?lineTop-anchor.lineTop:0;
-  const anchorY=same&&activeEdit?anchor.caretY+vv.offsetTop:null;
-  const delta=workoutCaretScrollDelta(caret.rect,top,bottom,anchorY,drift);
-  if(Math.abs(delta)>=2){
-   if(container)container.scrollTop+=delta;else pageScrollBy(0,delta);
-  }
-  const after=workoutCaretBounds(field);
-  if(after){
-   const b=visibleBounds(container);
-   if(after.rect.top>=b.top-2&&after.rect.bottom<=b.bottom+2){
-    anchor={field,line:after.line,lineTop:after.line.getBoundingClientRect().top-vv.offsetTop,caretY:after.rect.top-vv.offsetTop,caretOffset:after.rect.top-after.line.getBoundingClientRect().top,caretHeight:after.rect.bottom-after.rect.top};
-   }
-  }
- }
- function queue(correct=false){
-  pendingCorrection=pendingCorrection||correct;
-  if(!frame)frame=requestAnimationFrame(()=>{frame=0;const shouldCorrect=pendingCorrection;pendingCorrection=false;update();if(shouldCorrect)keepFieldVisible();});
- }
- function settle(){
-  clearTimeout(settle1);clearTimeout(settle2);
-  settle1=setTimeout(()=>queue(true),80);settle2=setTimeout(()=>queue(true),220);
- }
- function markEdit(resetAnchor=false){
-  if(!media.matches||!workoutInput())return;
-  if(resetAnchor)anchor=null;
-  manualUntil=0;editUntil=Date.now()+600;queue(true);settle();
- }
- function resize(){queue(true);settle();}
- function pan(){if(keyboard)queue((composing||Date.now()<editUntil)&&Date.now()>=manualUntil);}
- vv.addEventListener('resize',resize);
- vv.addEventListener('scroll',pan,{passive:true});
- // Safari can scroll the inner pane instead of the visual viewport while
- // composing. Check its caret only during real keyboard activity, never
- // fight an intentional touch scroll.
- document.addEventListener('scroll',pan,{capture:true,passive:true});
- document.addEventListener('touchmove',()=>{manualUntil=Date.now()+500;anchor=null;},{passive:true,capture:true});
- window.addEventListener('resize',resize);
- window.addEventListener('pageshow',resize);media.addEventListener?.('change',resize);
- document.addEventListener('focusin',()=>{anchor=null;composing=false;queue(true);settle();});
- document.addEventListener('focusout',e=>{if(!composing||e.relatedTarget){anchor=null;composing=false;lastField=null;}queue();});
- document.addEventListener('click',e=>{const field=workoutInput();if(field?.contains(e.target))markEdit(true);else if(composing){composing=false;anchor=null;lastField=null;}});
- document.addEventListener('beforeinput',e=>{if(e.target===workoutInput())markEdit();});
- document.addEventListener('input',e=>{if(e.target===workoutInput())markEdit();});
- document.addEventListener('compositionstart',e=>{if(e.target===workoutInput()){composing=true;markEdit();}});
- document.addEventListener('compositionupdate',e=>{if(e.target===workoutInput())markEdit();});
- document.addEventListener('compositionend',e=>{if(e.target===workoutInput()){composing=false;markEdit();}});
+ function queue(){if(!frame)frame=requestAnimationFrame(()=>{frame=0;update();});}
+ function userTakesControl(){if(keyboard&&initialPending)cancelInitial();}
+ vv.addEventListener('resize',queue);
+ window.addEventListener('resize',queue);
+ window.addEventListener('pageshow',queue);media.addEventListener?.('change',queue);
+ // A new tap or drag after the keyboard starts opening cancels any
+ // unconsumed initial correction. Never intercept native touch or focus.
+ document.addEventListener('pointerdown',userTakesControl,{capture:true,passive:true});
+ document.addEventListener('touchstart',userTakesControl,{capture:true,passive:true});
+ document.addEventListener('touchmove',userTakesControl,{capture:true,passive:true});
+ document.addEventListener('focusin',()=>{if(initialPending&&workoutInput()!==openingField)cancelInitial();queue();});
+ document.addEventListener('focusout',queue);
+ // Deliberately no input, composition, visualViewport scroll, or click
+ // corrections. The OS/browser remains responsible for its native caret.
  update();
 }
 document.addEventListener('DOMContentLoaded',bindMobileWorkoutViewport,{once:true});
