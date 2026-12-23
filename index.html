@@ -920,6 +920,13 @@ html:not([data-cfit-page="search"]) #searchFilters{display:none!important}
 #searchResultsPanel .result-strip{display:block!important;border-top:0;padding:0;margin:0}
 html[data-cfit-page="search"] #resultList{max-height:none;overflow:visible;align-content:start;grid-auto-rows:max-content;scrollbar-gutter:auto;overflow-anchor:none}
 html[data-cfit-page="search"] #resultList>.empty{grid-column:1/-1}
+/* Main search uses the same compact grid, cards, typography and responsive
+   thumbnail sizes as the exercises inside a personal list. */
+#resultList .cfit-folder-exercise:is(:hover,:focus-within,.active){border-color:var(--brand)}
+#resultList .cfit-folder-exercise.active{background:var(--soft)}
+#resultList .cfit-folder-exercise-link:focus-visible{outline:2px solid var(--brand);outline-offset:2px;border-radius:6px}
+#resultList .fedb-source{position:absolute;top:8px;left:8px;z-index:1;margin:0;padding:2px 4px;border-radius:4px;color:#fff;background:#151519d9;pointer-events:none;font-size:10px;line-height:1.2}
+
 #detailBack{display:inline-flex;align-items:center;gap:7px;min-height:44px;margin-bottom:12px;color:var(--brand);font-weight:700}
 #detailBack svg{flex:none}
 @media(max-width:900px){html[data-cfit-page="search"] #cfitSearchHeader{padding-top:16px}}
@@ -1005,7 +1012,7 @@ html[data-cfit-page="search"] #resultList>.empty{grid-column:1/-1}
 </div>
 <div id="currentUserUid" class="cloud-uid"></div><div id="cloudBusy" class="cloud-busy" hidden><div><div style="font-size:36px;margin-bottom:12px">☁</div><div id="cloudBusyText">正在讀取雲端紀錄…</div></div></div>
 <main>
-<section class="page active" data-page="search"><div class="search-stack unified-search" id="searchResultsPanel"><div class="result-strip"><div class="count" id="resultCount"></div><div class="result-list" id="resultList"></div></div></div></section>
+<section class="page active" data-page="search"><div class="search-stack unified-search" id="searchResultsPanel"><div class="result-strip"><div class="count" id="resultCount"></div><div class="cfit-folder-exercises" id="resultList"></div></div></div></section>
 <section class="page" data-page="detail">
  <button type="button" class="btn" id="detailBack">
   <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 19-7-7 7-7M5 12h14"/></svg>
@@ -1635,8 +1642,8 @@ function renderResults(){
  const list=filtered(),resultList=searchResultsElement();
  rememberSearchScroll();
  document.querySelector('#resultCount').textContent=`找到 ${list.length} 個動作`;
- resultList.innerHTML=list.length?list.map(x=>`<button class="result ${x.id===state.selectedId?'active':''}" data-id="${esc(x.id)}" title="${esc(x.name)}" aria-label="${esc(x.name)}">${exerciseThumb(x)}<div class="result-name">${esc(x.name)}</div>${x.externalSource?.provider==='Free Exercise DB'?'<span class="fedb-source" aria-label="Free Exercise DB">DB</span>':''}</button>`).join(''):'<div class="empty">沒有符合條件的動作</div>';
- resultList.querySelectorAll('.result').forEach(b=>b.onclick=()=>openExerciseDetail(b.dataset.id));
+ resultList.innerHTML=list.length?list.map(x=>`<div class="cfit-folder-exercise${x.id===state.selectedId?' active':''}"><button type="button" class="cfit-folder-exercise-link" data-id="${esc(x.id)}" title="${esc(x.name)}" aria-label="${esc(x.name+' · '+primaryTrainingSummary(x))}">${exerciseThumb(x)}<span class="cfit-folder-exercise-copy"><strong>${esc(x.name)}</strong><small class="muted">${esc(primaryTrainingSummary(x))}</small></span>${x.externalSource?.provider==='Free Exercise DB'?'<span class="fedb-source" aria-label="Free Exercise DB">DB</span>':''}</button></div>`).join(''):'<div class="empty">沒有符合條件的動作</div>';
+ resultList.querySelectorAll('button[data-id]').forEach(b=>b.onclick=()=>openExerciseDetail(b.dataset.id));
  restoreSearchScroll();updateMobileSearchSummary();scheduleSearchResultsFade();
 }
 function applyModel(e){document.querySelectorAll('#detailPanel .muscle').forEach(n=>n.classList.remove('primary','secondary'));(e?.secondaryMuscles||[]).forEach(id=>document.querySelectorAll(`#detailPanel [data-muscle="${CSS.escape(id)}"]`).forEach(n=>n.classList.add('secondary')));(e?.primaryMuscles||[]).forEach(id=>document.querySelectorAll(`#detailPanel [data-muscle="${CSS.escape(id)}"]`).forEach(n=>{n.classList.remove('secondary');n.classList.add('primary')}))}
