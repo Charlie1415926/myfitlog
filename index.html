@@ -206,20 +206,13 @@ layout: null
 .cloudbar .btn{white-space:nowrap}.cloudbar .btn.primary{background:#2563eb}
 @media(max-width:600px){.cloudbar{padding:11px}.cloudbar .status{min-width:100%;order:2}.cloudbar .actions{margin-left:auto}}
 
-/* Guest mode: Excel catalogue visible without editing or exposing any cloud data. */
-body.cloud-guest #editExercise,
-body.cloud-guest .history-add,
-body.cloud-guest .delHist,
-body.cloud-guest .detail-rpe,
-body.cloud-guest .overview-rpe,
-body.cloud-guest #resetData,
-body.cloud-guest [data-import] { display:none!important; }
-body.cloud-guest #cloudBar { border-color:#bfdbfe; }
-
-/* Shared catalog: visitors may browse actions but NEVER see anybody's training records. */
-body.cloud-guest .history-full {display:none!important}
-/* Logged-in members can maintain PRIVATE exercise overlays. */
-body.cloud-guest .top-actions [data-import]{display:none!important}
+/* Guest and owner previews use isolated local data, never private cloud records. */
+body.cloud-guest #cloudBar { border-color:var(--line); }
+#cfitModeSwitcher{display:grid;gap:5px;margin:8px 0}
+#cfitModeSwitcher[hidden]{display:none}
+#cfitModeSelect{width:100%;min-height:40px}
+#cfitAccountRole{color:var(--brand);font-weight:700;margin-top:4px}
+#cfitExerciseQuota{margin-top:8px;color:var(--muted)}
 .cloud-uid {font-size:12px;color:#64748b;margin-top:5px;overflow-wrap:anywhere}
 
 /* 動作編輯：雙欄肌群選擇與即時模型 */
@@ -1068,7 +1061,7 @@ html[data-theme=light] .appearance-option[aria-pressed=true] .appearance-check{b
 html[data-theme] .preview-light .appearance-mini-title{color:#b84d00}
 html[data-theme=light] :is(.result-list .result.active,.cfit-folder-exercise:has(.cfit-folder-exercise-link:focus-visible)){outline-color:var(--brand)}
 </style>
-</head><body><svg aria-hidden="true" width="0" height="0" style="position:absolute;pointer-events:none" xmlns="http://www.w3.org/2000/svg"><defs><filter id="muscle-light-alpha" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="0 0 0 0 0.12  0 0 0 0 0.14  0 0 0 0 0.22  -0.3189 -1.0728 -0.1083 0 1.25"/></filter><filter id="aurora-orange-palette" color-interpolation-filters="sRGB"><feComponentTransfer><feFuncR type="table" tableValues="0.86 0.94 1 1 1 1 1"/><feFuncG type="table" tableValues="0.30 0.41 0.54 0.67 0.80 0.91 1"/><feFuncB type="table" tableValues="0.07 0.13 0.25 0.40 0.58 0.79 1"/></feComponentTransfer></filter><filter id="lava-neon-palette" color-interpolation-filters="sRGB"><feComponentTransfer><feFuncR type="table" tableValues="0.025 0.075 0.20 0.43 0.77 1 1"/><feFuncG type="table" tableValues="0.025 0.033 0.045 0.09 0.19 0.40 0.69"/><feFuncB type="table" tableValues="0.032 0.035 0.04 0.035 0.025 0.035 0.20"/></feComponentTransfer></filter><filter id="muscle-dark-alpha" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  -0.3189 -1.0728 -0.1083 0 1.25"/></filter></defs></svg><div class="app"><div id="cfitSearchHeader"><header class="topbar"><div class="brand" style="display:flex;align-items:center;gap:10px"><span class="myfitlog-brand-icon" aria-hidden="true"></span><h1>CFitLog</h1></div><div class="top-actions cfit-header-actions"><button type="button" id="mf-language-switch" hidden tabindex="-1" aria-hidden="true">EN</button><div class="cfit-header-controls"><button type="button" class="cfit-language-trigger" id="cfitLanguageOpen" aria-label="選擇語言" aria-haspopup="dialog"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg><span id="cfitLanguageCode">中文</span></button><button type="button" id="cfitAccountOpen" class="cfit-account-trigger" aria-expanded="false" aria-controls="cfitAccountMenu"><span id="cfitAccountName">訪客</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="7" r="3"/><path d="M5 21v-3a7 7 0 0 1 14 0v3"/></svg><svg class="cfit-account-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></div><div id="cfitAccountMenu" class="cfit-account-menu" hidden><div class="cfit-account-menu-title" id="cfitAccountMenuTitle">訪客</div><p class="muted" id="cfitAccountHint">登入後即可儲存及同步個人訓練紀錄。</p><button type="button" class="btn small primary" id="googleLogin" hidden>使用 Google 登入</button><button type="button" class="btn small" id="googleLogout" hidden>登出</button><button type="button" class="btn small" id="adminModeSwitch" hidden>進入管理員模式</button><div class="cloudbar" id="cloudBar"><div><strong>☁ 雲端同步</strong> <span id="cloudUser" class="username"></span></div><span id="cloudStatus" class="status" role="status" aria-live="polite">正在確認設定…</span><div class="actions"><button type="button" class="btn small" id="publishCatalog" hidden>發布管理員動作庫</button><a id="cloudSetup" class="btn small" href="SETUP.md" hidden>Firebase 設定教學</a></div></div></div></div></header>
+</head><body><svg aria-hidden="true" width="0" height="0" style="position:absolute;pointer-events:none" xmlns="http://www.w3.org/2000/svg"><defs><filter id="muscle-light-alpha" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="0 0 0 0 0.12  0 0 0 0 0.14  0 0 0 0 0.22  -0.3189 -1.0728 -0.1083 0 1.25"/></filter><filter id="aurora-orange-palette" color-interpolation-filters="sRGB"><feComponentTransfer><feFuncR type="table" tableValues="0.86 0.94 1 1 1 1 1"/><feFuncG type="table" tableValues="0.30 0.41 0.54 0.67 0.80 0.91 1"/><feFuncB type="table" tableValues="0.07 0.13 0.25 0.40 0.58 0.79 1"/></feComponentTransfer></filter><filter id="lava-neon-palette" color-interpolation-filters="sRGB"><feComponentTransfer><feFuncR type="table" tableValues="0.025 0.075 0.20 0.43 0.77 1 1"/><feFuncG type="table" tableValues="0.025 0.033 0.045 0.09 0.19 0.40 0.69"/><feFuncB type="table" tableValues="0.032 0.035 0.04 0.035 0.025 0.035 0.20"/></feComponentTransfer></filter><filter id="muscle-dark-alpha" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  -0.3189 -1.0728 -0.1083 0 1.25"/></filter></defs></svg><div class="app"><div id="cfitSearchHeader"><header class="topbar"><div class="brand" style="display:flex;align-items:center;gap:10px"><span class="myfitlog-brand-icon" aria-hidden="true"></span><h1>CFitLog</h1></div><div class="top-actions cfit-header-actions"><button type="button" id="mf-language-switch" hidden tabindex="-1" aria-hidden="true">EN</button><div class="cfit-header-controls"><button type="button" class="cfit-language-trigger" id="cfitLanguageOpen" aria-label="選擇語言" aria-haspopup="dialog"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg><span id="cfitLanguageCode">中文</span></button><button type="button" id="cfitAccountOpen" class="cfit-account-trigger" aria-expanded="false" aria-controls="cfitAccountMenu"><span id="cfitAccountName">訪客</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="7" r="3"/><path d="M5 21v-3a7 7 0 0 1 14 0v3"/></svg><svg class="cfit-account-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></div><div id="cfitAccountMenu" class="cfit-account-menu" hidden><div class="cfit-account-menu-title" id="cfitAccountMenuTitle">訪客</div><div id="cfitAccountRole"></div><div id="cfitModeSwitcher" hidden><label class="label" for="cfitModeSelect">身分切換</label><select id="cfitModeSelect" class="select"><option value="guest">訪客</option><option value="member">一般會員</option><option value="vip">VIP 會員</option><option value="admin">管理員</option></select></div><p class="muted" id="cfitAccountHint">登入後即可儲存及同步個人訓練紀錄。</p><button type="button" class="btn small primary" id="googleLogin" hidden>使用 Google 登入</button><button type="button" class="btn small" id="googleLogout" hidden>登出</button><button type="button" class="btn small" id="adminModeSwitch" hidden>進入管理員模式</button><div class="cloudbar" id="cloudBar"><div><strong>☁ 雲端同步</strong> <span id="cloudUser" class="username"></span></div><span id="cloudStatus" class="status" role="status" aria-live="polite">正在確認設定…</span><div class="actions"><button type="button" class="btn small" id="publishCatalog" hidden>發布管理員動作庫</button><a id="cloudSetup" class="btn small" href="SETUP.md" hidden>Firebase 設定教學</a></div></div></div></div></header>
 <div class="card filters unified-search" id="searchFilters">
  <div class="filter-row">
   <div class="field"><div class="label">肌群（18 部位）</div><select class="select" id="muscleFilter"></select></div>
@@ -1094,7 +1087,7 @@ html[data-theme=light] :is(.result-list .result.active,.cfit-folder-exercise:has
 <section class="page" data-page="add"><div id="formRoot"></div></section>
 <section class="page" data-page="lists"><div class="card" id="cfitListsRoot"></div></section>
 <section class="page" data-page="history"><div class="card"><div class="exercise-head"><div><div class="crumb">依日期整理</div><h2>訓練紀錄總覽</h2></div></div><div class="history-toolbar" id="recordBulkToolbar"><span class="muted" id="selectedRecordCount">已選 0 筆</span><button class="btn small" id="selectAllRecords">全選</button><button class="btn small" id="clearSelectedRecords">全不選</button><button class="btn small danger" id="deleteSelectedRecords" type="button" aria-label="刪除已選紀錄" title="刪除已選紀錄" disabled><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M5 6l1 14h12l1-14M10 10v6M14 10v6"/></svg></button></div><div class="history-overview" id="historyOverview"></div></div></section>
-<section class="page" data-page="manage"><div class="card"><h2>圖片來源與授權</h2><p class="muted"><a href="https://repdb.co/" target="_blank" rel="noopener">Exercise data by RepDB (repdb.co)</a> · <a href="https://github.com/RepDB/exercise-dataset/blob/main/LICENSE-DATA.md" target="_blank" rel="noopener">Free Tier License</a><br><a href="https://github.com/hitmanrepo/open-exercise-illustrations" target="_blank" rel="noopener">Open Exercise Illustrations</a> · CC0 1.0</p></div><div class="card"><h2>CFitLog 版本管理</h2><p class="muted">Language engine: fedb-zh-v2</p><p>目前版本：<code id="mf-current-version">—</code></p><p class="muted">採手動更新，不會在背景自動檢查版本。</p><p>版本狀態：<span id="mf-version-status" aria-live="polite">尚未檢查</span></p><p>上次檢查：<span id="mf-last-check">—</span></p><div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn primary" id="mf-check">檢查更新</button><button type="button" class="btn" id="mf-reload">重新載入</button></div><details style="margin-top:14px"><summary>鍵盤捲動診斷 · K2</summary><label><input type="checkbox" id="kb-debug"> 啟用本機診斷（僅記錄位置與事件，取消勾選即清除）</label><pre hidden id="kb-report" style="max-height:220px;overflow:auto;font-size:12px;white-space:pre-wrap;overflow-wrap:anywhere"></pre></details></div><div class="card"><div class="exercise-head"><div><div class="crumb">雲端資料管理</div><h2>備份與還原</h2></div></div><div class="notice">訓練紀錄只屬於各自帳號，未登入訪客無法查看。請定期匯出 JSON 備份。</div><p id="managerStats" style="line-height:1.7"></p><div class="toolbar"><button class="btn primary" data-export>匯出 JSON 備份</button><button class="btn" data-import>匯入 JSON 備份</button><button class="btn danger" id="resetData" hidden>還原 Excel 初始資料</button><button class="btn" id="restorePublicCatalog" hidden>全部動作還原成與公用動作庫相同</button></div></div><div class="card" id="legacyMigrationPanel" hidden><div class="exercise-head"><div><h2 id="legacyMigrationTitle">動作庫儲存最佳化</h2></div></div><p class="muted" id="legacyMigrationNote" style="line-height:1.6"></p><div class="toolbar"><button type="button" class="btn" id="legacyMigrationPreview">比對並下載遷移備份</button><button type="button" class="btn primary" id="legacyMigrationApply">選擇備份並執行遷移</button><button type="button" class="btn" id="legacyMigrationRollback" hidden>使用遷移備份復原</button><input type="file" id="legacyMigrationFile" accept="application/json,.json" hidden></div><p id="legacyMigrationResult" role="status" aria-live="polite" style="white-space:pre-line;line-height:1.6"></p></div><div class="card theme-settings appearance-panel"><div class="exercise-head"><div><div class="crumb">個人化設定</div><h2>介面外觀</h2></div></div><div class="appearance-picker" role="group" aria-label="介面主題"><button type="button" class="appearance-option" data-appearance="light" aria-pressed="false"><span class="appearance-phone preview-light" aria-hidden="true"><span class="appearance-mini-title">// CFitLog</span><span class="appearance-mini-cloud">☁ 雲端同步</span><span class="appearance-mini-card"><b>訓練紀錄</b><span class="appearance-mini-line"></span><span class="appearance-mini-inputs"><i>8.5</i><i>12</i><i>3</i></span><span class="appearance-mini-save">儲存紀錄</span></span><span class="appearance-mini-nav"><i>⌕</i><i>＋</i><i>◷</i><i>⚙</i></span></span><span class="appearance-label">淺色</span><span class="appearance-check" aria-hidden="true"></span></button><button type="button" class="appearance-option" data-appearance="dark" aria-pressed="false"><span class="appearance-phone preview-dark" aria-hidden="true"><span class="appearance-mini-title">// CFitLog</span><span class="appearance-mini-cloud">☁ 雲端同步</span><span class="appearance-mini-card"><b>訓練紀錄</b><span class="appearance-mini-line"></span><span class="appearance-mini-inputs"><i>8.5</i><i>12</i><i>3</i></span><span class="appearance-mini-save">儲存紀錄</span></span><span class="appearance-mini-nav"><i>⌕</i><i>＋</i><i>◷</i><i>⚙</i></span></span><span class="appearance-label">深色</span><span class="appearance-check" aria-hidden="true"></span></button></div></div></section>
+<section class="page" data-page="manage"><div class="card"><h2>圖片來源與授權</h2><p class="muted"><a href="https://repdb.co/" target="_blank" rel="noopener">Exercise data by RepDB (repdb.co)</a> · <a href="https://github.com/RepDB/exercise-dataset/blob/main/LICENSE-DATA.md" target="_blank" rel="noopener">Free Tier License</a><br><a href="https://github.com/hitmanrepo/open-exercise-illustrations" target="_blank" rel="noopener">Open Exercise Illustrations</a> · CC0 1.0</p></div><div class="card"><h2>CFitLog 版本管理</h2><p class="muted">Language engine: fedb-zh-v2</p><p>目前版本：<code id="mf-current-version">—</code></p><p class="muted">採手動更新，不會在背景自動檢查版本。</p><p>版本狀態：<span id="mf-version-status" aria-live="polite">尚未檢查</span></p><p>上次檢查：<span id="mf-last-check">—</span></p><div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn primary" id="mf-check">檢查更新</button><button type="button" class="btn" id="mf-reload">重新載入</button></div><details style="margin-top:14px"><summary>鍵盤捲動診斷 · K2</summary><label><input type="checkbox" id="kb-debug"> 啟用本機診斷（僅記錄位置與事件，取消勾選即清除）</label><pre hidden id="kb-report" style="max-height:220px;overflow:auto;font-size:12px;white-space:pre-wrap;overflow-wrap:anywhere"></pre></details></div><div class="card"><div class="exercise-head"><div><div class="crumb">雲端資料管理</div><h2>備份與還原</h2></div></div><div class="notice">訪客資料僅保存在此裝置；會員資料與各自帳號同步。請定期匯出 JSON 備份。</div><p id="managerStats" style="line-height:1.7"></p><div class="toolbar"><button class="btn primary" data-export>匯出 JSON 備份</button><button class="btn" data-import>匯入 JSON 備份</button><button class="btn danger" id="resetData" hidden>還原 Excel 初始資料</button><button class="btn" id="restorePublicCatalog" hidden>全部動作還原成與公用動作庫相同</button></div></div><div class="card" id="legacyMigrationPanel" hidden><div class="exercise-head"><div><h2 id="legacyMigrationTitle">動作庫儲存最佳化</h2></div></div><p class="muted" id="legacyMigrationNote" style="line-height:1.6"></p><div class="toolbar"><button type="button" class="btn" id="legacyMigrationPreview">比對並下載遷移備份</button><button type="button" class="btn primary" id="legacyMigrationApply">選擇備份並執行遷移</button><button type="button" class="btn" id="legacyMigrationRollback" hidden>使用遷移備份復原</button><input type="file" id="legacyMigrationFile" accept="application/json,.json" hidden></div><p id="legacyMigrationResult" role="status" aria-live="polite" style="white-space:pre-line;line-height:1.6"></p></div><div class="card theme-settings appearance-panel"><div class="exercise-head"><div><div class="crumb">個人化設定</div><h2>介面外觀</h2></div></div><div class="appearance-picker" role="group" aria-label="介面主題"><button type="button" class="appearance-option" data-appearance="light" aria-pressed="false"><span class="appearance-phone preview-light" aria-hidden="true"><span class="appearance-mini-title">// CFitLog</span><span class="appearance-mini-cloud">☁ 雲端同步</span><span class="appearance-mini-card"><b>訓練紀錄</b><span class="appearance-mini-line"></span><span class="appearance-mini-inputs"><i>8.5</i><i>12</i><i>3</i></span><span class="appearance-mini-save">儲存紀錄</span></span><span class="appearance-mini-nav"><i>⌕</i><i>＋</i><i>◷</i><i>⚙</i></span></span><span class="appearance-label">淺色</span><span class="appearance-check" aria-hidden="true"></span></button><button type="button" class="appearance-option" data-appearance="dark" aria-pressed="false"><span class="appearance-phone preview-dark" aria-hidden="true"><span class="appearance-mini-title">// CFitLog</span><span class="appearance-mini-cloud">☁ 雲端同步</span><span class="appearance-mini-card"><b>訓練紀錄</b><span class="appearance-mini-line"></span><span class="appearance-mini-inputs"><i>8.5</i><i>12</i><i>3</i></span><span class="appearance-mini-save">儲存紀錄</span></span><span class="appearance-mini-nav"><i>⌕</i><i>＋</i><i>◷</i><i>⚙</i></span></span><span class="appearance-label">深色</span><span class="appearance-check" aria-hidden="true"></span></button></div></div></section>
 </main></div>
 <dialog id="cfitLanguageDialog" class="record-edit-dialog" aria-labelledby="cfitLanguageHeading"><div class="cfit-language-head"><h3 id="cfitLanguageHeading">選擇語言</h3><button type="button" id="cfitLanguageClose" aria-label="關閉" class="btn small">×</button></div><button type="button" class="cfit-language-option" data-cfit-language="zh-Hant" aria-pressed="true"><span>繁體中文</span><span class="cfit-language-tick" aria-hidden="true">✓</span></button><button type="button" class="cfit-language-option" data-cfit-language="en" aria-pressed="false"><span>English</span><span class="cfit-language-tick" aria-hidden="true">✓</span></button></dialog><dialog id="recordEditDialog" class="record-edit-dialog" aria-labelledby="recordEditHeading"><h3 id="recordEditHeading" tabindex="-1" autofocus>編輯訓練紀錄</h3><form method="dialog" id="recordEditForm"><div class="dialog-fields"><label>日期<input class="input" type="date" id="recordEditDate" required></label><label>時間<input class="input" type="time" id="recordEditTime"></label><label>訓練內容<textarea class="textarea" id="recordEditContent" required rows="5"></textarea></label><label>RPE<input class="input" type="number" aria-label="RPE（1～10，可留空）" id="recordEditRpe" min="1" max="10" step="1" placeholder="1～10"></label></div><div class="toolbar"><button class="btn primary" type="submit" value="save">儲存修改</button><button class="btn" type="button" id="cancelRecordEdit">取消</button></div></form></dialog>
  <dialog class="cfit-list-dialog muscle-map-dialog" id="muscleMapDialog" aria-labelledby="muscleMapHeading">
@@ -1152,12 +1145,8 @@ function load(){
   try{const saved=JSON.parse(localStorage.getItem(STORAGE_KEY)); if(saved&&Array.isArray(saved.exercises)){state.exercises=migrateExercises(saved.exercises);}else state.exercises=migrateExercises(clone(INITIAL_DATA))}catch(e){state.exercises=migrateExercises(clone(INITIAL_DATA))}
   state.selectedId=null;
 }
+function usableData(cloud=window.CloudTraining){return !!(cloud?.canUse??cloud?.hasUser);}
 function save(hint){
-  if(window.CloudTraining?.configured && !window.CloudTraining?.hasUser){
-    toast('訪客只能瀏覽共用動作；請先登入才能記錄訓練');
-    window.CloudTraining?.onLocalSave?.();
-    return;
-  }
   if(!window.CloudTraining?.configured){
     localStorage.setItem(STORAGE_KEY,JSON.stringify({version:1,updatedAt:new Date().toISOString(),exercises:state.exercises}));
   }
@@ -1255,7 +1244,7 @@ function renderLists(){
  const root=document.getElementById('cfitListsRoot');if(!root||state.page!=='lists')return;
  cancelListDrag?.();
  const cloud=window.CloudTraining;
- if(!cloud?.hasUser){
+ if(!usableData(cloud)){
   root.innerHTML='<h2>'+listT('我的清單','My lists')+'</h2><div class="empty">'+listT('登入後即可建立並同步個人動作清單。','Sign in to create and sync your exercise lists.')+'</div>';return;
  }
  if(!listReady()||!cloud.ready){
@@ -1644,7 +1633,7 @@ function openExerciseDetail(eid,origin=null){
 function returnFromExerciseDetail(){
  const origin=detailOrigin;
  const valid=origin&&origin.scope===currentListScope();
- const folder=valid&&origin.page==='lists'&&window.CloudTraining?.hasUser&&listById(origin.folderId);
+ const folder=valid&&origin.page==='lists'&&usableData()&&listById(origin.folderId);
  const destination=folder?'lists':valid&&origin.page==='history'&&canOpenExerciseHistory()?'history':'search';
  detailOrigin=null;detailEditId=null;state.selectedId=null;
  if(folder)openListId=origin.folderId;
@@ -1777,7 +1766,7 @@ function renderThumbnailEditor(e,p){
  const ready=!!cloud?.thumbnailReady&&systemGalleryReady;
  const busy=galleryOperations.has(key);
  function button(parent,label,fn,disabled=false){const b=document.createElement('button');b.type='button';b.className='btn small';b.textContent=label;b.disabled=disabled;b.onclick=fn;parent.append(b);return b;}
- function activeOwner(){return !!owner&&cloud?.hasUser&&cloud.favoriteScope===owner;}
+ function activeOwner(){return !!owner&&usableData(cloud)&&cloud.favoriteScope===owner;}
  function redraw(message){
   // A cloud snapshot can replace this editor while the photo is being decoded.
   // Refresh the currently mounted gallery, not the detached file-input closure.
@@ -1818,14 +1807,14 @@ function renderThumbnailEditor(e,p){
    img.onload=()=>{b.style.display='grid';};img.onerror=()=>{b.style.display='none';};b.append(img);img.src=item.url;
    const label=document.createElement('span');label.textContent=(item.id===g.cover?.id?'★ ':'')+item.label;b.append(label);
   }
-  if(cloud?.hasUser&&selected){
+  if(usableData(cloud)&&selected){
    button(actions,t('設為封面','Set cover'),()=>save({type:'cover',cover:selected.id}),busy||!ready||selected.id===g.cover?.id);
    if(selected.private){const id=selected.id.slice(9);button(actions,'←',()=>save({type:'move',id,delta:-1}),busy||!ready);button(actions,'→',()=>save({type:'move',id,delta:1}),busy||!ready);button(actions,t('刪除圖片','Delete image'),()=>{if(confirm(t('刪除這張個人圖片？','Delete this image?')))save({type:'delete',id});},busy||!ready);}
    else{button(actions,t('刪除圖片','Delete image'),()=>{if(confirm(t('只在自己的帳號刪除這張預設圖片？可用恢復預設封面還原。','Hide this default image in your account? You can restore it later.')))save({type:'deleteSystem',id:selected.id});},busy||!ready);}
   }
  }
  wrap.append(preview,strip,actions,note,bar,file);
- if(cloud?.hasUser){
+ if(usableData(cloud)){
   const phase=galleryOperations.get(key);
   note.textContent=phase==='compressing'?t('正在壓縮照片…','Compressing photo…'):phase==='saving'?t('正在儲存圖片…','Saving image…'):ready?t('圖片'+items.length+'/10  (自行新增圖片僅自己可見)','Images '+items.length+'/10  (Custom images are visible only to you)'):cloud.thumbnailError||(systemGalleryError?t('預設圖片資訊讀取失敗，請重新載入網頁。','Default image list unavailable. Reload the page.'):t('正在讀取圖片設定與預設圖片資訊…','Loading private and default images…'));
   const add=url=>save({type:'add',id:crypto.randomUUID(),url});
@@ -1838,7 +1827,7 @@ function renderThumbnailEditor(e,p){
    save({type:'restore'});
   },busy||!ready||(!g.personal.cover&&!(g.personal.hiddenSystem||[]).length&&g.system.length===g.defaults.length));
  }
- paint();const previous=p.querySelector('[data-exercise-gallery]');if(previous)previous.replaceWith(wrap);else head.after(wrap);if(!cloud?.hasUser&&!items.length)wrap.hidden=true;
+ paint();const previous=p.querySelector('[data-exercise-gallery]');if(previous)previous.replaceWith(wrap);else head.after(wrap);if(!usableData(cloud)&&!items.length)wrap.hidden=true;
 }
 
 function renderDetail(){const e=getSelected(),p=document.querySelector('#detailPanel');if(!e){p.replaceChildren();p.hidden=true;return}p.hidden=false;const hist=[...(e.history||[])].sort(compareHistory);p.innerHTML=`<div class="card"><div class="exercise-head"><div><div class="crumb">${esc(muscleLabels(simplifyMuscleIds(e.primaryMuscles)).join("、")||e.detail||"未設定肌群")}</div><h2>${esc(e.name)}</h2><div class="muted">器材：${esc(equipmentsOf(e).join("、"))}</div></div><div class="toolbar" style="justify-content:flex-end"><button class="btn small" id="editExercise">編輯資料</button>${window.CloudTraining?.configured && window.CloudTraining?.hasUser && !window.CloudTraining?.isAdmin ? '<button class="btn small" id="syncPublicExercise">同步公用動作庫</button><span id="syncPublicResult" role="status" aria-live="polite"></span>' : ''}</div></div><div class="detail-grid"><div class="detail-main"><div class="section"><h3>主要訓練部位</h3><div class="badges">${(e.primary||'未設定').split(/[、,，]/).filter(Boolean).map(x=>`<span class="badge primary">${esc(x.trim())}</span>`).join('')}</div><h3 style="margin-top:16px">次要訓練部位</h3><div class="badges">${(e.secondary||'未設定').split(/[、,，]/).filter(Boolean).map(x=>`<span class="badge secondary">${esc(x.trim())}</span>`).join('')}</div></div><div class="section description-section"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><h3>動作說明</h3></div><div id="descRead" class="pre">${fedbDescription(e)}</div></div></div><div class="detail-side"><div class="section model-section"><h3>肌群模型</h3>
@@ -2737,7 +2726,7 @@ function bindQuickHistory(e,prior){
   setOpen(entry.hidden);
  };
  setOpen(quickEntryState?.key===key?quickEntryState.open:saved);
- submit.onclick=()=>{if(window.CloudTraining?.configured&&(!window.CloudTraining?.hasUser||!window.CloudTraining?.ready))return toast('請先登入並等待雲端同步');const date=dateInput.value,v=widget.value(),rating=rpe.value.trim();if(!date||!quickDraftValid(v)||!rpeValid(rating))return toast('請填日期及有效數值；次數、組數須為正整數，RPE 限 1～10');const data=unified.result(v);if(!data.content)return toast('請輸入訓練數值或文字');if(draft.key!==workoutDraftKey(e.id))return toast('帳號已變更，請重新開啟動作');e.history=e.history||[];e.history.push({id:uid('hist'),date,time:time.value||recordTime(),createdAt:new Date().toISOString(),...data,...(rating===''?{}:{rpe:Number(rating)})});if(save({recordIds:[String(e.id)]})===false)return toast('尚未儲存，草稿仍保留');draft.clear();quickEntryState=null;renderDetail();toast('已新增一筆紀錄，等待雲端確認');};
+ submit.onclick=()=>{if(window.CloudTraining?.configured&&(!usableData()||!window.CloudTraining?.ready))return toast('請先登入並等待雲端同步');const date=dateInput.value,v=widget.value(),rating=rpe.value.trim();if(!date||!quickDraftValid(v)||!rpeValid(rating))return toast('請填日期及有效數值；次數、組數須為正整數，RPE 限 1～10');const data=unified.result(v);if(!data.content)return toast('請輸入訓練數值或文字');if(draft.key!==workoutDraftKey(e.id))return toast('帳號已變更，請重新開啟動作');e.history=e.history||[];e.history.push({id:uid('hist'),date,time:time.value||recordTime(),createdAt:new Date().toISOString(),...data,...(rating===''?{}:{rpe:Number(rating)})});if(save({recordIds:[String(e.id)]})===false)return toast('尚未儲存，草稿仍保留');draft.clear();quickEntryState=null;renderDetail();toast('已新增一筆紀錄，等待雲端確認');};
 }
 function setupQuickRecordEditor(record){
  const text=document.querySelector('#recordEditContent'),label=text.closest('label');document.querySelector('#recordEditQuickHost')?.remove();
@@ -2807,12 +2796,17 @@ function syncEditorMuscleSelections(changed){
   document.querySelectorAll('#formRoot input[name="sm"]').forEach(input=>{input.disabled=p.has(input.value)});
   repaintEditorLabels();redrawEditorPreview();
 }
+function refreshExerciseQuota(){
+ const el=document.getElementById('cfitExerciseQuota');if(!el)return;
+ const q=window.CloudTraining?.quotaInfo?.();
+ el.textContent=!q||!Number.isFinite(q.limit)?'':q.count===null?listT('正在確認自建動作數量…','Checking custom exercise count…'):listT('自建動作 '+q.count+' / '+q.limit+' 個','Custom exercises '+q.count+' / '+q.limit);
+}
 function renderForm(edit=null){
  window.MyFitLogExternal?.reset();
  const root=document.querySelector('#formRoot');
  const e=edit||{large:'',detail:'',name:'',primary:'',secondary:'',description:'',warmup:'',primaryMuscles:[],secondaryMuscles:[]};
  const primaryIds=[...new Set(e.primaryMuscles||[])],secondaryIds=[...new Set((e.secondaryMuscles||[]).filter(id=>!primaryIds.includes(id)))];
- root.innerHTML=`<div class="card"><div class="exercise-head"><div><div class="crumb">${edit?'編輯現有動作':'建立自訂動作'}${window.CloudTraining?.configured && window.CloudTraining?.hasUser ? (window.CloudTraining?.isAdmin?' · 共用動作庫':' · 僅自己的帳號') : ''}</div><h2>${edit?esc(edit.name):'新增動作'}</h2></div></div>
+ root.innerHTML=`<div class="card"><div class="exercise-head"><div><div class="crumb">${edit?'編輯現有動作':'建立自訂動作'}${window.CloudTraining?.configured && usableData() ? (window.CloudTraining?.isAdmin?' · 共用動作庫':window.CloudTraining?.isLocal?' · 僅本機儲存':' · 僅自己的帳號') : ''}</div><h2>${edit?esc(edit.name):'新增動作'}</h2>${edit?'':'<div id="cfitExerciseQuota" role="status"></div>'}</div></div>
  <div class="form-grid">
  <div class="field full"><div class="label">使用器材（可複選）</div><div class="equipment-tags" id="formEquipments">${equipmentChecks(equipmentsOf(e))}</div><div class="muscle-text-note">例如啞鈴、訓練椅可以同時勾選，選任一種器材都能找到動作。</div></div>
  <div class="field full"><div class="label">動作名稱</div><input id="formName" class="input" value="${esc(e.name)}"></div>
@@ -2829,17 +2823,23 @@ function renderForm(edit=null){
  <div class="field full"><div class="label">YouTube 教學影片（選填，可日後修改）</div><input id="formVideo" class="input" placeholder="貼上 YouTube 網址" value="${esc(getVideo(e))}"></div>
  <div class="full toolbar"><button class="btn primary" id="saveExercise">${edit?'儲存修改':'新增動作'}</button>${edit?'<button class="btn danger" id="deleteExercise">刪除這個動作</button>':''}<button class="btn" id="cancelForm">取消</button></div>
  </div></div>`;
+ refreshExerciseQuota();
  root.querySelectorAll('input[name="pm"],input[name="sm"]').forEach(n=>n.addEventListener('change',()=>syncEditorMuscleSelections(n)));
  syncEditorMuscleSelections({name:'pm',value:'',checked:false});
  installEditorModel();
  document.querySelector('#saveExercise').onclick=()=>saveExerciseForm(edit);
  document.querySelector('#cancelForm').onclick=()=>{if(edit&&detailEditId===edit.id&&getSelected()&&detailOrigin?.scope===currentListScope()){detailEditId=null;showPage('detail');}else{detailEditId=null;showPage('search');}};
- if(edit)document.querySelector('#deleteExercise').onclick=()=>{if(window.CloudTraining?.adminDailyMode)return toast(migrationT('請先切換管理員模式','Enter admin mode first'));if((!window.CloudTraining?.configured||window.CloudTraining?.ready)&&confirm(`確定${window.CloudTraining?.configured && !window.CloudTraining?.isAdmin ? '只在自己的帳號隱藏／刪除' : '從共用動作庫刪除'}「${edit.name}」？`)){state.exercises=state.exercises.filter(x=>x.id!==edit.id);state.selectedId=null;save();window.CloudTraining?.flushNow?.();returnFromExerciseDetail();renderAll();toast('已刪除，正在同步至雲端')}};
+ if(edit)document.querySelector('#deleteExercise').onclick=()=>{if(window.CloudTraining?.adminDailyMode)return toast(migrationT('請先切換管理員模式','Enter admin mode first'));if((!window.CloudTraining?.configured||window.CloudTraining?.ready)&&confirm(`確定${window.CloudTraining?.configured && !window.CloudTraining?.isAdmin ? '只在自己的資料區隱藏／刪除' : '從共用動作庫刪除'}「${edit.name}」？`)){state.exercises=state.exercises.filter(x=>x.id!==edit.id);state.selectedId=null;if(save()===false)return;window.CloudTraining?.flushNow?.();returnFromExerciseDetail();renderAll();toast(window.CloudTraining?.isLocal?'已刪除本機動作':'已刪除，正在同步至雲端')}};
 }
 function saveExerciseForm(edit){
  if(window.CloudTraining?.adminDailyMode)return toast(migrationT('請先切換管理員模式','Enter admin mode first'));
- if(window.CloudTraining?.configured && !window.CloudTraining?.hasUser)return toast('請先登入才能新增或修改動作');
- if(window.CloudTraining?.configured && !window.CloudTraining?.ready)return toast('雲端資料尚未載入完成，暫時不能儲存，請稍後再試');
+ if(window.CloudTraining?.configured && !usableData())return toast('請等待動作庫載入');
+ if(window.CloudTraining?.configured && !window.CloudTraining?.ready)return toast('資料尚未載入完成，暫時不能儲存，請稍後再試');
+ const quota=window.CloudTraining?.quotaInfo?.();
+ if(!edit&&quota&&Number.isFinite(quota.limit)){
+  if(quota.count===null)return toast(listT('正在確認自建動作數量，請稍後再試','Checking custom exercise count; try again shortly'));
+  if(quota.count>=quota.limit)return toast(listT('自建動作已達 '+quota.limit+' 個上限','Custom exercise limit reached ('+quota.limit+')'));
+ }
  const name=document.querySelector('#formName').value.trim();
  if(!name)return toast('動作名稱為必填');
  const primaryMuscles=selectedMuscleIds('pm'),secondaryMuscles=selectedMuscleIds('sm').filter(id=>!primaryMuscles.includes(id));
@@ -2858,16 +2858,16 @@ function saveExerciseForm(edit){
  if(extSource)obj.externalSource=extSource;
  Object.assign(obj,{large,detail,name,equipments,primary,secondary,primaryManual,secondaryManual,description:document.querySelector('#formDesc').value.trim(),primaryMuscles,secondaryMuscles,videoUrl:videoVal});
  if(!edit)state.exercises.push(obj);
- const origin=edit&&detailEditId===edit.id&&detailOrigin?.scope===currentListScope()?detailOrigin:null;save();renderAll();openExerciseDetail(obj.id,origin);toast(edit?'動作已修改，等待雲端確認':'動作已新增，等待雲端確認');
+ const origin=edit&&detailEditId===edit.id&&detailOrigin?.scope===currentListScope()?detailOrigin:null;if(save()===false)return;renderAll();openExerciseDetail(obj.id,origin);toast(window.CloudTraining?.isLocal?(edit?'動作已修改，儲存於本機':'動作已新增，儲存於本機'):(edit?'動作已修改，等待雲端確認':'動作已新增，等待雲端確認'));
 }
-function openEdit(e){if(window.CloudTraining?.adminDailyMode)return toast(migrationT('請先切換管理員模式','Enter admin mode first'));if(window.CloudTraining?.configured && !window.CloudTraining?.hasUser)return toast('請先登入才能編輯動作');detailEditId=e.id;showPage('add');renderForm(e)}
+function openEdit(e){if(window.CloudTraining?.adminDailyMode)return toast(migrationT('請先切換管理員模式','Enter admin mode first'));if(window.CloudTraining?.configured && !usableData())return toast('請先登入才能編輯動作');detailEditId=e.id;showPage('add');renderForm(e)}
 let selectedRecordKeys=new Set();
 let currentRecordEdit=null;
 function recordKey(eid,hid){return JSON.stringify([String(eid),String(hid)])}
 function findRecord(eid,hid){const exercise=state.exercises.find(e=>String(e.id)===String(eid));return {exercise,record:(exercise?.history||[]).find(h=>String(h.id)===String(hid))}}
 function updateRecordSelectionToolbar(){const count=selectedRecordKeys.size;const n=document.querySelector('#selectedRecordCount');if(n)n.textContent=`已選 ${count} 筆`;const button=document.querySelector('#deleteSelectedRecords');if(button)button.disabled=!count;}
-function showRecordEditor(eid,hid){if(!window.CloudTraining?.hasUser||!window.CloudTraining?.ready)return toast('請先登入並等待雲端同步');const {exercise,record}=findRecord(eid,hid);if(!exercise||!record)return toast('找不到該筆紀錄');currentRecordEdit={eid,hid};document.querySelector('#recordEditDate').value=record.date||'';document.querySelector('#recordEditTime').value=record.time||'';document.querySelector('#recordEditContent').value=record.content||'';document.querySelector('#recordEditRpe').value=rpeValue(record);setupQuickRecordEditor(record);const dlg=document.querySelector('#recordEditDialog');lockRecordScroll();try{dlg.showModal();document.querySelector('#recordEditHeading').focus({preventScroll:true});dlg.scrollTop=0;}catch(error){unlockRecordScroll();throw error;}}
-function saveRecordEditor(){if(!currentRecordEdit||!editQuickWidget)return false;const {exercise,record}=findRecord(currentRecordEdit.eid,currentRecordEdit.hid);if(!exercise||!record)return false;const date=document.querySelector('#recordEditDate').value,rpe=document.querySelector('#recordEditRpe').value.trim(),v=editQuickWidget.value();if(!quickDraftValid(v)){toast('次數、組數須為正整數；重量可留空');return false;}const data=editQuickWidget.result(v);if(!date||!data.content||!rpeValid(rpe)){toast('請填日期、訓練內容，總 RPE 限 1～10 或留空');return false;}if(record.date!==date)delete record.sequence;record.date=date;const time=document.querySelector('#recordEditTime').value;if(time)record.time=time;else delete record.time;delete record.workout;delete record.weightKg;delete record.reps;delete record.sets;Object.assign(record,data);if(rpe==='')delete record.rpe;else record.rpe=Number(rpe);if(save({recordIds:[String(exercise.id)]})===false)return false;document.querySelector('#recordEditDialog').close();currentRecordEdit=null;editQuickWidget=null;renderDetail();renderOverview();toast('已送出紀錄修改，等待雲端確認');return true;}
+function showRecordEditor(eid,hid){if(!usableData()||!window.CloudTraining?.ready)return toast('請先登入並等待雲端同步');const {exercise,record}=findRecord(eid,hid);if(!exercise||!record)return toast('找不到該筆紀錄');currentRecordEdit={eid,hid};document.querySelector('#recordEditDate').value=record.date||'';document.querySelector('#recordEditTime').value=record.time||'';document.querySelector('#recordEditContent').value=record.content||'';document.querySelector('#recordEditRpe').value=rpeValue(record);setupQuickRecordEditor(record);const dlg=document.querySelector('#recordEditDialog');lockRecordScroll();try{dlg.showModal();document.querySelector('#recordEditHeading').focus({preventScroll:true});dlg.scrollTop=0;}catch(error){unlockRecordScroll();throw error;}}
+function saveRecordEditor(){if(!currentRecordEdit||!editQuickWidget)return false;const {exercise,record}=findRecord(currentRecordEdit.eid,currentRecordEdit.hid);if(!exercise||!record)return false;const date=document.querySelector('#recordEditDate').value,rpe=document.querySelector('#recordEditRpe').value.trim(),v=editQuickWidget.value();if(!quickDraftValid(v)){toast('次數、組數須為正整數；重量可留空');return false;}const data=editQuickWidget.result(v);if(!date||!data.content||!rpeValid(rpe)){toast('請填日期、訓練內容，總 RPE 限 1～10 或留空');return false;}if(record.date!==date)delete record.sequence;record.date=date;const time=document.querySelector('#recordEditTime').value;if(time)record.time=time;else delete record.time;delete record.workout;delete record.weightKg;delete record.reps;delete record.sets;Object.assign(record,data);if(rpe==='')delete record.rpe;else record.rpe=Number(rpe);if(save({recordIds:[String(exercise.id)]})===false)return false;document.querySelector('#recordEditDialog').close();currentRecordEdit=null;editQuickWidget=null;renderDetail();renderOverview();toast(window.CloudTraining?.isLocal?'紀錄已修改，儲存於本機':'已送出紀錄修改，等待雲端確認');return true;}
 function removeRecords(keys){let deleted=0;const perExercise=new Map();for(const value of keys){const [eid,hid]=JSON.parse(value);if(!perExercise.has(eid))perExercise.set(eid,new Set());perExercise.get(eid).add(hid);}for(const e of state.exercises){const ids=perExercise.get(String(e.id));if(!ids)continue;const before=(e.history||[]).length;e.history=(e.history||[]).filter(h=>!ids.has(String(h.id)));deleted+=before-e.history.length;}if(deleted){save({recordIds:[...perExercise.keys()].filter(id=>state.exercises.some(e=>String(e.id)===id))});selectedRecordKeys.clear();renderAll();}return deleted;}
 function openExerciseFromRecord(eid,hid){
  openExerciseHistoryDialog(eid,hid);
@@ -2907,7 +2907,7 @@ function entriesForRecordDate(date){
  return entries;
 }
 function resetDayRecordOrder(date){
- if(window.CloudTraining?.configured&&(!window.CloudTraining?.hasUser||!window.CloudTraining?.ready))return false;
+ if(window.CloudTraining?.configured&&(!usableData()||!window.CloudTraining?.ready))return false;
  const entries=entriesForRecordDate(date).filter(({record})=>Number.isFinite(manualRecordSequence(record)));
  if(!entries.length)return false;
  if(!confirm(listT('恢復這一天依時間排列？只會清除手動排序，不會刪除任何訓練紀錄。','Restore chronological order for this day? Only the manual order will be cleared; no training records will be deleted.')))return false;
@@ -2919,7 +2919,7 @@ function resetDayRecordOrder(date){
  renderOverview();toast(listT('已恢復依時間排序','Chronological order restored'));return true;
 }
 function persistRecordOrder(date,fromKey,toKey,after){
- if(window.CloudTraining?.configured&&(!window.CloudTraining?.hasUser||!window.CloudTraining?.ready))return false;
+ if(window.CloudTraining?.configured&&(!usableData()||!window.CloudTraining?.ready))return false;
  const list=orderedDayEntries(entriesForRecordDate(date)),beforeKeys=list.map(({exercise:e,record:h})=>recordKey(e.id,h.id)),from=list.findIndex(({exercise:e,record:h})=>recordKey(e.id,h.id)===fromKey),to=list.findIndex(({exercise:e,record:h})=>recordKey(e.id,h.id)===toKey);
  if(from<0||to<0||from===to)return false;
  const moved=list.splice(from,1)[0];let dest=list.findIndex(({exercise:e,record:h})=>recordKey(e.id,h.id)===toKey);
@@ -2932,14 +2932,14 @@ function persistRecordOrder(date,fromKey,toKey,after){
  if(save({recordIds:[...new Set(list.map(({exercise})=>String(exercise.id)))]})===false){
   list.forEach(({record},i)=>{if(previous[i].exists)record.sequence=previous[i].value;else delete record.sequence;});renderOverview();return false;
  }
- renderOverview();toast('當日訓練順序已更新，等待雲端確認');return true;
+ renderOverview();toast(window.CloudTraining?.isLocal?'當日訓練順序已儲存於本機':'當日訓練順序已更新，等待雲端確認');return true;
 }
 let cancelOverviewDrag=null;
 function enableRecordDragging(root){
  let drag=null, suppressUntil=0;
  const key=row=>recordKey(row.dataset.eid,row.dataset.hid);
  const rows=parent=>[...parent.children].filter(n=>n.classList.contains('history-day-entry')&&!n.classList.contains('record-drag-placeholder'));
- const allowed=()=>!window.CloudTraining?.configured||(window.CloudTraining?.hasUser&&window.CloudTraining?.ready);
+ const allowed=()=>!window.CloudTraining?.configured||(usableData()&&window.CloudTraining?.ready);
  function renumber(parent){[...parent.children].forEach((n,i)=>{const label=n.querySelector('.record-position');if(label)label.textContent=String(i+1).padStart(2,'0')+'.';if(n.classList.contains('record-drag-placeholder'))n.setAttribute('aria-hidden','true');});}
  function finish(commit=false){
   const d=drag;if(!d)return;drag=null;clearTimeout(d.timer);cancelAnimationFrame(d.frame);
@@ -3021,7 +3021,7 @@ function enableRecordDragging(root){
  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&drag){e.preventDefault();finish(false);}},{signal:guard.signal});
 }
 function canOpenExerciseHistory(){
- return !window.CloudTraining?.configured||Boolean(window.CloudTraining?.hasUser);
+ return !window.CloudTraining?.configured||Boolean(usableData());
 }
 function exerciseHistoryScopeValid(context){
  return Boolean(context&&context.scope===currentListScope()&&canOpenExerciseHistory());
@@ -3087,7 +3087,7 @@ function paintExerciseHistoryDialog(dlg,exercise){
  const list=dlg.querySelector('.exercise-history-dialog-list'),hist=[...(exercise.history||[])].sort(compareHistory);
  list.innerHTML=hist.length?hist.map(h=>`<div class="history-item ${String(h.id)===dlg.dataset.hid?'record-highlight':''}" data-record-id="${esc(h.id)}"><div class="history-date">${esc(h.date||t('未標日期','Undated'))}${h.time?`<div class="qh-record-time">${esc(h.time)}</div>`:''}</div><div class="history-content">${nl(h.content)}</div><span class="detail-rpe-cell">${rpeField(h,'detail-rpe')}</span><div class="detail-record-actions"><button type="button" class="btn small eh-record-edit" data-hid="${esc(h.id)}">${t('編輯','Edit')}</button><button type="button" class="btn small danger eh-record-delete" data-hid="${esc(h.id)}">${t('刪除','Delete')}</button></div></div>`).join(''):`<div class="empty">${t('尚無歷史紀錄','No training records')}</div>`;
  list.querySelectorAll('.eh-record-edit').forEach(b=>b.onclick=()=>showRecordEditor(String(exercise.id),b.dataset.hid));
- list.querySelectorAll('.eh-record-delete').forEach(b=>b.onclick=()=>{if(window.CloudTraining?.configured&&(!window.CloudTraining?.hasUser||!window.CloudTraining?.ready))return toast(t('請等待雲端同步完成再刪除','Wait for cloud sync before deleting'));if(!confirm(t('確定刪除這筆訓練紀錄？刪除後會同步到你的私人雲端。','Delete this record? This will sync to your private cloud.')))return;if(removeRecords([recordKey(exercise.id,b.dataset.hid)]))toast(t('已送出單筆刪除，等待雲端確認','Deletion submitted; awaiting cloud confirmation'));});
+ list.querySelectorAll('.eh-record-delete').forEach(b=>b.onclick=()=>{if(window.CloudTraining?.configured&&(!usableData()||!window.CloudTraining?.ready))return toast(t('請等待雲端同步完成再刪除','Wait for cloud sync before deleting'));if(!confirm(t('確定刪除這筆訓練紀錄？刪除後會同步到你的私人雲端。','Delete this record? This will sync to your private cloud.')))return;if(removeRecords([recordKey(exercise.id,b.dataset.hid)]))toast(t('已送出單筆刪除，等待雲端確認','Deletion submitted; awaiting cloud confirmation'));});
 }
 function refreshExerciseHistoryDialog(){
  syncExerciseHistoryScope();
@@ -3099,7 +3099,7 @@ function refreshExerciseHistoryDialog(){
 const DAY_SHARE_FONT='Inter,"Noto Sans TC","Noto Sans CJK TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif';
 const DAY_SHARE_LOGO='M345 146 Q375 132 408 132 H631 Q690 132 738 183 Q772 226 773 277 Q774 303 765 322 L732 404 Q800 451 833 521 Q842 543 826 555 Q820 564 805 564 H701 Q684 564 675 546 Q624 475 518 475 Q420 475 358 541 Q324 579 324 632 Q324 689 371 726 Q430 773 518 773 Q610 773 651 731 Q666 716 678 694 Q687 680 701 680 H821 Q849 680 848 711 Q835 761 799 807 Q739 891 655 892 H390 Q307 892 242 807 Q175 728 175 629 Q175 542 224 480 Q257 439 303 404 L267 313 Q248 259 289 193 Q312 161 345 146 Z M365 277 Q365 252 387 236 Q400 227 417 227 H620 Q646 227 662 250 Q676 271 667 297 L640 362 Q518 328 395 362 L369 300 Q365 289 365 277 Z';
 let activeDayShare=null;
-function dayShareAllowed(){return state.page==='history'&&(!window.CloudTraining?.configured||(window.CloudTraining.hasUser&&window.CloudTraining.ready));}
+function dayShareAllowed(){return state.page==='history'&&(!window.CloudTraining?.configured||(usableData()&&window.CloudTraining.ready));}
 function dayShareValid(context){return activeDayShare===context&&context.scope===currentListScope()&&dayShareAllowed()&&context.dialog.open;}
 function closeDayShareIfInvalid(){if(activeDayShare&&!dayShareValid(activeDayShare))activeDayShare.dialog.close();}
 function dayShareText(zh,en,lang){return lang==='en'?en:zh;}
@@ -3313,6 +3313,7 @@ function openDayShare(date){
  const dlg=document.createElement('dialog');dlg.className='record-edit-dialog day-share-dialog';dlg.setAttribute('aria-labelledby','dayShareHeading');
  dlg.innerHTML='<div class="day-share-head"><div><h3 id="dayShareHeading"></h3><div class="day-share-date"></div></div><button type="button" class="btn small day-share-close" aria-label="'+esc(listT('關閉','Close'))+'">×</button></div><div class="day-share-options"><label>'+esc(listT('圖片主題','Image theme'))+'<select class="select day-share-theme"><option value="dark">'+esc(listT('深色','Dark'))+'</option><option value="light">'+esc(listT('淺色','Light'))+'</option></select></label><label class="day-share-check"><input type="checkbox" class="day-share-notes" checked> '+esc(listT('顯示訓練註記','Show workout notes'))+'</label><label class="day-share-check"><input type="checkbox" class="day-share-time" checked> '+esc(listT('顯示訓練時間','Show workout time'))+'</label><label class="day-share-check"><input type="checkbox" class="day-share-thumbnails" checked> '+esc(listT('顯示動作縮圖','Show exercise thumbnails'))+'</label></div><details class="day-share-selection"><summary class="day-share-selection-summary"></summary><div class="day-share-selection-actions"><button type="button" class="btn small day-share-select-all">'+esc(listT('全選','Select all'))+'</button><button type="button" class="btn small day-share-select-none">'+esc(listT('全不選','Select none'))+'</button></div><div class="day-share-selection-list"></div></details><div class="day-share-preview"><img hidden class="day-share-image" alt="'+esc(listT('訓練成果圖片預覽','Workout image preview'))+'"><div class="day-share-placeholder"></div></div><div class="day-share-status" role="status" aria-live="polite"></div><div class="day-share-caption-row"><details class="day-share-caption"><summary>'+esc(listT('分享文字與網站連結','Introduction and website link'))+'</summary><textarea class="day-share-caption-text" rows="3" readonly aria-label="'+esc(listT('分享文字','Share text'))+'"></textarea><div class="day-share-caption-hint">'+esc(listT('部分通訊軟體不會自動帶入文字，可另行複製貼上。','Some apps omit text when sharing an image; copy and paste it separately.'))+'</div></details><button type="button" class="btn small day-share-copy-caption">'+esc(listT('複製分享文字','Copy share text'))+'</button></div><div class="day-share-caption-status" role="status" aria-live="polite"></div><div class="day-share-footer"><button type="button" class="btn primary day-share-save" disabled>'+esc(listT('儲存圖片','Save image'))+'</button><button type="button" class="btn day-share-send" disabled>'+esc(listT('分享圖片','Share image'))+'</button><button type="button" class="btn small day-share-download" disabled>'+esc(listT('下載 PNG','Download PNG'))+'</button></div>';
  const q=s=>dlg.querySelector(s);
+ q('.day-share-theme').value=document.documentElement.dataset.theme==='light'?'light':'dark';
  q('#dayShareHeading').textContent=listT('分享訓練紀錄','Share workout');
  q('.day-share-date').textContent=date+' · '+listT(entries.length+' 筆訓練',entries.length+' workouts');
  const context={dialog:dlg,scope:currentListScope(),date,rows:dayShareRows(date,entries),lang:document.documentElement.lang==='en'?'en':'zh-Hant',status:q('.day-share-status'),captionStatus:q('.day-share-caption-status'),url:null,blob:null,token:0};
@@ -3383,7 +3384,7 @@ function renderOverview(){
  root.innerHTML=dates.length?dates.map(date=>{
   const entries=orderedDayEntries(byDate.get(date));
   const hasManualOrder=entries.some(({record})=>Number.isFinite(manualRecordSequence(record)));
-  const canReset=!window.CloudTraining?.configured||(window.CloudTraining.hasUser&&window.CloudTraining.ready);
+  const canReset=!window.CloudTraining?.configured||(usableData()&&window.CloudTraining.ready);
   const shareButton=`<button type="button" class="btn small day-share-button" data-record-share-date="${esc(date)}" aria-haspopup="dialog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V3m-4 4 4-4 4 4M5 11v8a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-8"/></svg>${listT('分享','Share')}</button>`;
  const reset=hasManualOrder?`<button type="button" class="btn small history-time-sort" data-record-sort-date="${esc(date)}" ${canReset?'':'disabled'}>${listT('時間排序','Sort by time')}</button>`:'';
   return `<div class="history-day-card" data-date="${esc(date)}"><div class="history-day-header"><div class="date">${esc(date)}</div><div class="history-day-meta">${reset}<span class="history-day-count">${entries.length} 筆訓練</span>${shareButton}</div></div><div class="history-day-entries">${entries.map(({exercise:e,record:h},idx)=>`<div class="history-day-entry record-navigate" data-eid="${esc(e.id)}" data-hid="${esc(h.id)}" title="${listT('點擊查看訓練紀錄','View training history')}"><label class="record-checkbox-cell" title="勾選此筆訓練紀錄"><input type="checkbox" aria-label="選擇 ${esc(e.name)} 的訓練紀錄" class="record-check" data-eid="${esc(e.id)}" data-hid="${esc(h.id)}" ${selectedRecordKeys.has(recordKey(e.id,h.id))?'checked':''}></label><div class="history-entry-name history-entry-with-thumb">${exerciseThumb(e)}<div class="history-entry-name-text"><span class="record-position">${String(idx+1).padStart(2,'0')}.</span> <button type="button" class="history-entry-title record-open-button" data-eid="${esc(e.id)}" data-hid="${esc(h.id)}" aria-label="查看 ${esc(e.name)} 的訓練紀錄">${esc(e.name)}</button><div class="history-entry-category"><span>${esc(primaryTrainingSummary(e))}</span>${h.time?` <span class="history-entry-time">· ${esc(h.time)}</span>`:''}</div></div></div><div class="history-entry-content">${nl(h.content)}</div><span class="record-rpe-cell" data-eid="${esc(e.id)}" data-hid="${esc(h.id)}">${rpeField(h,'overview-rpe')}</span></div>`).join('')}</div></div>`;
@@ -3724,10 +3725,7 @@ function updateChosenMuscleHint(){
  const label=document.querySelector('#visualChosenLabel');if(label)label.textContent=chosen?'目前選擇：'+chosen.label:'可點選人體上的肌群或名稱';
 }
 function showPage(page){
- if(page==='history'&&window.CloudTraining?.configured&&!window.CloudTraining?.hasUser){toast('登入 Google 才能查看私人訓練紀錄');page='search';}
  if(page==='add'&&window.CloudTraining?.adminDailyMode){toast(migrationT('請先切換管理員模式','Enter admin mode first'));page='search';}
- if(page==='add'&&window.CloudTraining?.configured&&!window.CloudTraining?.hasUser){toast('請先登入才能新增個人動作');page='search';}
- if(page==='manage'&&window.CloudTraining?.configured&&!window.CloudTraining?.hasUser){toast('請先登入 Google 才能備份自己的紀錄');page='search';}
  if(page==='detail'&&(!getSelected()||detailOrigin?.scope!==currentListScope()))page='search';
  const previous=state.page;
  syncExerciseHistoryScope();
@@ -3752,7 +3750,7 @@ function showPage(page){
   detailBackLabel();renderDetail();pageScrollTo(0,0);
   document.getElementById('detailBack').focus({preventScroll:true});
  }
- if(page==='add'&&!document.querySelector('#formRoot .card'))renderForm();
+ if(page==='add'){if(!document.querySelector('#formRoot .card'))renderForm();refreshExerciseQuota();}
  if(page==='history')renderOverview();
  if(page==='manage')renderManager();
  if(page==='lists')renderLists();
@@ -3764,6 +3762,8 @@ const renderDetailOriginal=renderDetail;renderDetail=function(){
  detachWorkoutDraft();renderDetailOriginal();const e=getSelected(),p=document.querySelector('#detailPanel');if(e&&p&&!p.hidden)renderThumbnailEditor(e,p);
 };
 window.StrengthApp={
+ resetAccountScope:()=>{detachWorkoutDraft();for(const d of document.querySelectorAll('dialog[open]'))d.close();currentRecordEdit=null;editQuickWidget=null;selectedRecordKeys.clear();detailEditId=null;detailOrigin=null;state.selectedId=null;document.querySelector('#formRoot').replaceChildren();showPage('search');},
+ refreshQuota:refreshExerciseQuota,
  notifySyncError:message=>toast(message),
  refreshThumbnails:()=>{renderResults();renderDetail();refreshLists();},
  refreshLists,
@@ -3797,18 +3797,18 @@ window.StrengthApp={
 };
 function download(filename,text,type='application/json'){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
 function exportData(){download(`肌力訓練備份_${new Date().toISOString().slice(0,10)}.json`,JSON.stringify({version:1,exportedAt:new Date().toISOString(),exercises:state.exercises},null,2));toast('備份檔已匯出')}
-function importData(file){if(window.CloudTraining?.adminDailyMode)return toast(migrationT('請先切換管理員模式再匯入備份','Enter admin mode before importing'));const r=new FileReader();r.onload=()=>{try{const data=JSON.parse(r.result);if(!data||!Array.isArray(data.exercises))throw Error('格式錯誤');state.exercises=migrateExercises(data.exercises);state.selectedId=null;save();renderAll();toast('備份資料已匯入')}catch(e){alert('無法匯入：檔案格式不正確')}};r.readAsText(file)}
+function importData(file){const owner=currentListScope();if(window.CloudTraining?.adminDailyMode)return toast(migrationT('請先切換管理員模式再匯入備份','Enter admin mode before importing'));const r=new FileReader();r.onload=()=>{try{if(owner!==currentListScope())throw Error('帳號已變更');const data=JSON.parse(r.result);if(!data||!Array.isArray(data.exercises))throw Error('格式錯誤');state.exercises=migrateExercises(data.exercises);state.selectedId=null;if(save()===false)return;renderAll();toast('備份資料已匯入')}catch(e){alert('無法匯入：檔案格式不正確')}};r.readAsText(file)}
 
 document.addEventListener('DOMContentLoaded',()=>{load();bindSearchHeaderSize();document.getElementById('detailBack').onclick=returnFromExerciseDetail;let detailLanguage=document.documentElement.lang;new MutationObserver(()=>{const next=document.documentElement.lang;if(next===detailLanguage)return;detailLanguage=next;detailBackLabel();refreshExerciseHistoryDialog();document.querySelectorAll('[data-record-sort-date]').forEach(btn=>btn.textContent=listT('時間排序','Sort by time'));}).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});const muscleMapDialog=document.querySelector('#muscleMapDialog');document.querySelector('#openMuscleMap').onclick=()=>openVisualMuscleMap('main');muscleMapDialog.addEventListener('close',()=>{if(!muscleMapDialog.open)visualMuscleTarget='main';});muscleMapDialog.querySelectorAll('[data-muscle-side]').forEach(b=>b.onclick=()=>{mobileMuscleSide=b.dataset.muscleSide;renderVisualSearch();});document.querySelector('#closeMuscleMap').onclick=()=>muscleMapDialog.close();muscleMapDialog.addEventListener('click',e=>{if(e.target!==muscleMapDialog)return;const b=muscleMapDialog.getBoundingClientRect();if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)muscleMapDialog.close();});document.querySelector('#visualIncludeSecondary').onchange=()=>{resetSearchScroll();renderResults();renderVisualSearch();renderFolderSearch()};document.querySelector('#equipmentFilter').onchange=e=>applyEquipmentFilter(e.target.value);document.querySelector('#muscleFilter').onchange=e=>{state.filters.muscle=e.target.value;chosenVisualMuscle=e.target.value;resetSearchScroll();renderResults();renderVisualSearch()};document.querySelector('#keyword').oninput=e=>{state.filters.q=e.target.value;resetSearchScroll();renderResults()};bindLists();bindLegacyMigration();document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>{detailEditId=null;if(t.dataset.page==='add')renderForm();showPage(t.dataset.page)});document.querySelectorAll('[data-export]').forEach(b=>b.onclick=exportData);document.querySelectorAll('[data-import]').forEach(b=>b.onclick=()=>document.querySelector('#importFile').click());document.querySelector('#importFile').onchange=e=>{if(e.target.files[0])importData(e.target.files[0]);e.target.value=''};document.querySelector('#resetData').onclick=()=>{if(window.CloudTraining?.configured)return toast('共用動作庫不可用 Excel 一鍵重設，避免恢復已刪除動作');if(confirm('這會用 Excel 原始資料取代目前紀錄；如果已登入且連線，這些變更也會同步到雲端。請先匯出 JSON 備份。確定嗎？')){state.exercises=migrateExercises(clone(INITIAL_DATA));state.selectedId=null;save();renderAll();toast('已還原 Excel 初始資料')}};document.querySelector('#recordEditForm').addEventListener('submit',event=>{event.preventDefault();saveRecordEditor();});
 document.querySelector('#cancelRecordEdit').onclick=()=>document.querySelector('#recordEditDialog').close();const recordDialog=document.querySelector('#recordEditDialog');recordDialog.addEventListener('close',unlockRecordScroll);bindNativeReset(document.querySelector('#recordEditDate'),todayTaipei);bindNativeReset(document.querySelector('#recordEditTime'),recordTime);
 document.querySelector('#selectAllRecords').onclick=()=>{selectedRecordKeys=new Set(state.exercises.flatMap(e=>(e.history||[]).map(h=>recordKey(e.id,h.id))));renderOverview()};
 document.querySelector('#clearSelectedRecords').onclick=()=>{selectedRecordKeys.clear();renderOverview()};
-document.querySelector('#deleteSelectedRecords').onclick=()=>{if(!selectedRecordKeys.size)return;const total=selectedRecordKeys.size;if(confirm(`確定刪除已選取的 ${total} 筆訓練紀錄？刪除後會同步到你的個人雲端。`)){removeRecords([...selectedRecordKeys]);toast('已送出批量刪除，等待雲端確認');}};
+document.querySelector('#deleteSelectedRecords').onclick=()=>{if(!selectedRecordKeys.size)return;const total=selectedRecordKeys.size;if(confirm(`確定刪除已選取的 ${total} 筆訓練紀錄？${window.CloudTraining?.isLocal?'僅修改本機資料。':'刪除後會同步到你的個人雲端。'}`)){removeRecords([...selectedRecordKeys]);toast(window.CloudTraining?.isLocal?'已刪除本機紀錄':'已送出批量刪除，等待雲端確認');}};
 document.querySelector('#restorePublicCatalog').onclick=openCatalogRestore;
 document.querySelector('#cancelCatalogRestore').onclick=()=>document.querySelector('#restoreCatalogDialog').close();
 document.querySelector('#confirmCatalogRestore').onclick=submitCatalogRestore;
 renderAll()});
-</script><script type="module" src="cloud-sync-fedb-v1.js?v=20261223-side-tuck1"></script><script id="cfitlog-startup-watchdog">(function(){
+</script><script type="module" src="cloud-sync-fedb-v1.js?v=20261223-membership1"></script><script id="cfitlog-startup-watchdog">(function(){
 const status=document.getElementById('cloudStatus'),button=document.getElementById('googleLogin');
 if(!status||!button)return;
 setTimeout(()=>{if(window.CloudTraining)return;
@@ -3839,7 +3839,7 @@ const $=id=>document.getElementById(id),account=$('cfitAccountOpen'),menu=$('cfi
 const setText=(el,value)=>{if(el.textContent!==value)el.textContent=value;};
 const en=()=>document.documentElement.lang==='en';
 function setMenu(open){menu.hidden=!open;account.setAttribute('aria-expanded',String(open));}
-function sync(){const english=en(),signed=Boolean(window.CloudTraining?.hasUser)||!logout.hidden;const raw=(cloudUser.textContent||'').split(' · ')[0].trim();const name=signed?(raw|| (english?'Google user':'Google 使用者')):(english?'Guest':'訪客');setText($('cfitAccountName'),name);setText($('cfitAccountMenuTitle'),name);setText($('cfitAccountHint'),signed?(english?'Your personal training records are synced to your account.':'個人訓練紀錄將同步至你的帳號。'):(english?'Sign in to save and sync your personal training records.':'登入後即可儲存及同步個人訓練紀錄。'));setText($('cfitLanguageCode'),english?'EN':'中文');setText($('cfitLanguageHeading'),english?'Select a language':'選擇語言');for(const [el,value] of [[$('cfitLanguageOpen'),english?'Select a language':'選擇語言'],[$('cfitLanguageClose'),english?'Close':'關閉']])if(el.getAttribute('aria-label')!==value)el.setAttribute('aria-label',value);for(const option of language.querySelectorAll('[data-cfit-language]'))option.setAttribute('aria-pressed',String(option.dataset.cfitLanguage===(english?'en':'zh-Hant')));}
+function sync(){const english=en(),signed=Boolean(window.CloudTraining?.signedIn??window.CloudTraining?.hasUser)||!logout.hidden;const raw=(cloudUser.textContent||'').split(' · ')[0].trim();const name=signed?(raw|| (english?'Google user':'Google 使用者')):(english?'Guest':'訪客');setText($('cfitAccountName'),name);setText($('cfitAccountMenuTitle'),name);setText($('cfitAccountHint'),window.CloudTraining?.isPreview?(english?'Local preview only; cloud data stays unchanged.':'本機測試模式，不會修改正式雲端資料。'):signed?(english?'Your personal training records are synced to your account.':'個人訓練紀錄將同步至你的帳號。'):(english?'Guest data stays on this device. Sign in for cloud sync.':'訪客資料僅儲存在此裝置，登入後可使用雲端同步。'));const currentMode=window.CloudTraining?.mode;if(currentMode){const role=(english?({guest:'Guest',member:'Member',vip:'VIP',admin:'Administrator'}):({guest:'訪客',member:'一般會員',vip:'VIP 會員',admin:'管理員'}))[currentMode];setText($('cfitAccountRole'),role+(window.CloudTraining?.isPreview?(english?' (local preview)':'（本機測試）'):''));}const modeLabel=$('cfitModeSwitcher').querySelector('label');setText(modeLabel,english?'Switch mode':'身分切換');for(const opt of $('cfitModeSelect').options)setText(opt,english?({guest:'Guest',member:'Member',vip:'VIP',admin:'Administrator'})[opt.value]:({guest:'訪客',member:'一般會員',vip:'VIP 會員',admin:'管理員'})[opt.value]);setText($('cfitLanguageCode'),english?'EN':'中文');setText($('cfitLanguageHeading'),english?'Select a language':'選擇語言');for(const [el,value] of [[$('cfitLanguageOpen'),english?'Select a language':'選擇語言'],[$('cfitLanguageClose'),english?'Close':'關閉']])if(el.getAttribute('aria-label')!==value)el.setAttribute('aria-label',value);for(const option of language.querySelectorAll('[data-cfit-language]'))option.setAttribute('aria-pressed',String(option.dataset.cfitLanguage===(english?'en':'zh-Hant')));}
 account.addEventListener('click',()=>{sync();setMenu(menu.hidden);});
 document.addEventListener('click',e=>{if(!menu.hidden&&!e.target.closest('.cfit-header-actions'))setMenu(false);});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!menu.hidden){setMenu(false);account.focus();}});

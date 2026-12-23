@@ -66,6 +66,70 @@ async function getOverlayBase(){
  return overlayBaseRequest;
 }
 const adminEmail = String(window.FIREBASE_ADMIN_EMAIL || '').trim().toLowerCase();
+// Website membership entitlement: verified Google accounts only. No raw VIP email in the public bundle.
+// This controls website quotas, not Firebase authorization or MCP access.
+const vipIdentityDigests=new Set(['f4eb8ee25cf7890ff3b81e2949e40f98a57cfae524b34b619609c010e7c28f7c']);
+const verifiedGoogle=u=>Boolean(u?.emailVerified===true&&u.providerData?.some(p=>p.providerId==='google.com'));
+const ownerAccount=u=>verifiedGoogle(u)&&String(u.email||'').trim().toLowerCase()===adminEmail;
+async function verifiedVip(u){
+ if(!verifiedGoogle(u))return false;
+ try{
+  const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('cfitlog-vip-v1:'+String(u.email||'').trim().toLowerCase()));
+  return vipIdentityDigests.has(Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join(''));
+ }catch{return false;}
+}
+let authenticatedUser=null,previewMode=null,memberVip=false,quotaBase=null,localReady=false,localData=null;
+const accountMode=()=>previewMode||(!user?'guest':isAdmin?'admin':memberVip?'vip':'member');
+const exerciseLimit=()=>accountMode()==='admin'?Infinity:accountMode()==='vip'?100:20;
+const localScope=()=>previewMode?'preview:'+authenticatedUser.uid+':'+previewMode:'guest';
+const localKey=()=> 'cfitlog-local-v1:'+localScope();
+const emptyLocal=()=>({version:1,definitions:{},records:{},settings:{}});
+function readLocal(){
+ const raw=localStorage.getItem(localKey());
+ if(!raw)return emptyLocal();
+ const data=JSON.parse(raw);
+ if(data?.version!==1||!data.definitions||!data.records||!data.settings)throw Error('本機資料格式異常，已暫停寫入以保護原資料');
+ return data;
+}
+function storeLocal(data){localStorage.setItem(localKey(),JSON.stringify(data));localData=data;}
+function localCatalog(){return overlayCatalog(shared,new Map(Object.entries(localData?.definitions||{})));}
+function currentCatalog(){return !user?localCatalog():isAdmin?merged(shared,pendingShared):effectivePersonalCatalog();}
+function customCount(catalog=currentCatalog()){
+ const base=!user?shared:quotaBase;
+ if(!base)return null;
+ return [...catalog.keys()].filter(id=>!base.has(id)).length;
+}
+function quotaAllows(next,before=currentCatalog()){
+ if(isAdmin)return true;
+ const oldCount=customCount(before),newCount=customCount(next);
+ return oldCount!==null&&newCount!==null&&newCount<=Math.max(exerciseLimit(),oldCount);
+}
+function quotaInfo(){return {count:customCount(),limit:exerciseLimit()};}
+async function privateSettingTransaction(ref,settingId,operation){
+ if(user)return sdk.runTransaction(sdk.db,operation);
+ const g=generation,k=localKey(),before=readLocal();let written=false,value;
+ const result=await operation({get:async()=>({data:()=>copy(before.settings[settingId]??null)}),set:(_ref,val)=>{written=true;value=copy(val);}});
+ if(g!==generation||user||k!==localKey())throw Error('帳號已變更');
+ if(written){const latest=readLocal();if(!structurallySame(latest.settings[settingId],before.settings[settingId]))throw Error('本機設定已更新，請重試');latest.settings[settingId]=value;storeLocal(latest);}
+ return result;
+}
+function saveLocal(){
+ if(!localReady)return false;
+ const next=readLocal(),live=new Map(window.StrengthApp.getExercises().map(e=>[key(e),e]));
+ if(!structurallySame(next.definitions,localData.definitions)||!structurallySame(next.records,localData.records))throw Error('其他分頁已修改本機資料，請重新整理後再儲存');
+ if(!quotaAllows(live))throw Error('自建動作已達 '+exerciseLimit()+' 個上限');
+ const prior=localCatalog(),definitions=new Map(Object.entries(next.definitions));
+ for(const [id,e] of live){
+  if(!sameDefinition(prior.get(id),e)){
+   const value=overlayMutation(shared,id,e);if(value===null)definitions.delete(id);else definitions.set(id,value);
+  }
+  const history=ownHistory(e),old=localData.records[id]||[];
+  if(!structurallySame(history,old)){if(history.length)next.records[id]=history;else delete next.records[id];}
+ }
+ for(const id of prior.keys())if(!live.has(id)){const value=overlayMutation(shared,id,null);if(value===null)definitions.delete(id);else definitions.set(id,value);}
+ next.definitions=Object.fromEntries(definitions);storeLocal(next);
+ status(startupT('已儲存於此裝置','Saved on this device'));return true;
+}
 const configured = Boolean(cfg.apiKey && cfg.projectId && cfg.appId && cfg.authDomain);
 const login = $('#googleLogin'), logout = $('#googleLogout');
 const cloudUser = $('#cloudUser'), cloudStatus = $('#cloudStatus'), cloudBusy = $('#cloudBusy');
@@ -79,7 +143,7 @@ let loginDiagnostic={phase:'idle',code:null};
 const startupT=(zh,en)=>document.documentElement?.lang==='en'?en:zh;
 function guestStatus(){
  const catalog=guestCatalogError?startupT('公用動作庫讀取失敗，請重新整理。','Public catalog unavailable. Reload to retry.'):
-  publicLoaded?startupT('訪客模式：可瀏覽公用動作。','Guest mode: public exercises available.'):
+  publicLoaded?startupT('本機模式：資料僅儲存在此裝置。','Local mode: data stays on this device.'):
   startupT('正在讀取公用動作庫…','Loading public exercises…');
  const auth=authPhase==='ready'?'':authPhase==='failed'?startupT(' Google 登入服務無法連線，請重新連線。',' Google sign-in unavailable. Reconnect to retry.'):
   authPhase==='timeout'?startupT(' Google 登入連線較慢，可稍後重試。',' Google sign-in is taking longer than expected. Retry shortly.'):
@@ -135,7 +199,7 @@ function patchSnapshotMap(current,changes,full,decode){
 }
 const ownHistory=e=>Array.isArray(e.history)?copy(e.history):[];
 function withoutHistory(e){const out=copy(e);delete out.history;delete out.rpe;return out;}
-function isReady(){return Boolean(user&&catalogReady&&!migrationBlocked&&!legacyMigrationRunning&&recordsLoaded&&(isAdmin?publicLoaded:personalLoaded));}
+function isReady(){if(!user)return localReady;return Boolean(user&&catalogReady&&!migrationBlocked&&!legacyMigrationRunning&&recordsLoaded&&(isAdmin?publicLoaded:personalLoaded));}
 function busy(show,notice='正在載入資料…'){
   if(!cloudBusy)return;cloudBusy.hidden=!show;
   if(show){const el=$('#cloudBusyText');if(el)el.textContent=notice;}
@@ -164,9 +228,9 @@ function normalizeLists(data){
    exerciseIds:[...new Set(Array.isArray(x.exerciseIds)?x.exerciseIds.filter(validThumbnailId):[])]}])).values()];
 }
 async function mutateLists(operation){
- if(!user||!sdk||!thumbnailReady)throw Error('請先登入並等待私人清單同步');
- const uid=user.uid,g=generation,ref=sdk.doc(sdk.db,'users',uid,'settings',listDocId);
- const next=await sdk.runTransaction(sdk.db,async tx=>{
+ if(!thumbnailReady||(!user&&!localReady))throw Error('請等待私人清單載入');
+ const uid=user?.uid,g=generation,ref=user?sdk.doc(sdk.db,'users',uid,'settings',listDocId):null;
+ const next=await privateSettingTransaction(ref,listDocId,async tx=>{
   if(g!==generation||user?.uid!==uid)throw Error('帳號已變更');
   const snap=await tx.get(ref),lists=normalizeLists(snap.data()),id=String(operation.id||'');
   const i=lists.findIndex(x=>x.id===id),folder=lists[i];
@@ -275,12 +339,12 @@ function thumbnailListener(){
  return initial;
 }
 async function mutateGallery(id,operation){
- if(!user||!sdk||!thumbnailReady||!validThumbnailId(id))throw Error('請先登入並確認個人圖片同步權限');
- const uid=user.uid,g=generation,ref=sdk.doc(sdk.db,'users',uid,'settings',thumbnailPrefix+id);
+ if(!thumbnailReady||(!user&&!localReady)||!validThumbnailId(id))throw Error('請等待個人圖片設定載入');
+ const uid=user?.uid,g=generation,ref=user?sdk.doc(sdk.db,'users',uid,'settings',thumbnailPrefix+id):null;
  const current=window.StrengthApp?.systemGalleryIds?window.StrengthApp.systemGalleryIds(id):window.systemGallery?.({id})?.map(x=>x.id);
  if(!Array.isArray(current))throw Error('請等待預設圖片資訊載入完成');
  const defaults=current.filter(x=>systemGalleryKeys.includes(x));
- const next=await sdk.runTransaction(sdk.db,async tx=>{
+ const next=await privateSettingTransaction(ref,thumbnailPrefix+id,async tx=>{
   if(g!==generation||user?.uid!==uid)throw Error('帳號已變更');
   const snap=await tx.get(ref),v=normalizeGallery(snap.data());
   if(operation.type==='add'){
@@ -318,11 +382,16 @@ async function mutateGallery(id,operation){
 function roleUI(){
  document.body.classList.toggle('cloud-guest',!user);
  document.body.classList.remove('cloud-viewer');
- if(login)login.hidden=!!user;if(logout)logout.hidden=!user;
- if(cloudUser)cloudUser.textContent=!user?'訪客（只讀公用動作）':
-   (user.displayName||user.email||'Google 使用者')+(isAdmin?(adminDaily?' · 管理員（日常訓練）':' · 管理員（公用動作管理）'):overlayMode?' · 共用動作庫（私人差異）':' · 獨立私人動作庫');
+ const signed=!!authenticatedUser;
+ if(login)login.hidden=signed;if(logout)logout.hidden=!signed;
+ const mode=accountMode(),label=startupT(({guest:'訪客',member:'一般會員',vip:'VIP 會員',admin:'管理員'})[mode],({guest:'Guest',member:'Member',vip:'VIP',admin:'Administrator'})[mode]);
+ if(cloudUser)cloudUser.textContent=(signed?(authenticatedUser.displayName||authenticatedUser.email||'Google 使用者'):'訪客')+' · '+label+(previewMode?startupT('（本機測試）',' (local preview)'):'');
  const publish=$('#publishCatalog');if(publish)publish.hidden=!user||!isAdmin||adminDaily||catalogReady;
- const mode=$('#adminModeSwitch');if(mode){mode.hidden=!user||!isAdmin;mode.disabled=modeSwitching;mode.textContent=adminDaily?startupT('進入管理員模式','Enter admin mode'):startupT('切回日常訓練','Return to workout mode');}
+ const manage=$('#adminModeSwitch');if(manage){manage.hidden=!user||!isAdmin;manage.disabled=modeSwitching;manage.textContent=adminDaily?startupT('管理公用動作庫','Manage public exercises'):startupT('切回日常訓練','Return to workout mode');}
+ const switcher=$('#cfitModeSwitcher'),select=$('#cfitModeSelect');
+ if(switcher)switcher.hidden=!ownerAccount(authenticatedUser);
+ if(select){select.value=mode;select.disabled=modeSwitching;}
+ const role=$('#cfitAccountRole');if(role)role.textContent=label+(previewMode?startupT('（本機測試）',' (local preview)'):'');
  const note=$('#currentUserUid');if(note){note.textContent='';note.hidden=true;}
 }
 function merged(base,pending){const out=new Map(base);for(const [id,v] of pending){if(v===null)out.delete(id);else out.set(id,v);}return out;}
@@ -335,16 +404,16 @@ function publicExerciseMuscleCorrection(id,e){
    primaryMuscles:['quads','glutes','shoulders'],secondaryMuscles:['triceps','abs']};
 }
 function refresh(force=false){
- const source=!user?merged(shared,pendingShared):
+ const source=!user?(localReady?localCatalog():shared):
    (isAdmin?(catalogReady?merged(shared,pendingShared):recovery):effectivePersonalCatalog());
- const items=[...source].map(([id,e])=>({...copy(!user||isAdmin?publicExerciseMuscleCorrection(id,e):e),id,history:user&&recordsLoaded?effectiveRecord(id):[]}));
+ const items=[...source].map(([id,e])=>({...copy(!user||isAdmin?publicExerciseMuscleCorrection(id,e):e),id,history:user&&recordsLoaded?effectiveRecord(id):!user&&localReady?copy(localData.records[id]||[]):[]}));
  const context=JSON.stringify([generation,isReady(),isAdmin]);
  const signature=JSON.stringify([context,items]);
  if(!force&&signature===lastPresented){perf.duplicateRendersSkipped++;return;}
  const full=force||context!==lastPresentationContext;
  lastPresented=signature;lastPresentationContext=context;perf.renders++;
  window.StrengthApp.replaceExercises(items,{full});
- if(!user)window.StrengthApp.showSearch();
+
 }
 function errorText(e){
  console.error('Firebase',e);
@@ -385,11 +454,14 @@ async function showGuestCatalog(g){
   const rows=await getPublishedCatalog();
   if(g!==generation||user)return;
   shared=rows;publicLoaded=true;guestCatalogError=false;
-  refresh();status(guestStatus());
+  localData=readLocal();localReady=true;thumbnailReady=true;
+  thumbnailOverrides=new Map(Object.entries(localData.settings).filter(([id])=>id.startsWith(thumbnailPrefix)).map(([id,v])=>[id.slice(thumbnailPrefix.length),normalizeGallery(v)]));
+  exerciseLists=normalizeLists(localData.settings[listDocId]);
+  refresh();window.StrengthApp?.refreshQuota?.();status(guestStatus());
  }catch(e){
   if(g!==generation||user)return;
-  console.error('Public exercise catalog',e);guestCatalogError=true;
-  status(guestStatus());
+  console.error('Public exercise catalog or local data',e);guestCatalogError=true;localReady=false;
+  status(startupT('動作庫或本機資料載入失敗，原資料未變更：','Catalog or local data unavailable: ')+e.message);
  }
 }
 function publicListener(){
@@ -561,8 +633,21 @@ async function setAdminMode(mode){
  try{await loadSession(user,{adminMode:mode});return user?.uid===uid&&generation===g+1;}
  finally{modeSwitching=false;roleUI();}
 }
-async function loadSession(u,{adminMode='daily'}={}){
- stopListeners();overlayMode=false;overlayBase=new Map();confirmedSettings=null;migrationBlocked=false;missingAdminIds=new Set();thumbnailOverrides.clear();exerciseLists=[];thumbnailReady=false;thumbnailError='';user=u;isAdmin=Boolean(u&&u.emailVerified===true&&u.providerData?.some(p=>p.providerId==='google.com')&&String(u.email||'').trim().toLowerCase()===adminEmail);
+async function setAccountMode(mode){
+ if(!ownerAccount(authenticatedUser)||!['guest','member','vip','admin'].includes(mode))throw Error('只有管理員可以切換測試身分');
+ if(mode===accountMode()&&!(mode==='admin'&&adminDaily))return;
+ if(modeSwitching||legacyMigrationRunning||writing||pendingShared.size||pendingPersonal.size||pendingRecords.size)throw Error('尚有未完成的同步，請稍後再切換');
+ modeSwitching=true;roleUI();
+ try{await loadSession(authenticatedUser,{adminMode:'manage',preview:mode==='admin'?null:mode});}
+ finally{modeSwitching=false;roleUI();}
+}
+async function loadSession(u,{adminMode='daily',preview=null}={}){
+ window.StrengthApp?.resetAccountScope?.();
+ authenticatedUser=u;
+ previewMode=ownerAccount(u)?preview:null;
+ if(previewMode)u=null;
+ memberVip=false;quotaBase=null;localReady=false;localData=null;
+ stopListeners();overlayMode=false;overlayBase=new Map();confirmedSettings=null;migrationBlocked=false;missingAdminIds=new Set();thumbnailOverrides.clear();exerciseLists=[];thumbnailReady=false;thumbnailError='';user=u;isAdmin=ownerAccount(u);
  adminDaily=isAdmin&&adminMode==='daily';
  catalogReady=false;publicLoaded=false;personalLoaded=false;recordsLoaded=false;guestCatalogError=false;
  shared=new Map();personal=new Map();records=new Map();recovery=new Map();
@@ -572,6 +657,7 @@ async function loadSession(u,{adminMode='daily'}={}){
  const settingsInitial=u?thumbnailListener():null;
  try{
   if(!u){await showGuestCatalog(g);return;}
+  if(!isAdmin){memberVip=await verifiedVip(u);if(g!==generation)return;roleUI();getPublishedCatalog().then(base=>{if(g===generation){quotaBase=base;window.StrengthApp?.refreshQuota?.();}}).catch(e=>{if(g===generation)status('自建動作數量尚未確認：'+e.message);});}
   // Established accounts already have an initialized private catalog. Avoid
   // reading public metadata every login; admins and first-run members still verify it.
   if(settingsInitial){const known=await settingsInitial;if(g!==generation)return;if(!known)throw Error('私人設定尚未確認，已停止載入以保護既有資料');}
@@ -681,15 +767,21 @@ function collectChanges(hint){
  // Deleted actions' historical logs remain untouched in the private records collection.
 }
 function onLocalSave(hint){
- if(!user){status('訪客不能修改；請先登入');refresh(true);return false;}
+ if(!user){try{return saveLocal();}catch(e){status(e.message);window.StrengthApp?.notifySyncError?.(e.message);refresh(true);return false;}}
  if(!isReady()){status('私人資料尚未載入或遷移中，沒有儲存！');refresh(true);return false;}
  if(adminDaily&&(!Array.isArray(hint?.recordIds)||!hint.recordIds.every(id=>typeof id==='string'&&shared.has(id)&&window.StrengthApp.getExercises().some(e=>key(e)===id)))){status('請先進入管理員模式再修改公用動作');refresh(true);return false;}
+ if(!isAdmin&&!Array.isArray(hint?.recordIds)){
+  const live=new Map(window.StrengthApp.getExercises().map(e=>[key(e),e]));
+  const prior=currentCatalog(),hasNew=[...live.keys()].some(id=>!prior.has(id));
+  if(hasNew&&!quotaAllows(live,prior)){const message=quotaBase?'自建動作已達 '+exerciseLimit()+' 個上限':'正在確認自建動作數量，請稍後再試';status(message);window.StrengthApp?.notifySyncError?.(message);refresh(true);return false;}
+ }
  collectChanges(hint);
  if(!pendingShared.size&&!pendingPersonal.size&&!pendingRecords.size)return true;
  status('已排入同步，等待 Firestore 確認…');
  clearTimeout(timer);timer=setTimeout(flush,180);return true;
 }
 async function flush(){
+ if(!user)return localReady;
  clearTimeout(timer);if(writing||!sdk||!isReady())return false;
  if(!pendingShared.size&&!pendingPersonal.size&&!pendingRecords.size)return true;
  writing=true;lastError=null;const g=generation,uid=user.uid;
@@ -1131,8 +1223,8 @@ async function applyOverlayCleanup(backup,{restore=false}={}){
  finally{legacyMigrationRunning=false;if(ctx.g===generation&&user?.uid===ctx.uid)await loadSession(user);}
 }
 
-window.CloudTraining={previewLegacyMigration,applyLegacyMigration,rollbackLegacyMigration,previewOverlayCleanup,applyOverlayCleanup,setAdminMode,get adminDailyMode(){return !!user&&isAdmin&&adminDaily;},get storageMode(){return !user?'guest':isAdmin?(adminDaily?'admin-daily':'admin-manage'):overlayMode?'overlay-v3':'snapshot-v2';},getPerformanceStats:metrics,get thumbnailError(){return thumbnailError;},get thumbnailReady(){return !!user&&thumbnailReady;},getGallery:id=>user?copy(thumbnailOverrides.get(id)||emptyGallery()):emptyGallery(),mutateGallery,getLists:()=>user?copy(exerciseLists):[],mutateLists,get listsReady(){return !!user&&thumbnailReady;},importBaseCatalog,onLocalSave,flushNow:flush,syncExerciseFromPublic,inspectPublicRestore,restorePersonalFromPublic,
- get hasUser(){return !!user;},get isAdmin(){return isAdmin;},get configured(){return configured;},get favoriteScope(){return user?.uid||null;},
+window.CloudTraining={setAccountMode,quotaInfo,get mode(){return accountMode();},get isPreview(){return !!previewMode;},get signedIn(){return !!authenticatedUser;},get canUse(){return !!user||localReady;},get isLocal(){return !user;},previewLegacyMigration,applyLegacyMigration,rollbackLegacyMigration,previewOverlayCleanup,applyOverlayCleanup,setAdminMode,get adminDailyMode(){return !!user&&isAdmin&&adminDaily;},get storageMode(){return !user?'guest':isAdmin?(adminDaily?'admin-daily':'admin-manage'):overlayMode?'overlay-v3':'snapshot-v2';},getPerformanceStats:metrics,get thumbnailError(){return thumbnailError;},get thumbnailReady(){return (!!user||localReady)&&thumbnailReady;},getGallery:id=>(user||localReady)?copy(thumbnailOverrides.get(id)||emptyGallery()):emptyGallery(),mutateGallery,getLists:()=>user||localReady?copy(exerciseLists):[],mutateLists,get listsReady(){return (!!user||localReady)&&thumbnailReady;},importBaseCatalog,onLocalSave,flushNow:flush,syncExerciseFromPublic,inspectPublicRestore,restorePersonalFromPublic,
+ get hasUser(){return !!user;},get isAdmin(){return isAdmin;},get configured(){return configured;},get favoriteScope(){return user?.uid||(localReady?localScope():null);},
  get ready(){return isReady();},get recovery(){return Boolean(user&&isAdmin&&!catalogReady&&recovery.size);}
 };
 window.addEventListener('beforeunload',event=>{if(user&&(legacyMigrationRunning||writing||pendingShared.size||pendingPersonal.size||pendingRecords.size)){event.preventDefault();event.returnValue='';}});
@@ -1188,7 +1280,7 @@ async function startCloud(loadModules=loadFirebaseModules){
   const receiveUser=(u,source)=>{
    initialAuth=true;clearTimeout(watchdog);authPhase='ready';authProblem='';
    if(!u){
-    if(!user){roleUI();if(!loginInProgress)status(guestStatus());busy(false);return;}
+    if(!authenticatedUser&&!user){roleUI();if(!loginInProgress)status(guestStatus());busy(false);return;}
     void loadSession(null).catch(e=>status('雲端載入失敗：'+errorText(e)));
     return;
    }
@@ -1196,7 +1288,7 @@ async function startCloud(loadModules=loadFirebaseModules){
    normalLogin();
    // Both the Firebase auth observer and the successful popup result may report
    // the same account. Load it only once; never use mere Google account hints.
-   if(user?.uid===u.uid)return;
+   if(authenticatedUser?.uid===u.uid)return;
    status(startupT('Google 已授權，正在載入私人資料…','Google authorized. Loading private data…'));
    void loadSession(u).catch(e=>{status('雲端載入失敗：'+errorText(e));});
   };
@@ -1237,6 +1329,7 @@ async function startCloud(loadModules=loadFirebaseModules){
    await signOut(auth);
   }catch(e){status('登出失敗：'+errorText(e));}finally{logout.disabled=false;}};
   const publish=$('#publishCatalog');if(publish)publish.onclick=seedFromAdmin;
+  const select=$('#cfitModeSelect');if(select)select.onchange=async()=>{try{await setAccountMode(select.value);}catch(e){status(e.message);window.StrengthApp?.notifySyncError?.(e.message);roleUI();}};
   const mode=$('#adminModeSwitch');if(mode)mode.onclick=async()=>{try{if(await setAdminMode(adminDaily?'manage':'daily'))window.StrengthApp?.showSearch?.();}catch(e){status(errorText(e));}};
   onAuthStateChanged(auth,u=>receiveUser(u,'auth-observer'),e=>{
    initialAuth=true;clearTimeout(watchdog);authPhase='failed';authProblem=loginErrorMessage(e);
