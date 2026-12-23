@@ -979,22 +979,13 @@ html[data-cfit-page="search"] #resultList>.empty{grid-column:1/-1}
 }
 </style>
 <style>
-/* Each locked group is a separate row, with independently editable native notes. */
-.qh-unified{white-space:normal;cursor:default}
+/* One continuous editor: text and atomic inline numeric objects, no reserved note areas. */
+.qh-unified{white-space:pre-wrap;cursor:text}
 .qh-unified:focus-within{border-color:var(--brand)}
-.qh-unified .qh-record-line{display:block;min-height:34px;line-height:1.7;white-space:normal;overflow-wrap:anywhere}
-.qh-unified .qh-record-line+.qh-record-line{margin-top:3px}
-.qh-unified .qh-token-row{appearance:none;-webkit-appearance:none;display:inline-block;max-width:100%;margin:0;padding:2px 0;border:0;background:none;color:inherit;font:inherit;line-height:inherit;vertical-align:middle;cursor:text;touch-action:manipulation}
+.qh-unified .qh-record-line{display:block;min-height:1.7em;line-height:1.7;white-space:pre-wrap;overflow-wrap:anywhere;margin:0}
+.qh-unified .qh-token-row.qh-locked{display:inline-block;max-width:100%;margin:0;padding:1px 4px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.6;vertical-align:baseline;cursor:text;user-select:none;-webkit-user-select:none}
 .qh-unified .qh-token-row[hidden]{display:none!important}
-.qh-unified .qh-token-row .qh-locked{display:inline-block;max-width:100%;padding:1px 5px;white-space:pre-wrap;overflow-wrap:anywhere;vertical-align:middle}
-.qh-note-entry{display:inline-block;position:relative;min-width:24px;max-width:100%;vertical-align:middle;font:inherit;line-height:1.7}
-.qh-note-entry.qh-note-full{display:block;width:100%;min-height:104px}
-.qh-note-entry .qh-note-mirror,.qh-note-entry .qh-note-input{font:inherit;line-height:1.7;white-space:pre-wrap;overflow-wrap:anywhere;word-break:normal;box-sizing:border-box;padding:3px 2px;margin:0;min-height:34px;letter-spacing:inherit}
-.qh-note-entry .qh-note-mirror{display:block;visibility:hidden;pointer-events:none}
-.qh-note-entry .qh-note-input{position:absolute;inset:0;width:100%;height:100%;min-width:0;max-width:100%;border:0;border-radius:3px;resize:none;overflow:hidden;color:inherit;background:transparent;caret-color:var(--brand);outline:none;-webkit-appearance:none;appearance:none;scroll-margin:16px}
-.qh-note-entry .qh-note-input:focus{box-shadow:inset 0 -1px var(--brand);background:transparent}
-.qh-note-entry.qh-note-empty:not(.qh-note-full){box-shadow:inset 0 -1px color-mix(in srgb,currentColor 14%,transparent)}
-@media(pointer:coarse){.qh-unified .qh-record-line{min-height:42px}.qh-note-entry{min-width:32px}.qh-note-entry .qh-note-mirror,.qh-note-entry .qh-note-input{min-height:42px;padding-top:7px;padding-bottom:7px}.qh-unified .qh-token-row{min-height:42px}.qh-unified .qh-record-line+.qh-record-line{margin-top:2px}}
+.qh-unified .qh-note-slot{display:inline;min-width:0;min-height:0;padding:0;margin:0;outline:none;white-space:pre-wrap;overflow-wrap:anywhere}
 </style>
 </head><body><svg aria-hidden="true" width="0" height="0" style="position:absolute;pointer-events:none" xmlns="http://www.w3.org/2000/svg"><defs><filter id="muscle-light-alpha" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="0 0 0 0 0.12  0 0 0 0 0.14  0 0 0 0 0.22  -0.3189 -1.0728 -0.1083 0 1.25"/></filter><filter id="lava-neon-palette" color-interpolation-filters="sRGB"><feComponentTransfer><feFuncR type="table" tableValues="0.025 0.075 0.20 0.43 0.77 1 1"/><feFuncG type="table" tableValues="0.025 0.033 0.045 0.09 0.19 0.40 0.69"/><feFuncB type="table" tableValues="0.032 0.035 0.04 0.035 0.025 0.035 0.20"/></feComponentTransfer></filter><filter id="muscle-dark-alpha" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  -0.3189 -1.0728 -0.1083 0 1.25"/></filter></defs></svg><div class="app"><div id="cfitSearchHeader"><header class="topbar"><div class="brand" style="display:flex;align-items:center;gap:10px"><span class="myfitlog-brand-icon" aria-hidden="true"></span><h1>CFitLog</h1></div><div class="top-actions cfit-header-actions"><button type="button" id="mf-language-switch" hidden tabindex="-1" aria-hidden="true">EN</button><div class="cfit-header-controls"><button type="button" class="cfit-language-trigger" id="cfitLanguageOpen" aria-label="選擇語言" aria-haspopup="dialog"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg><span id="cfitLanguageCode">中文</span></button><button type="button" id="cfitAccountOpen" class="cfit-account-trigger" aria-expanded="false" aria-controls="cfitAccountMenu"><span id="cfitAccountName">訪客</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="7" r="3"/><path d="M5 21v-3a7 7 0 0 1 14 0v3"/></svg><svg class="cfit-account-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></div><div id="cfitAccountMenu" class="cfit-account-menu" hidden><div class="cfit-account-menu-title" id="cfitAccountMenuTitle">訪客</div><p class="muted" id="cfitAccountHint">登入後即可儲存及同步個人訓練紀錄。</p><button type="button" class="btn small primary" id="googleLogin" hidden>使用 Google 登入</button><button type="button" class="btn small" id="googleLogout" hidden>登出</button><button type="button" class="btn small" id="adminModeSwitch" hidden>進入管理員模式</button><div class="cloudbar" id="cloudBar"><div><strong>☁ 雲端同步</strong> <span id="cloudUser" class="username"></span></div><span id="cloudStatus" class="status" role="status" aria-live="polite">正在確認設定…</span><div class="actions"><button type="button" class="btn small" id="publishCatalog" hidden>發布管理員動作庫</button><a id="cloudSetup" class="btn small" href="SETUP.md" hidden>Firebase 設定教學</a></div></div></div></div></header>
 <div class="card filters unified-search" id="searchFilters">
@@ -1859,60 +1850,64 @@ function recordTime(){return new Date().toLocaleTimeString('en-GB',{timeZone:'As
 function compareHistory(a,b){return String(b.date||'').localeCompare(String(a.date||''))||String(b.time||'').localeCompare(String(a.time||''))||String(b.createdAt||'').localeCompare(String(a.createdAt||''));}
 
 
+// Edit the text around the atomic numeric groups, never the groups themselves.
+// Text positions are UTF-16 offsets, as in the browser Selection API.
+function editLockedNotes(values,from,to,insert=''){
+ const out=values.slice();
+ if(from.index===to.index)out[from.index]=out[from.index].slice(0,from.offset)+insert+out[from.index].slice(to.offset);
+ else{
+  out[from.index]=out[from.index].slice(0,from.offset)+insert;
+  for(let i=from.index+1;i<to.index;i++)out[i]='';
+  out[to.index]=out[to.index].slice(to.offset);
+ }
+ return {values:out,point:{index:from.index,offset:from.offset+insert.length}};
+}
+function lockedNoteBoundary(text,at,direction,word=false){
+ if(word){
+  if(direction<0){const m=text.slice(0,at).match(/\s*(?:[^\s]+)?\s*$/u);return at-(m?.[0].length||0);}
+  const m=text.slice(at).match(/^\s*(?:[^\s]+)?\s*/u);return at+(m?.[0].length||0);
+ }
+ const boundaries=typeof Intl.Segmenter==='function'?[...new Intl.Segmenter(undefined,{granularity:'grapheme'}).segment(text)].map(x=>x.index):Array.from(text).reduce((a,x)=>(a.push(a.at(-1)+x.length),a),[0]);
+ if(boundaries.at(-1)!==text.length)boundaries.push(text.length);
+ return direction<0?(boundaries.filter(x=>x<at).at(-1)??0):(boundaries.find(x=>x>at)??text.length);
+}
 function createUnifiedEditor(record){
  const box=document.createElement('div');box.className='qh-unified-wrap';
  const title=document.createElement('label');title.className='qh-unified-label';title.textContent='訓練內容';
- const editor=document.createElement('div');editor.className='qh-unified input';editor.setAttribute('role','group');editor.setAttribute('aria-label','訓練內容');
- const en=document.documentElement.lang==='en';
- let rows=[],free=null;
- // Native textareas have independent selection and IME state. The mirror
- // sizes each input to its text without modifying the native selection.
- function note(text='',label='',full=false){
-  const wrap=document.createElement('span');wrap.className='qh-note-entry'+(full?' qh-note-full':'');
-  const mirror=document.createElement('span');mirror.className='qh-note-mirror';mirror.setAttribute('aria-hidden','true');
-  const input=document.createElement('textarea');input.className='qh-note-input';input.rows=1;input.setAttribute('aria-label',label);input.value=String(text??'');
-  const update=()=>{mirror.textContent=input.value+'\u200b';wrap.classList.toggle('qh-note-empty',!input.value);};
-  input.addEventListener('input',update);update();wrap.append(mirror,input);
-  return {wrap,input,update};
- }
- function focusNote(n,end){
-  if(!n)return;
-  n.input.focus({preventScroll:true});
-  const at=end?n.input.value.length:0;n.input.setSelectionRange(at,at);
- }
- function createRow(id,before='',after='',i=0){
+ const editor=document.createElement('div');editor.className='qh-unified input';editor.contentEditable='true';editor.setAttribute('role','textbox');editor.setAttribute('aria-multiline','true');editor.setAttribute('aria-label',document.documentElement.lang==='en'?'Workout notes':'訓練內容');
+ let rows=[],free=null,composing=false,snapshot=[],undo=[],redo=[];
+ // Invisible caret anchors are text, not separate editable controls or
+ // reserved spaces. Two anchors keep native IME selection inside the span.
+ const marker='\u200b',clean=s=>String(s??'').replace(/\u200b/g,'').replace(/\r\n?/g,'\n');
+ const read=n=>clean(n?.textContent||'');
+ const write=(n,s)=>{n.textContent=marker+clean(s)+marker;};
+ function note(text=''){const el=document.createElement('span');el.className='qh-note-slot';write(el,text);return el;}
+ function createRow(id,before='',after=''){
   const line=document.createElement('div');line.className='qh-record-line';
-  const prefix=note(before,en?'Note before group '+(i+1):'第 '+(i+1)+' 組前註記');
-  const suffix=note(after,en?'Note after group '+(i+1):'第 '+(i+1)+' 組後註記');
-  const token=document.createElement('button');token.type='button';token.className='qh-token-row';
-  const span=document.createElement('span');span.className='qh-locked';token.append(span);
-  // A tap on either half of the locked block opens the adjacent native
-  // note field. Keyboard activation uses the after field.
-  token.addEventListener('click',ev=>{const rect=token.getBoundingClientRect();const before=ev.detail!==0&&ev.clientX<rect.left+rect.width/2;focusNote(before?prefix:suffix,before);});
-  line.addEventListener('click',ev=>{if(ev.target===line){const rect=token.getBoundingClientRect();const before=ev.clientX<rect.left+rect.width/2;focusNote(before?prefix:suffix,true);}});
-  line.append(prefix.wrap,token,suffix.wrap);return {id,line,prefix,suffix,token,span};
+  const prefix=note(before),suffix=note(after);
+  const token=document.createElement('span');token.className='qh-token-row qh-locked';token.contentEditable='false';token.setAttribute('draggable','false');
+  line.append(prefix,token,suffix);return {id,line,prefix,suffix,token,label:''};
  }
- const read=n=>n?.input.value||'';
- function pair(r){return {id:r.id,before:read(r.prefix),after:read(r.suffix)};}
+ const slots=()=>rows.length?rows.flatMap(r=>[r.prefix,r.suffix]):[free];
+ const values=()=>slots().map(read);
+ const pair=r=>({id:r.id,before:read(r.prefix),after:read(r.suffix)});
+ const resetHistory=()=>{snapshot=values();undo=[];redo=[];};
  function notesWithBreaks(){
   if(!rows.length)return [read(free)];
   return [read(rows[0].prefix),...rows.slice(1).map((r,i)=>read(rows[i].suffix)+'\n'+read(r.prefix)),read(rows.at(-1).suffix)];
  }
- // Optional offsets disambiguate user-entered newlines, without changing
- // notesBetween, the displayed content, or the existing workout payload.
  function noteBreakOffsets(){return rows.slice(0,-1).map(r=>read(r.suffix).length);}
  function rebuild(pairs,freeText=''){
   editor.replaceChildren();rows=[];free=null;
-  if(!pairs.length){free=note(freeText,en?'Workout notes':'訓練內容註記',true);editor.append(free.wrap);return;}
-  rows=pairs.map((p,i)=>createRow(p.id,p.before,p.after,i));editor.append(...rows.map(r=>r.line));
+  if(!pairs.length){free=note(freeText);editor.append(free);}
+  else{rows=pairs.map(p=>createRow(p.id,p.before,p.after));editor.append(...rows.map(r=>r.line));}
+  composing=false;resetHistory();
  }
  function rebuildFromNotes(notes,ids,offsets){
   if(!ids.length){rebuild([],notes.join(''));return;}
   const p=ids.map(id=>({id,before:'',after:''}));p[0].before=String(notes[0]??'');p.at(-1).after=String(notes[ids.length]??'');
   for(let i=1;i<ids.length;i++){
    const text=String(notes[i]??''),offset=offsets?.[i-1];
-   // Previous editors appended the structural newline to the preceding
-   // note. The last newline is therefore the correct legacy fallback.
    const split=Number.isInteger(offset)&&offset>=0&&text[offset]==='\n'?offset:text.lastIndexOf('\n');
    if(split<0)p[i-1].after=text;else{p[i-1].after=text.slice(0,split);p[i].before=text.slice(split+1);}
   }
@@ -1932,11 +1927,9 @@ function createUnifiedEditor(record){
   const ids=v.blocks.map(b=>b.blockId);
   if(ids.length!==rows.length||ids.some((id,i)=>id!==rows[i].id)){
    const previous=rows.map(pair),byId=new Map(previous.map(r=>[r.id,r])),next=ids.map(id=>byId.get(id)||{id,before:'',after:''}),positions=new Map(next.map((r,i)=>[r.id,i]));
-   if(!next.length){rebuild([],joinText(read(free),...previous.map(r=>joinText(r.before,r.after))));}
+   if(!next.length)rebuild([],joinText(read(free),...previous.map(r=>joinText(r.before,r.after))));
    else{
     if(free)next[0].before=read(free)+next[0].before;
-    // Removing a numeric group must not silently discard its free-text
-    // notes. Keep them next to the closest surviving group in old order.
     let prior=-1,orphan='';
     for(const p of previous){
      const at=positions.get(p.id);
@@ -1948,13 +1941,154 @@ function createUnifiedEditor(record){
     rebuild(next);
    }
   }
-  v.blocks.forEach((b,i)=>{const r=rows[i],valid=quickValid({...v,blocks:[b]});r.token.hidden=!valid;const text=valid?quickContent({...v,blocks:[b]}):'';if(r.span.textContent!==text){r.span.textContent=text;r.token.setAttribute('aria-label',text+(en?' — tap to add a note':'，點選前後位置新增註記'));}});
+  v.blocks.forEach((b,i)=>{const r=rows[i],valid=quickValid({...v,blocks:[b]});r.token.hidden=!valid;r.label=valid?quickContent({...v,blocks:[b]}):'';if(r.token.textContent!==r.label)r.token.textContent=r.label;});
  }
  function restore(rec,v){
   const numeric=parseQuickRecord(rec),n=v.blocks.length,notes=legacyNotes(rec,numeric?n:0),mapped=Array(n+1).fill('');
   notes.forEach((x,i)=>{mapped[Math.min(i,n)]+=x;});rebuildFromNotes(mapped,v.blocks.map(b=>b.blockId),rec?.noteBreakOffsets);sync(v);
  }
- editor.addEventListener('click',ev=>{if(ev.target===editor)focusNote(rows.at(-1)?.suffix||free,true);});
+ const start=i=>({index:i,offset:0}),end=i=>({index:i,offset:read(slots()[i]).length});
+ function locate(node,offset,bias='start'){
+  const list=slots(),index=list.findIndex(n=>n&&(n===node||n.contains(node)));
+  if(index>=0){const r=document.createRange();r.selectNodeContents(list[index]);r.setEnd(node,offset);return {index,offset:Math.min(read(list[index]).length,clean(r.toString()).length)};}
+  if(node===editor){if(offset<=0)return start(0);if(!rows.length||offset>=rows.length)return end(list.length-1);return bias==='end'?end(offset*2-1):start(offset*2);}
+  for(let i=0;i<rows.length;i++){
+   const r=rows[i];
+   if(node===r.line){if(offset<=0)return start(i*2);if(offset===1)return end(i*2);if(offset===2)return start(i*2+1);return end(i*2+1);}
+   if(node===r.token||r.token.contains(node))return bias==='end'?start(i*2+1):end(i*2);
+  }
+  return null;
+ }
+ function selection(range){
+  const sel=window.getSelection();
+  const r=range||(sel?.rangeCount?sel.getRangeAt(0):null);
+  if(!r||!editor.contains(r.startContainer)||!editor.contains(r.endContainer))return null;
+  const from=locate(r.startContainer,r.startOffset),to=r.collapsed?from:locate(r.endContainer,r.endOffset,'end');
+  if(!from||!to)return null;
+  const swap=from.index>to.index||(from.index===to.index&&from.offset>to.offset);
+  return swap?{from:to,to:from}:{from,to};
+ }
+ function position(p,focus=false){
+  const n=slots()[p?.index];if(!n)return;
+  // Restore a single anchored text node only when necessary. The caret
+  // stays between anchors, including at the start and end of an empty note.
+  if(n.childNodes.length!==1||n.firstChild.nodeType!==3||n.textContent!==marker+read(n)+marker)write(n,read(n));
+  if(focus&&document.activeElement!==editor)editor.focus({preventScroll:true});
+  const sel=window.getSelection(),r=document.createRange(),at=1+Math.min(Math.max(p.offset,0),read(n).length);
+  r.setStart(n.firstChild,at);r.collapse(true);sel.removeAllRanges();sel.addRange(r);
+ }
+ const same=(a,b)=>a.length===b.length&&a.every((v,i)=>v===b[i]);
+ function remember(before,after,from,to){
+  if(same(before,after))return;
+  undo.push({values:before.slice(),point:from});if(undo.length>100)undo.shift();redo=[];snapshot=after.slice();
+ }
+ function emit(){editor.dispatchEvent(new Event('input',{bubbles:true}));}
+ function apply(from,to,insert=''){
+  const before=values(),result=editLockedNotes(before,from,to,clean(insert));
+  slots().forEach((n,i)=>{if(before[i]!==result.values[i])write(n,result.values[i]);});
+  position(result.point);remember(before,result.values,from,result.point);if(!same(before,result.values))emit();
+ }
+ function replay(back){
+  const stack=back?undo:redo,other=back?redo:undo,entry=stack.pop();if(!entry)return;
+  const now=values(),point=selection()?.from||end(now.length-1);
+  other.push({values:now,point});slots().forEach((n,i)=>write(n,entry.values[i]));snapshot=entry.values.slice();position(entry.point);emit();
+ }
+ function current(){return selection()||{from:end(slots().length-1),to:end(slots().length-1)};}
+ function collapsed(s){return s.from.index===s.to.index&&s.from.offset===s.to.offset;}
+ function deleteAt(s,direction,word=false){
+  if(!collapsed(s)){apply(s.from,s.to);return;}
+  const {index,offset}=s.from,text=read(slots()[index]),next=lockedNoteBoundary(text,offset,direction,word);
+  if(next!==offset){const a={index,offset:Math.min(offset,next)},b={index,offset:Math.max(offset,next)};apply(a,b);return;}
+  // Skip the indivisible group/automatic line break without deleting it.
+  const i=index+direction;if(i>=0&&i<slots().length)position(direction<0?end(i):start(i));
+ }
+ editor.addEventListener('click',ev=>{
+  if(composing)return;
+  const i=rows.findIndex(r=>r.token===ev.target||r.token.contains(ev.target));
+  if(i>=0){const rect=rows[i].token.getBoundingClientRect();position(ev.clientX<rect.left+rect.width/2?end(i*2):start(i*2+1),true);return;}
+  if(ev.target===editor){position(end(slots().length-1),true);return;}
+  const row=rows.findIndex(r=>r.line===ev.target);
+  if(row>=0){const rect=rows[row].token.getBoundingClientRect();position(ev.clientY<rect.top||ev.clientY<=rect.bottom&&ev.clientX<rect.left?end(row*2):end(row*2+1),true);}
+ });
+ editor.addEventListener('keydown',ev=>{
+  if(composing||ev.isComposing)return;
+  if((ev.ctrlKey||ev.metaKey)&&!ev.altKey&&['z','y'].includes(ev.key.toLowerCase())){ev.preventDefault();replay(ev.key.toLowerCase()==='z'&&!ev.shiftKey);return;}
+  if(ev.shiftKey||ev.ctrlKey||ev.metaKey||ev.altKey||!['ArrowLeft','ArrowRight'].includes(ev.key))return;
+  const s=selection();if(!s||!collapsed(s))return;
+  const direction=ev.key==='ArrowLeft'?-1:1,{index,offset}=s.from,i=index+direction;
+  if(i>=0&&i<slots().length&&(direction<0?offset===0:offset===read(slots()[index]).length)){ev.preventDefault();position(direction<0?end(i):start(i));}
+ });
+ editor.addEventListener('beforeinput',ev=>{
+  const type=ev.inputType||'';
+  // Native Chinese/other IME composition must not be recreated per keystroke.
+  // Its selection is anchored in a single note at compositionstart.
+  if(composing||ev.isComposing||/Composition/.test(type)||!ev.cancelable)return;
+  const s=current();let action=null;
+  if(type==='historyUndo'||type==='historyRedo')action=()=>replay(type==='historyUndo');
+  else if(type==='insertParagraph'||type==='insertLineBreak')action=()=>apply(s.from,s.to,'\n');
+  else if(type.startsWith('insert')&&typeof ev.data==='string'){
+   const target=type==='insertReplacementText'?selection(ev.getTargetRanges?.()[0]):null,r=target||s;
+   action=()=>apply(r.from,r.to,ev.data);
+  }else if(type==='insertFromPaste'){const data=ev.dataTransfer?.getData('text/plain');action=()=>{if(data)apply(s.from,s.to,data);};}
+  else if(type.startsWith('delete')){
+   action=()=>{
+    if(type==='deleteByCut'||type==='deleteByDrag'){if(!collapsed(s))apply(s.from,s.to);return;}
+    if(!collapsed(s)){apply(s.from,s.to);return;}
+    const direction=type.endsWith('Forward')?1:-1;
+    const target=ev.getTargetRanges?.()[0],r=target?selection(target):null;
+    if(r&&!collapsed(r)&&r.from.index===s.from.index&&r.to.index===s.from.index)apply(r.from,r.to);
+    else deleteAt(s,direction,type.includes('Word'));
+   };
+  }else if(type.startsWith('format')||type==='insertFromDrop'||type==='insertOrderedList'||type==='insertUnorderedList'||type==='insertHorizontalRule')action=()=>{};
+  if(action){ev.preventDefault();action();}
+ });
+ editor.addEventListener('paste',ev=>{ev.preventDefault();if(!composing){const data=ev.clipboardData?.getData('text/plain');if(data){const s=current();apply(s.from,s.to,data);}}});
+ editor.addEventListener('cut',ev=>{if(composing)return;const s=selection();if(!s)return;ev.preventDefault();ev.clipboardData?.setData('text/plain',clean(window.getSelection()?.toString()||''));if(!collapsed(s))apply(s.from,s.to);});
+ editor.addEventListener('copy',ev=>{const s=selection();if(s&&ev.clipboardData){ev.preventDefault();ev.clipboardData.setData('text/plain',clean(window.getSelection()?.toString()||''));}});
+ editor.addEventListener('drop',ev=>ev.preventDefault());editor.addEventListener('dragstart',ev=>{if(rows.some(r=>r.token===ev.target||r.token.contains(ev.target)))ev.preventDefault();});
+ editor.addEventListener('compositionstart',()=>{
+  const s=current();if(!collapsed(s)&&s.from.index!==s.to.index){apply(s.from,s.to);position(s.from);}
+  else{
+   const sel=window.getSelection(),r=sel?.rangeCount?sel.getRangeAt(0):null,n=slots()[s.from.index];
+   // Do not reset an already-correct native selection when IME begins.
+   if(!r||!n.contains(r.startContainer)||!n.contains(r.endContainer)||r.startContainer===n||r.endContainer===n){
+    if(collapsed(s))position(s.from);
+    else{position(s.from);const endRange=document.createRange();endRange.setStart(n.firstChild,1+s.from.offset);endRange.setEnd(n.firstChild,1+s.to.offset);sel.removeAllRanges();sel.addRange(endRange);}
+   }
+  }
+  composing=true;
+ });
+ // Non-cancellable browser edits (notably IME) are allowed inside a note;
+ // if a browser ever alters the structural DOM, restore the locked objects
+ // and keep surviving note text. No group can be deleted by the editor.
+ function intact(){
+  if(!rows.length)return editor.childNodes.length===1&&editor.firstChild===free;
+  return editor.childNodes.length===rows.length&&rows.every((r,i)=>editor.childNodes[i]===r.line&&r.line.childNodes.length===3&&r.line.childNodes[0]===r.prefix&&r.line.childNodes[1]===r.token&&r.line.childNodes[2]===r.suffix&&r.token.textContent===r.label);
+ }
+ function repair(){
+  if(intact())return;
+  const list=slots(),kept=list.map((n,i)=>editor.contains(n)?read(n):snapshot[i]||'');
+  if(rows.length){
+   for(const r of rows){
+    // Keep stray text a browser may have inserted beside a known slot.
+    if(editor.contains(r.line)&&r.line.contains(r.token)){
+     const children=[...r.line.childNodes],at=children.indexOf(r.token),index=rows.indexOf(r)*2;
+     kept[index]=clean(children.slice(0,at).map(n=>n.textContent||'').join(''));
+     kept[index+1]=clean(children.slice(at+1).map(n=>n.textContent||'').join(''));
+    }
+    r.token.textContent=r.label;r.line.replaceChildren(r.prefix,r.token,r.suffix);
+   }
+   editor.replaceChildren(...rows.map(r=>r.line));
+  }else editor.replaceChildren(free);
+  list.forEach((n,i)=>write(n,kept[i]));position(end(list.length-1));
+ }
+ function nativeChange(){
+  if(composing)return;
+  const before=snapshot.slice();repair();const after=values(),p=selection()?.from||end(after.length-1);
+  remember(before,after,p,p);
+ }
+ editor.addEventListener('input',nativeChange);
+ editor.addEventListener('compositionend',()=>{composing=false;nativeChange();});
  function result(v){
   const notes=notesWithBreaks(),numeric=quickValid(v);let content='';
   if(numeric){v.blocks.forEach((b,i)=>{content+=(notes[i]||'')+quickContent({...v,blocks:[b]});});content+=notes[v.blocks.length]||'';}
@@ -2080,7 +2214,7 @@ function bindMobileWorkoutViewport(){
  if(!vv)return;
  let frame=0,focusTimer=0,baseline=0,lastWidth=0,keyboard=false;
  const editable=el=>el instanceof HTMLElement&&(el.isContentEditable||el.matches('textarea,input:not([type=checkbox]):not([type=radio]):not([type=button]):not([type=submit]):not([type=file]):not([type=hidden]):not([type=date]):not([type=time])'));
- const workoutInput=()=>{const el=document.activeElement;return el?.matches('.qh-v2 input[data-field],.qh-note-input')?el:null;};
+ const workoutInput=()=>{const el=document.activeElement;return el?.matches('.qh-v2 input[data-field],.qh-unified[contenteditable=true]')?el:null;};
  const setVar=(name,n)=>{const value=Math.round(n*100)/100+'px';if(root.style.getPropertyValue(name)!==value)root.style.setProperty(name,value);};
  function update(){
   frame=0;
