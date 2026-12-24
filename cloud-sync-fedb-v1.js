@@ -59,17 +59,43 @@ function visibleBase(raw){
  for(const [id,e] of legacyCatalog(raw))if(refs.has(id))out.set(id,e);
  return out;
 }
+// Private member sharing: definitions the admin publishes to
+// memberSharedExercises for one designated member. Firestore rules restrict
+// reads to the admin and that member; guests never request this collection
+// and other signed-in accounts get permission-denied (handled silently).
+// Definitions only: the member's records/settings/personalExercises are
+// never written by sharing, and her own edits/hidden markers win.
+let memberShared=new Map();
+function memberSharedBase(base){
+ const out=new Map(base);
+ for(const [id,e] of memberShared)if(!dbExercise(id,e))out.set(id,e);
+ return out;
+}
 function effectivePersonalCatalog(){
  const rows=merged(personal,pendingPersonal);
  if(ownerWorkspace())return overlayCatalog(ownerPrivateBase(),rows);
- if(overlayMode)return overlayCatalog(visibleBase(overlayBase),rows);
+ if(overlayMode)return overlayCatalog(memberSharedBase(visibleBase(overlayBase)),rows);
  // Old independent snapshots originally inherited the entire public catalog.
  // Show unchanged inherited non-DB definitions only when referenced; real
  // private definitions/edits continue to be visible, with no writes or deletes.
  const raw=quotaBase;
- if(!raw)return dbCatalog(rows);
+ if(!raw)return overlayCatalog(memberSharedBase(new Map()),rows);
  const refs=referencedLegacyIds();
- return new Map([...rows].filter(([id,e])=>!raw.has(id)||dbExercise(id,raw.get(id))||refs.has(id)||!sameDefinition(raw.get(id),e)));
+ const out=new Map([...rows].filter(([id,e])=>{
+  if(e?._cfitHidden===true)return false;
+  if(memberShared.has(id)){
+   // Her edited version wins; an unmodified inherited copy (identical to
+   // the static legacy definition) yields to the admin's shared update.
+   return !sameDefinition(memberShared.get(id),e)&&!(raw.has(id)&&sameDefinition(raw.get(id),e));
+  }
+  return !raw.has(id)||dbExercise(id,raw.get(id))||refs.has(id)||!sameDefinition(raw.get(id),e);
+ }));
+ for(const [id,e] of memberShared){
+  if(dbExercise(id,e))continue;
+  if(rows.get(id)?._cfitHidden===true)continue;
+  if(!out.has(id))out.set(id,e);
+ }
+ return out;
 }
 function getOverlayManifest(){
  if(!overlayManifestRequest)overlayManifestRequest=fetch(new URL(OVERLAY_MANIFEST,import.meta.url),{credentials:'omit',cache:'no-store'}).then(async response=>{
@@ -137,6 +163,7 @@ function customIds(catalog=currentCatalog()){
  const base=!user?shared:ownerWorkspace()?ownerPublicBase():quotaBase;
  if(!base)return null;
  return [...catalog].filter(([id,e])=>{
+  if(memberShared.has(id))return false; // shared definitions never use her quota
   if(dbExercise(id,base.get(id)))return false;
   if(ownerWorkspace())return !base.has(id);
   // An unchanged inherited non-DB reference is not a newly created exercise.
@@ -477,6 +504,7 @@ function roleUI(){
  const audit=$('#cfitPublicRepair');if(audit){audit.hidden=!canManagePublic();audit.disabled=repairingPublic||!isReady();}
  const muscleAudit=$('#cfitMuscleAudit');if(muscleAudit){muscleAudit.hidden=!canManagePublic();muscleAudit.disabled=repairingPublic||!isReady();}
  const separate=$('#cfitSeparateCatalog');if(separate){separate.hidden=!ownerWorkspace()||ownerLegacySeparated||canManagePublic();separate.disabled=repairingPublic||!isReady();}
+ const memberShare=$('#cfitMemberShare');if(memberShare){memberShare.hidden=!ownerWorkspace()||canManagePublic();memberShare.disabled=repairingPublic||writing||!isReady();}
  const archived=$('#cfitOldPreviewExport');if(archived)archived.hidden=canManagePublic()||!ownerAccount(authenticatedUser)||!oldPreviewData().length;
  const role=$('#cfitAccountRole');if(role)role.textContent=label+(previewMode==='guest'?startupT('（本機測試）',' (local preview)'):previewMode?startupT('（共用個人雲端）',' (shared personal cloud)'):'');
  const note=$('#currentUserUid');if(note){note.textContent='';note.hidden=true;}
@@ -557,6 +585,65 @@ function publicListener(){
  const source=canManagePublic()?sdk.query(items,sdk.where('externalSource.provider','==','Free Exercise DB')):items;
  const unsub=sdk.onSnapshot(source,{includeMetadataChanges:true},snap=>{if(g===generation)receive(snap);},e=>{if(g===generation)status('公用動作載入失敗：'+errorText(e));});
  unsubs.push(unsub);
+}
+function memberSharedListener(){
+ // Only a signed-in non-admin account requests the private collection.
+ // Rules allow just the designated member (and admin, who does not need
+ // it); everyone else receives permission-denied, which is expected and
+ // must not surface as an error or block the rest of the catalog.
+ if(!user||isAdmin)return;
+ const uid=user.uid,g=generation,active=()=>g===generation&&user?.uid===uid&&!isAdmin;
+ const receive=confirmedSnapshotMap((changes,full,first)=>{
+  if(!active())return;
+  const result=patchSnapshotMap(memberShared,changes,full,d=>withoutHistory({...d.data(),id:d.id}));
+  memberShared=new Map([...result.next].filter(([id,e])=>validThumbnailId(id)&&!dbExercise(id,e)&&typeof e.name==='string'&&e.name.trim()&&e._cfitHidden!==true));
+  if(result.changed||first){refresh();window.StrengthApp?.refreshQuota?.();}
+ });
+ const unsub=sdk.onSnapshot(sdk.collection(sdk.db,'memberSharedExercises'),{includeMetadataChanges:true},
+  snap=>{if(active())receive(snap);},
+  e=>{if(active()&&e?.code!=='permission-denied')console.error('Member shared catalog',e?.code||e?.message);});
+ unsubs.push(unsub);
+}
+async function publishMemberShared(){
+ if(!ownerWorkspace()||canManagePublic()||!isReady()||repairingPublic||writing||pendingShared.size||pendingPersonal.size||pendingRecords.size)
+  throw Error('請切回日常訓練模式並等待同步完成，再同步自新增動作給會員');
+ const g=generation,uid=user.uid,active=()=>g===generation&&user?.uid===uid&&ownerWorkspace()&&!canManagePublic();
+ repairingPublic=true;writing=true;roleUI();
+ try{
+  // Source of truth: referenced legacy definitions from the static catalog
+  // (muscle-audit corrected) overlaid with the admin's private definitions.
+  // Unreferenced legacy rows stay unpublished; fedb rows are never shared.
+  const staticRows=await getPublishedCatalog();
+  if(!active())throw Error('帳號已變更');
+  const refs=referencedLegacyIds(),rows=new Map();
+  for(const [id,e] of legacyCatalog(staticRows))if(refs.has(id))rows.set(id,withoutHistory({...e,id}));
+  for(const [id,e] of merged(personal,pendingPersonal)){
+   if(dbExercise(id,e)||String(id).startsWith('fedb-'))continue;
+   if(e?._cfitHidden===true)rows.delete(id);
+   else if(typeof e?.name==='string'&&e.name.trim())rows.set(id,withoutHistory({...e,id}));
+  }
+  // Muscle fields come from the corrected static catalog for legacy rows:
+  // the admin's private copies may predate the muscle-audit migration.
+  for(const [id,e] of rows){
+   delete e._cfitHidden;
+   const base=staticRows.get(id);
+   if(base&&!dbExercise(id,base))for(const k of ['primaryMuscles','secondaryMuscles','primary','secondary','detail','primaryManual','secondaryManual','large'])
+    if(Object.hasOwn(base,k))e[k]=copy(base[k]);else delete e[k];
+  }
+  if(!rows.size)throw Error('目前沒有可同步的自新增動作');
+  if(!confirm('將 '+rows.size+' 個自新增動作同步給指定會員？\n僅該會員登入後看得到，訪客與其他帳號無法讀取；不會修改她的訓練紀錄、清單或個人修改。\n之後你刪除的動作不會自動從共享副本移除（避免她已記錄的動作定義消失）。'))return null;
+  let written=0;
+  const entries=[...rows];
+  for(let i=0;i<entries.length;i+=150){
+   if(!active())throw Error('帳號已變更，已同步 '+written+' 筆，可重新執行續完');
+   const batch=sdk.writeBatch(sdk.db);
+   for(const [id,e] of entries.slice(i,i+150))batch.set(sdk.doc(sdk.db,'memberSharedExercises',id),e);
+   await batch.commit();written+=Math.min(150,entries.length-i);
+   status('自新增動作同步給會員中：'+written+'／'+entries.length+' 筆');
+  }
+  status('已同步 '+written+' 個自新增動作給指定會員（僅她可見，紀錄未修改）');
+  return {published:written};
+ }finally{repairingPublic=false;writing=false;roleUI();}
 }
 function personalListener(){
  const uid=user.uid,g=generation,active=()=>g===generation&&user?.uid===uid;
@@ -831,7 +918,7 @@ async function loadSession(u,{adminMode='daily',preview=null}={}){
  previewMode=ownerAccount(u)?(adminMode==='manage'?null:preview||'member'):null;
  if(previewMode==='guest')u=null;
  memberVip=false;quotaBase=null;localReady=false;localData=null;ownerLegacySeparated=false;
- stopListeners();releaseSerial++;releaseTokens={};publishedChanges.clear();publicCopy=null;copyReady=false;overlayMode=false;overlayBase=new Map();confirmedSettings=null;migrationBlocked=false;missingAdminIds=new Set();thumbnailOverrides.clear();exerciseLists=[];folderOrder=[];thumbnailReady=false;thumbnailError='';user=u;isAdmin=ownerAccount(u);
+ stopListeners();releaseSerial++;releaseTokens={};publishedChanges.clear();publicCopy=null;copyReady=false;overlayMode=false;overlayBase=new Map();memberShared=new Map();confirmedSettings=null;migrationBlocked=false;missingAdminIds=new Set();thumbnailOverrides.clear();exerciseLists=[];folderOrder=[];thumbnailReady=false;thumbnailError='';user=u;isAdmin=ownerAccount(u);
  adminDaily=isAdmin&&(adminMode==='daily'||previewMode!==null);
  catalogReady=false;publicLoaded=false;personalLoaded=false;recordsLoaded=false;guestCatalogError=false;
  shared=new Map();personal=new Map();records=new Map();recovery=new Map();
@@ -862,7 +949,7 @@ async function loadSession(u,{adminMode='daily',preview=null}={}){
    const selected=await selectMemberStorage(u,g);if(g!==generation)return;
    if(!selected){await initializePersonalCatalog(u,g);if(g!==generation)return;
     await migrateRecords(u,g);if(g!==generation)return;}
-   personalListener();recordListener();
+   personalListener();recordListener();memberSharedListener();
    status(overlayMode?'共用動作庫與私人差異正在載入…':'私人動作庫已獨立建立，正在載入…');
   }
   roleUI();refresh(true);
@@ -911,6 +998,11 @@ function collectChanges(hint){
    if(ownerWorkspace()){
     if(writesPublic(id))pendingShared.set(id,next);
     else pendingPersonal.set(id,overlayMutation(currentPrivateBase(),id,next));
+   }else if(memberShared.has(id)){
+    // Editing a shared definition stores her own override; deleting it
+    // stores a hidden marker. Restoring the shared version clears both.
+    // Her records are never touched by any of these.
+    pendingPersonal.set(id,next===null?{id,_cfitHidden:true}:sameDefinition(memberShared.get(id),next)?null:next);
    }else pendingPersonal.set(id,overlayMode?overlayMutation(overlayBase,id,next):next);
   };
   for(const [id,e] of live){const next=withoutHistory(e),original=source.get(id);
@@ -1544,6 +1636,7 @@ async function applyOverlayCleanup(backup,{restore=false}={}){
 
 // A detail edit is scoped to a single definition. Never diff or write workout history.
 function definitionBase(id){
+ if(user&&!ownerWorkspace()&&memberShared.has(id))return memberShared.get(id);
  const base=!user?shared:ownerWorkspace()?ownerPublicBase():overlayMode?overlayBase:quotaBase;
  const row=base?.get(id);
  return dbExercise(id,row)?row:null;
@@ -1580,7 +1673,7 @@ async function changePersonalDefinition(before,edited=null){
  if(!edited&&personalDefaultKind(id)!=='modified')throw Error('沒有可恢復的個人修改');
  // Compare and restore from the same published definition, including snapshot accounts.
  const useBase=base&&(!edited||matchesDefault(id,edited,base));
- const value=useBase?(!user||ownerWorkspace()||overlayMode?null:withoutHistory(base)):withoutHistory(edited);
+ const value=useBase?(!user||ownerWorkspace()||overlayMode||memberShared.has(id)?null:withoutHistory(base)):withoutHistory(edited);
  if(!user){
   const local=readLocal();
   if(!structurallySame(local.definitions[id],localData.definitions[id]))throw Error('動作已在其他分頁修改，請重新整理');
@@ -1604,7 +1697,7 @@ async function changePersonalDefinition(before,edited=null){
  refresh();
 }
 
-window.CloudTraining={get publicCopy(){return copy(publicCopy);},get copyReady(){return copyReady;},savePublicCopy,editPublicExercise,changePersonalDefinition,personalDefaultKind,setAccountMode,quotaInfo,getCustomIds:()=>customIds()||[],repairPublicCatalog,migratePublicMuscleAudit,separateOwnerCatalog,get imageLimit(){return galleryLimit();},get ownerWorkspace(){return ownerWorkspace();},isPublicEdit:writesPublic,get mode(){return accountMode();},get isPreview(){return !!previewMode;},get signedIn(){return !!authenticatedUser;},get canUse(){return !!user||localReady;},get isLocal(){return !user;},previewLegacyMigration,applyLegacyMigration,rollbackLegacyMigration,previewOverlayCleanup,applyOverlayCleanup,get adminDailyMode(){return !!user&&isAdmin&&adminDaily;},get storageMode(){return !user?'guest':isAdmin?(adminDaily?'admin-daily':'admin-manage'):overlayMode?'overlay-v3':'snapshot-v2';},getPerformanceStats:metrics,get thumbnailError(){return thumbnailError;},get thumbnailReady(){return (!!user||localReady)&&thumbnailReady;},getGallery:id=>(user||localReady)?copy(thumbnailOverrides.get(id)||emptyGallery()):emptyGallery(),mutateGallery,getLists:()=>user||localReady?copy(visibleLists()):[],mutateLists,get listsReady(){return (!!user||localReady)&&thumbnailReady;},importBaseCatalog,onLocalSave,flushNow:flush,syncExerciseFromPublic,inspectPublicRestore,restorePersonalFromPublic,
+window.CloudTraining={get publicCopy(){return copy(publicCopy);},get copyReady(){return copyReady;},savePublicCopy,editPublicExercise,changePersonalDefinition,personalDefaultKind,setAccountMode,quotaInfo,getCustomIds:()=>customIds()||[],repairPublicCatalog,migratePublicMuscleAudit,separateOwnerCatalog,publishMemberShared,get imageLimit(){return galleryLimit();},get ownerWorkspace(){return ownerWorkspace();},isPublicEdit:writesPublic,get mode(){return accountMode();},get isPreview(){return !!previewMode;},get signedIn(){return !!authenticatedUser;},get canUse(){return !!user||localReady;},get isLocal(){return !user;},previewLegacyMigration,applyLegacyMigration,rollbackLegacyMigration,previewOverlayCleanup,applyOverlayCleanup,get adminDailyMode(){return !!user&&isAdmin&&adminDaily;},get storageMode(){return !user?'guest':isAdmin?(adminDaily?'admin-daily':'admin-manage'):overlayMode?'overlay-v3':'snapshot-v2';},getPerformanceStats:metrics,get thumbnailError(){return thumbnailError;},get thumbnailReady(){return (!!user||localReady)&&thumbnailReady;},getGallery:id=>(user||localReady)?copy(thumbnailOverrides.get(id)||emptyGallery()):emptyGallery(),mutateGallery,getLists:()=>user||localReady?copy(visibleLists()):[],mutateLists,get listsReady(){return (!!user||localReady)&&thumbnailReady;},importBaseCatalog,onLocalSave,flushNow:flush,syncExerciseFromPublic,inspectPublicRestore,restorePersonalFromPublic,
  get hasUser(){return !!user;},get isAdmin(){return canManagePublic();},get configured(){return configured;},get favoriteScope(){return canManagePublic()?'public-admin':user?.uid||(localReady?localScope():null);},
  get ready(){return isReady();},get recovery(){return Boolean(user&&isAdmin&&!catalogReady&&recovery.size);}
 };
@@ -1714,6 +1807,7 @@ async function startCloud(loadModules=loadFirebaseModules){
   const repair=$('#cfitPublicRepair');if(repair)repair.onclick=async()=>{try{const r=await repairPublicCatalog();if(r)window.StrengthApp?.notifySyncError?.('公用庫比對完成，補齊 '+r.added+' 筆');}catch(e){status('比對未完成：'+errorText(e));window.StrengthApp?.notifySyncError?.(e.message);}};
   const muscleAuditBtn=$('#cfitMuscleAudit');if(muscleAuditBtn)muscleAuditBtn.onclick=async()=>{try{const r=await migratePublicMuscleAudit();if(r)window.StrengthApp?.notifySyncError?.('肌肉部位修正完成，更新 '+r.updated+' 筆');}catch(e){status('肌肉部位修正未完成：'+errorText(e));window.StrengthApp?.notifySyncError?.(e.message);}};
   const archived=$('#cfitOldPreviewExport');if(archived)archived.onclick=exportOldPreviews;
+  const memberShareBtn=$('#cfitMemberShare');if(memberShareBtn)memberShareBtn.onclick=async()=>{try{const r=await publishMemberShared();if(r)window.StrengthApp?.notifySyncError?.('已同步 '+r.published+' 個自新增動作給指定會員');}catch(e){status('同步給會員未完成：'+errorText(e));window.StrengthApp?.notifySyncError?.(e.message);}};
   onAuthStateChanged(auth,u=>receiveUser(u,'auth-observer'),e=>{
    initialAuth=true;clearTimeout(watchdog);authPhase='failed';authProblem=loginErrorMessage(e);
    if(!user){status(authProblem);if(login){login.disabled=false;}}
