@@ -150,10 +150,19 @@ function customIds(catalog=currentCatalog()){
  }).map(([id])=>id);
 }
 function customCount(catalog=currentCatalog()){return customIds(catalog)?.length??null;}
+function visibleFolderRows(lists){
+ return lists.filter(x=>!(x.name==='新增動作'&&!x.exerciseIds.length));
+}
+function orderedFolderIds(lists,preference=[]){
+ const original=[...visibleFolderRows(lists).map(x=>x.id),systemListId],valid=new Set(original);
+ return [...new Set([...preference.filter(id=>valid.has(id)),...original])];
+}
 function visibleLists(){
  const ids=customIds()||[];
- const rows=exerciseLists.filter(x=>!(x.name==='新增動作'&&!x.exerciseIds.length));
- return [...rows.map(x=>({...x,legacyName:x.name==='新增動作'})),{id:systemListId,name:startupT('新增動作','Created exercises'),icon:'brand',exerciseIds:ids,system:true}];
+ const rows=visibleFolderRows(exerciseLists).map(x=>({...x,legacyName:x.name==='新增動作'}));
+ rows.push({id:systemListId,name:startupT('新增動作','Created exercises'),icon:'brand',exerciseIds:ids,system:true});
+ const byId=new Map(rows.map(x=>[x.id,x]));
+ return orderedFolderIds(exerciseLists,folderOrder).map(id=>byId.get(id));
 }
 function quotaAllows(next,before=currentCatalog()){
  if(!Number.isFinite(exerciseLimit()))return true;
@@ -275,7 +284,7 @@ const galleryLimit=()=>ownerAccount(authenticatedUser)?Infinity:10;
 const systemGalleryKeys=['system:start','system:end','system:combined'];
 const emptyGallery=()=>({images:[],cover:'',hiddenSystem:[]});
 const listDocId='exercise-lists-v1',listIcons=['arm','core','leg','yoga','brand'];
-let exerciseLists=[];
+let exerciseLists=[],folderOrder=[];
 const validListId=id=>typeof id==='string'&&/^[A-Za-z0-9_-]{1,100}$/.test(id);
 function normalizeLists(data){
  const rows=Array.isArray(data?.lists)?data.lists:[];
@@ -283,12 +292,29 @@ function normalizeLists(data){
    .map(x=>[x.id,{id:x.id,name:x.name.trim().slice(0,80),icon:listIcons.includes(x.icon)?x.icon:'brand',
    exerciseIds:[...new Set(Array.isArray(x.exerciseIds)?x.exerciseIds.filter(validThumbnailId):[])]}])).values()];
 }
+function normalizeFolderOrder(data){
+ return [...new Set(Array.isArray(data?.folderOrder)?data.folderOrder.filter(validListId):[])];
+}
+function normalizeListState(data){return {lists:normalizeLists(data),folderOrder:normalizeFolderOrder(data)};}
 async function mutateLists(operation){
  if(!thumbnailReady||(!user&&!localReady))throw Error('請等待私人清單載入');
  const uid=user?.uid,g=generation,ref=user?sdk.doc(sdk.db,'users',uid,'settings',listDocId):null;
  const next=await privateSettingTransaction(ref,listDocId,async tx=>{
   if(g!==generation||user?.uid!==uid)throw Error('帳號已變更');
-  const snap=await tx.get(ref),lists=normalizeLists(snap.data()),id=String(operation.id||'');
+  const snap=await tx.get(ref),stored=snap.data(),{lists,folderOrder:previousOrder}=normalizeListState(stored),id=String(operation.id||'');
+  let order=previousOrder;
+  if(operation.type==='reorderFolders'){
+   const current=orderedFolderIds(lists,order),target=String(operation.targetId||'');
+   const from=current.indexOf(id),to=current.indexOf(target);
+   if(from<0||to<0||typeof operation.after!=='boolean')throw Error('清單已更新，請重新排序');
+   if(from===to||from===(operation.after?to+1:to-1))return {lists,folderOrder:order};
+   current.splice(from,1);
+   current.splice(current.indexOf(target)+(operation.after?1:0),0,id);
+   const value={...(stored||{}),folderOrder:current};
+   if(new TextEncoder().encode(JSON.stringify(value)).length>750000)throw Error('清單資料已達容量上限');
+   tx.set(ref,value);
+   return {lists,folderOrder:current};
+  }
   if(id===systemListId)throw Error('固定清單會自動更新，無法手動修改');
   const i=lists.findIndex(x=>x.id===id),folder=lists[i];
   if(operation.type==='create'||operation.type==='edit'){
@@ -324,18 +350,20 @@ async function mutateLists(operation){
    }else if(operation.type==='reorder'){
     const items=folder.exerciseIds,from=items.indexOf(operation.exerciseId),target=items.indexOf(operation.targetId);
     if(from<0||target<0||typeof operation.after!=='boolean')throw Error('清單已更新，請重新排序');
-    if(from===target||from===(operation.after?target+1:target-1))return lists;
+    if(from===target||from===(operation.after?target+1:target-1))return {lists,folderOrder:order};
     const [item]=items.splice(from,1);
     // Resolve the anchor in this transaction so other additions are preserved.
     items.splice(items.indexOf(operation.targetId)+(operation.after?1:0),0,item);
    }else throw Error('未知清單操作');
   }
-  const value={lists};
+  // Keep the saved folder ordering when ordinary list contents change.
+  if(order.length)order=orderedFolderIds(lists,order);
+  const value={...(stored||{}),lists,folderOrder:order};
   if(new TextEncoder().encode(JSON.stringify(value)).length>750000)throw Error('清單資料已達容量上限');
-  tx.set(ref,value);return lists;
+  tx.set(ref,value);return {lists,folderOrder:order};
  });
  if(g!==generation||user?.uid!==uid)throw Error('帳號已變更');
- exerciseLists=next;window.StrengthApp?.refreshLists?.();
+ exerciseLists=next.lists;folderOrder=next.folderOrder;window.StrengthApp?.refreshLists?.();
 }
 
 function normalizeGallery(data){
@@ -356,7 +384,7 @@ function thumbnailListener(){
   if(!active())return;
   const result=patchSnapshotMap(entries,changes,full,d=>{
    if(d.id.startsWith(thumbnailPrefix))return normalizeGallery(d.data());
-   if(d.id===listDocId)return normalizeLists(d.data());
+   if(d.id===listDocId)return normalizeListState(d.data());
    if(d.id==='private-catalog-v2'||d.id==='migration'||d.id===separationMarker)return d.data();
    return null;
   });
@@ -370,10 +398,10 @@ function thumbnailListener(){
    markerPresent:entries.has('private-catalog-v2'),settingsEmpty:snap.empty,recordsMigrated:entries.get('migration')?.done===true};
   if(result.changed||!thumbnailReady){
    const incoming=new Map([...entries].filter(([id])=>id.startsWith(thumbnailPrefix)).map(([id,v])=>[id.slice(thumbnailPrefix.length),v]));
-   const incomingLists=entries.get(listDocId)||[];
+   const incomingListState=entries.get(listDocId)||{lists:[],folderOrder:[]},incomingLists=incomingListState.lists,incomingOrder=incomingListState.folderOrder;
    const galleriesChanged=!thumbnailReady||incoming.size!==thumbnailOverrides.size||[...incoming].some(([id,v])=>!same(v,thumbnailOverrides.get(id)));
-   const listsChanged=!thumbnailReady||!same(exerciseLists,incomingLists);
-   thumbnailOverrides=incoming;exerciseLists=incomingLists;
+   const listsChanged=!thumbnailReady||!same(exerciseLists,incomingLists)||!same(folderOrder,incomingOrder);
+   thumbnailOverrides=incoming;exerciseLists=incomingLists;folderOrder=incomingOrder;
    thumbnailReady=true;thumbnailError='';
    if(galleriesChanged)repaint();
    if((galleriesChanged||listsChanged||wasSeparated!==ownerLegacySeparated)&&isReady())refresh();
@@ -518,7 +546,7 @@ async function showGuestCatalog(g){
   shared=rows;publicLoaded=true;guestCatalogError=false;
   localData=readLocal();localReady=true;thumbnailReady=true;
   thumbnailOverrides=new Map(Object.entries(localData.settings).filter(([id])=>id.startsWith(thumbnailPrefix)).map(([id,v])=>[id.slice(thumbnailPrefix.length),normalizeGallery(v)]));
-  exerciseLists=normalizeLists(localData.settings[listDocId]);
+  exerciseLists=normalizeLists(localData.settings[listDocId]);folderOrder=normalizeFolderOrder(localData.settings[listDocId]);
   refresh();window.StrengthApp?.refreshQuota?.();status(guestStatus());
  }catch(e){
   if(g!==generation||user)return;
@@ -729,7 +757,7 @@ async function loadSession(u,{adminMode='daily',preview=null}={}){
  previewMode=ownerAccount(u)?preview:null;
  if(previewMode==='guest')u=null;
  memberVip=false;quotaBase=null;localReady=false;localData=null;ownerLegacySeparated=false;
- stopListeners();overlayMode=false;overlayBase=new Map();confirmedSettings=null;migrationBlocked=false;missingAdminIds=new Set();thumbnailOverrides.clear();exerciseLists=[];thumbnailReady=false;thumbnailError='';user=u;isAdmin=ownerAccount(u);
+ stopListeners();overlayMode=false;overlayBase=new Map();confirmedSettings=null;migrationBlocked=false;missingAdminIds=new Set();thumbnailOverrides.clear();exerciseLists=[];folderOrder=[];thumbnailReady=false;thumbnailError='';user=u;isAdmin=ownerAccount(u);
  adminDaily=isAdmin&&(adminMode==='daily'||previewMode!==null);
  catalogReady=false;publicLoaded=false;personalLoaded=false;recordsLoaded=false;guestCatalogError=false;
  shared=new Map();personal=new Map();records=new Map();recovery=new Map();
