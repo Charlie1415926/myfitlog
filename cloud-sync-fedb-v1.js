@@ -497,7 +497,7 @@ function publicExerciseMuscleCorrection(id,e){
 function refresh(force=false){
  const source=!user?(localReady?localCatalog():dbCatalog(shared)):
    (isAdmin?(catalogReady?ownerCatalog():recovery):effectivePersonalCatalog());
- const items=[...source].map(([id,e])=>({...copy(!user?publicExerciseMuscleCorrection(id,e):isAdmin?displayedDefinition(id,e):e),id,history:user&&recordsLoaded?effectiveRecord(id):!user&&localReady?copy(localData.records[id]||[]):[]}));
+ const items=[...source].map(([id,e])=>({...copy(!user&&!Object.hasOwn(localData?.definitions||{},id)?publicExerciseMuscleCorrection(id,e):isAdmin?displayedDefinition(id,e):e),id,history:user&&recordsLoaded?effectiveRecord(id):!user&&localReady?copy(localData.records[id]||[]):[]}));
  const context=JSON.stringify([generation,isReady(),isAdmin,accountMode(),canManagePublic()]);
  const signature=JSON.stringify([context,items]);
  if(!force&&signature===lastPresented){perf.duplicateRendersSkipped++;return;}
@@ -1408,7 +1408,76 @@ async function applyOverlayCleanup(backup,{restore=false}={}){
  finally{legacyMigrationRunning=false;if(ctx.g===generation&&user?.uid===ctx.uid)await loadSession(user);}
 }
 
-window.CloudTraining={setAccountMode,quotaInfo,getCustomIds:()=>customIds()||[],repairPublicCatalog,separateOwnerCatalog,get imageLimit(){return galleryLimit();},get ownerWorkspace(){return ownerWorkspace();},isPublicEdit:writesPublic,get mode(){return accountMode();},get isPreview(){return !!previewMode;},get signedIn(){return !!authenticatedUser;},get canUse(){return !!user||localReady;},get isLocal(){return !user;},previewLegacyMigration,applyLegacyMigration,rollbackLegacyMigration,previewOverlayCleanup,applyOverlayCleanup,setAdminMode,get adminDailyMode(){return !!user&&isAdmin&&adminDaily;},get storageMode(){return !user?'guest':isAdmin?(adminDaily?'admin-daily':'admin-manage'):overlayMode?'overlay-v3':'snapshot-v2';},getPerformanceStats:metrics,get thumbnailError(){return thumbnailError;},get thumbnailReady(){return (!!user||localReady)&&thumbnailReady;},getGallery:id=>(user||localReady)?copy(thumbnailOverrides.get(id)||emptyGallery()):emptyGallery(),mutateGallery,getLists:()=>user||localReady?copy(visibleLists()):[],mutateLists,get listsReady(){return (!!user||localReady)&&thumbnailReady;},importBaseCatalog,onLocalSave,flushNow:flush,syncExerciseFromPublic,inspectPublicRestore,restorePersonalFromPublic,
+// A detail edit is scoped to a single definition. Never diff or write workout history.
+function definitionBase(id){
+ const base=!user?shared:ownerWorkspace()?ownerPublicBase():overlayMode?overlayBase:quotaBase;
+ const row=base?.get(id);
+ return dbExercise(id,row)?row:null;
+}
+function personalDefaultKind(id){
+ if(writesPublic(id))return 'managed';
+ return definitionBase(id)?'db':'custom';
+}
+async function changePersonalDefinition(before,edited=null){
+ const id=String(before.id),g=generation,uid=user?.uid,mode=accountMode();
+ const check=()=>{
+  if(g!==generation||uid!==user?.uid||mode!==accountMode()||!isReady()||modeSwitching||repairingPublic||writesPublic(id))throw Error('帳號或模式已變更，請重新開啟動作');
+ };
+ check();
+ if(!validThumbnailId(id)||edited&&String(edited.id)!==id)throw Error('動作 ID 無效');
+ if(user){
+  while(writing)await new Promise(resolve=>setTimeout(resolve,80));
+  check();
+  if(!await flush())throw Error('請先完成上一筆同步');
+  check();
+ }
+ const raw=currentCatalog().get(id);
+ const display=!user&&!Object.hasOwn(localData.definitions,id)?publicExerciseMuscleCorrection(id,raw):isAdmin?displayedDefinition(id,raw):raw;
+ if(!raw||!sameDefinition(before,display))throw Error('動作已變更，請重新開啟後再試');
+ let base=definitionBase(id);
+ if(!edited&&user&&!ownerWorkspace()&&!overlayMode&&base){
+  const current=await serverDoc(sdk.doc(sdk.db,'catalog','exercises','items',id));
+  check();
+  if(current.exists()&&dbExercise(id,current.data()))base={...current.data(),id};
+ }
+ const setting='exercise-default-v1-'+id;
+ const original=withoutHistory(before);
+ const resolve=saved=>{
+  const target=edited||base||saved||original;
+  if(target.id!==id||!target.name||target._cfitHidden)throw Error('找不到此動作的預設資料');
+  if(!edited&&base&&(!user||ownerWorkspace()||overlayMode))return null;
+  return withoutHistory(target);
+ };
+ if(!user){
+  const local=readLocal();
+  if(!structurallySame(local.definitions[id],localData.definitions[id]))throw Error('動作已在其他分頁修改，請重新整理');
+  if(!base&&edited&&!local.settings[setting])local.settings[setting]=original;
+  const value=resolve(local.settings[setting]);
+  if(value===null)delete local.definitions[id];else local.definitions[id]=value;
+  storeLocal(local);
+ }else{
+  const ref=sdk.doc(sdk.db,'users',uid,'personalExercises',id);
+  const defaults=sdk.doc(sdk.db,'users',uid,'settings',setting);
+  const expected=personal.get(id);
+  if(!sameDefinition(currentCatalog().get(id),raw))throw Error('動作已變更，請重新開啟');
+  const value=await sdk.runTransaction(sdk.db,async tx=>{
+   check();
+   const existing=await tx.get(ref),saved=base?null:(await tx.get(defaults)).data();
+   check();
+   if(!structurallySame(existing.exists()?{...existing.data(),id}:undefined,expected)||pendingPersonal.has(id))throw Error('動作已在其他裝置修改，請重新開啟');
+   const next=resolve(saved);
+   if(!base&&edited&&!saved)tx.set(defaults,original);
+   if(next===null){if(existing.exists())tx.delete(ref);}
+   else tx.set(ref,next);
+   return next;
+  });
+  check();
+  if(personal.get(id)===expected){if(value===null)personal.delete(id);else personal.set(id,value);}
+ }
+ refresh();
+}
+
+window.CloudTraining={changePersonalDefinition,personalDefaultKind,setAccountMode,quotaInfo,getCustomIds:()=>customIds()||[],repairPublicCatalog,separateOwnerCatalog,get imageLimit(){return galleryLimit();},get ownerWorkspace(){return ownerWorkspace();},isPublicEdit:writesPublic,get mode(){return accountMode();},get isPreview(){return !!previewMode;},get signedIn(){return !!authenticatedUser;},get canUse(){return !!user||localReady;},get isLocal(){return !user;},previewLegacyMigration,applyLegacyMigration,rollbackLegacyMigration,previewOverlayCleanup,applyOverlayCleanup,setAdminMode,get adminDailyMode(){return !!user&&isAdmin&&adminDaily;},get storageMode(){return !user?'guest':isAdmin?(adminDaily?'admin-daily':'admin-manage'):overlayMode?'overlay-v3':'snapshot-v2';},getPerformanceStats:metrics,get thumbnailError(){return thumbnailError;},get thumbnailReady(){return (!!user||localReady)&&thumbnailReady;},getGallery:id=>(user||localReady)?copy(thumbnailOverrides.get(id)||emptyGallery()):emptyGallery(),mutateGallery,getLists:()=>user||localReady?copy(visibleLists()):[],mutateLists,get listsReady(){return (!!user||localReady)&&thumbnailReady;},importBaseCatalog,onLocalSave,flushNow:flush,syncExerciseFromPublic,inspectPublicRestore,restorePersonalFromPublic,
  get hasUser(){return !!user;},get isAdmin(){return canManagePublic();},get configured(){return configured;},get favoriteScope(){return user?.uid||(localReady?localScope():null);},
  get ready(){return isReady();},get recovery(){return Boolean(user&&isAdmin&&!catalogReady&&recovery.size);}
 };

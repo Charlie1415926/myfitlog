@@ -243,7 +243,7 @@ body.cloud-guest #cloudBar { border-color:var(--line); }
 .dialog-fields label{font-weight:650;font-size:13px;display:grid;gap:6px}
 .history-toolbar{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:12px 0 20px}
 .history-toolbar .muted{font-size:13px;margin-right:auto}
-#syncPublicExercise{white-space:nowrap}
+#restoreExercise{white-space:nowrap}#detailPanel .exercise-head{flex-wrap:wrap}#detailPanel .exercise-head>.toolbar{margin-left:auto;flex-wrap:wrap}
 @media(max-width:650px){.history-toolbar .btn{flex:1}.record-tools{justify-content:flex-start}}
 
 /* 訓練紀錄：Gmail 式左側勾選、右側編輯 */
@@ -1839,7 +1839,7 @@ function renderThumbnailEditor(e,p){
  paint();const previous=p.querySelector('[data-exercise-gallery]');if(previous)previous.replaceWith(wrap);else head.after(wrap);if(!usableData(cloud)&&!items.length)wrap.hidden=true;
 }
 
-function renderDetail(){const e=getSelected(),p=document.querySelector('#detailPanel');if(!e){p.replaceChildren();p.hidden=true;return}p.hidden=false;const hist=[...(e.history||[])].sort(compareHistory);p.innerHTML=`<div class="card"><div class="exercise-head"><div><div class="crumb">${esc(muscleLabels(simplifyMuscleIds(e.primaryMuscles)).join("、")||e.detail||"未設定肌群")}</div><h2>${esc(e.name)}</h2><div class="muted">器材：${esc(equipmentsOf(e).join("、"))}</div></div><div class="toolbar" style="justify-content:flex-end"><button class="btn small" id="editExercise">編輯資料</button>${window.CloudTraining?.configured && window.CloudTraining?.hasUser && !window.CloudTraining?.isAdmin ? '<button class="btn small" id="syncPublicExercise">同步公用動作庫</button><span id="syncPublicResult" role="status" aria-live="polite"></span>' : ''}</div></div><div class="detail-grid"><div class="detail-main"><div class="section"><h3>主要訓練部位</h3><div class="badges">${(e.primary||'未設定').split(/[、,，]/).filter(Boolean).map(x=>`<span class="badge primary">${esc(x.trim())}</span>`).join('')}</div><h3 style="margin-top:16px">次要訓練部位</h3><div class="badges">${(e.secondary||'未設定').split(/[、,，]/).filter(Boolean).map(x=>`<span class="badge secondary">${esc(x.trim())}</span>`).join('')}</div></div><div class="section description-section"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><h3>動作說明</h3></div><div id="descRead" class="pre">${fedbDescription(e)}</div></div></div><div class="detail-side"><div class="section model-section"><h3>肌群模型</h3>
+function renderDetail(){const e=getSelected(),p=document.querySelector('#detailPanel');if(!e){p.replaceChildren();p.hidden=true;return}p.hidden=false;const hist=[...(e.history||[])].sort(compareHistory);p.innerHTML=`<div class="card"><div class="exercise-head"><div><div class="crumb">${esc(muscleLabels(simplifyMuscleIds(e.primaryMuscles)).join("、")||e.detail||"未設定肌群")}</div><h2>${esc(e.name)}</h2><div class="muted">器材：${esc(equipmentsOf(e).join("、"))}</div></div><div class="toolbar" style="justify-content:flex-end"><button class="btn small" id="editExercise">編輯資料</button><button class="btn small" id="restoreExercise">${listT('恢復預設','Restore defaults')}</button></div></div><div class="detail-grid"><div class="detail-main"><div class="section"><h3>主要訓練部位</h3><div class="badges">${(e.primary||'未設定').split(/[、,，]/).filter(Boolean).map(x=>`<span class="badge primary">${esc(x.trim())}</span>`).join('')}</div><h3 style="margin-top:16px">次要訓練部位</h3><div class="badges">${(e.secondary||'未設定').split(/[、,，]/).filter(Boolean).map(x=>`<span class="badge secondary">${esc(x.trim())}</span>`).join('')}</div></div><div class="section description-section"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><h3>動作說明</h3></div><div id="descRead" class="pre">${fedbDescription(e)}</div></div></div><div class="detail-side"><div class="section model-section"><h3>肌群模型</h3>
 <div class="model-wrap new-model gray-static-model">${MUSCLE_MODEL_MARKUP}</div><div class="model-legend"><span><i class="dot" style="background:#e6333b"></i>主要肌群</span><span><i class="dot" style="background:#ffc247"></i>次要肌群</span><span><i class="dot" style="background:#b4b4b4"></i>未選肌群</span></div>
 </div><div class="video-column">${videoMarkup(e)}</div></div></div><div class="history-full"><div class="section"><h3>訓練紀錄</h3><div class="history-list">${hist.length?hist.map(h=>`<div class="history-item" data-record-id="${esc(h.id)}"><div class="history-date">${esc(h.date||'未標日期')}${h.time?`<div class="qh-record-time">${esc(h.time)}</div>`:''}</div><div class="history-content">${nl(h.content)}</div><span class="detail-rpe-cell" data-hid="${esc(h.id)}">${rpeField(h,'detail-rpe')}</span><div class="detail-record-actions"><button type="button" class="btn small detail-record-edit" data-hid="${esc(h.id)}">編輯</button><button type="button" class="btn small danger detail-record-delete" data-hid="${esc(h.id)}">刪除</button></div></div>`).join(''):'<div class="empty">尚無歷史紀錄</div>'}</div><div class="history-add"><div class="history-date-wrap"><span class="history-mobile-date" id="histDateShort" aria-hidden="true"></span><input type="date" class="input history-add-date" id="histDate" aria-label="訓練日期"></div><div class="history-add-editor"><textarea class="textarea history-add-content" id="histContent" rows="1" placeholder="例如：10 kg × 12 下 × 3 組" aria-label="新增訓練內容"></textarea><button type="button" class="btn small use-last-record" id="useLastHistory">↻ 帶入上次紀錄</button></div><select class="select history-add-rpe" id="histRpe" aria-label="新增紀錄 RPE 1 到 10，可留空"><option value="">RPE</option>${Array.from({length:10},(_,i)=>`<option value="${i+1}">${i+1}</option>`).join('')}</select><button class="btn primary history-add-submit" id="addHist">新增</button></div></div></div>`;applyModel(e);bindDetail(e)}
 
@@ -2755,7 +2755,24 @@ const localNotice=document.querySelector("#localVideoNotice");if(localNotice&&lo
   document.querySelector('#histRpe').value=rpeValue(prior[0]);
   contentBox.focus();toast(`已帶入 ${prior[0].date} 的紀錄；日期保留今天`);
  };}
- document.querySelector('#addHist').onclick=()=>{if(window.CloudTraining?.configured&&!window.CloudTraining?.ready)return toast('雲端未載入完成，這筆紀錄尚未儲存');const date=document.querySelector('#histDate').value,content=document.querySelector('#histContent').value.trim(),rpe=document.querySelector('#histRpe').value.trim();if(!date||!content)return toast('請選日期並填訓練內容');if(!rpeValid(rpe))return toast('RPE 請輸入 1 到 10 的整數');e.history=e.history||[];e.history.push({id:uid('hist'),date,content,...(rpe===''?{}:{rpe:Number(rpe)})});save({recordIds:[String(e.id)]});renderDetail();toast('紀錄已新增，等待雲端確認')};bindQuickHistory(e,prior);document.querySelectorAll('.detail-record-edit').forEach(b=>b.onclick=()=>showRecordEditor(String(e.id),b.dataset.hid));document.querySelectorAll('.detail-record-delete').forEach(b=>b.onclick=()=>{if(window.CloudTraining?.configured&&!window.CloudTraining?.ready)return toast('請等待雲端同步完成再刪除');if(!confirm('確定刪除這筆訓練紀錄？刪除後會同步到你的私人雲端。'))return;const removed=removeRecords([recordKey(e.id,b.dataset.hid)]);if(removed)toast('已送出單筆刪除，等待雲端確認');});document.querySelector('#editExercise').onclick=()=>openEdit(e);document.querySelector('#editExercise').hidden=!!window.CloudTraining?.adminDailyMode;const syncBtn=document.querySelector('#syncPublicExercise');if(syncBtn)syncBtn.onclick=async()=>{const api=window.CloudTraining;const report=document.querySelector('#syncPublicResult');if(!api?.ready){if(report)report.textContent='私人動作資料尚未載入完成';return toast('請先等待雲端載入');}if(!confirm(`確定用公用動作庫最新資料覆蓋「${e.name}」的個人設定？\n這個動作原本的所有訓練紀錄與 RPE 都會保留。`))return;syncBtn.disabled=true;syncBtn.textContent='同步中…';if(report)report.textContent='正在核對公用動作…';try{const result=await api.syncExerciseFromPublic(e.id,{name:e.name,large:e.large,detail:e.detail});const message=result?.ok?'Firestore 已確認：此動作已更新，訓練紀錄未變動':(result?.error||'同步失敗');const current=document.querySelector('#syncPublicResult');if(current)current.textContent=message;toast(message);}catch(error){const message='同步失敗：'+(error?.message||'未知錯誤');const current=document.querySelector('#syncPublicResult');if(current)current.textContent=message;toast(message);}finally{const currentButton=document.querySelector('#syncPublicExercise');if(currentButton){currentButton.disabled=false;currentButton.textContent='同步公用動作庫';}}}}
+ document.querySelector('#addHist').onclick=()=>{if(window.CloudTraining?.configured&&!window.CloudTraining?.ready)return toast('雲端未載入完成，這筆紀錄尚未儲存');const date=document.querySelector('#histDate').value,content=document.querySelector('#histContent').value.trim(),rpe=document.querySelector('#histRpe').value.trim();if(!date||!content)return toast('請選日期並填訓練內容');if(!rpeValid(rpe))return toast('RPE 請輸入 1 到 10 的整數');e.history=e.history||[];e.history.push({id:uid('hist'),date,content,...(rpe===''?{}:{rpe:Number(rpe)})});save({recordIds:[String(e.id)]});renderDetail();toast('紀錄已新增，等待雲端確認')};bindQuickHistory(e,prior);document.querySelectorAll('.detail-record-edit').forEach(b=>b.onclick=()=>showRecordEditor(String(e.id),b.dataset.hid));document.querySelectorAll('.detail-record-delete').forEach(b=>b.onclick=()=>{if(window.CloudTraining?.configured&&!window.CloudTraining?.ready)return toast('請等待雲端同步完成再刪除');if(!confirm('確定刪除這筆訓練紀錄？刪除後會同步到你的私人雲端。'))return;const removed=removeRecords([recordKey(e.id,b.dataset.hid)]);if(removed)toast('已送出單筆刪除，等待雲端確認');});bindDefinitionButtons(e);}
+function bindDefinitionButtons(e){
+ const api=window.CloudTraining,edit=document.querySelector('#editExercise'),reset=document.querySelector('#restoreExercise');
+ const kind=api?.personalDefaultKind?.(e.id);
+ edit.onclick=()=>openEdit(e);
+ reset.disabled=!api?.ready||!kind||kind==='managed';
+ if(kind==='managed')reset.title=listT('請切回個人訓練模式以還原個人資料','Switch to personal mode to restore your copy');
+ reset.onclick=async()=>{
+  const source=kind==='db'?listT('公用動作庫','the shared library'):listT('首次編輯前的資料','the original personal version');
+  if(!confirm(listT(`確定將「${e.name}」恢復為${source}？\n只會取代你的動作資料，保留照片、清單、訓練紀錄與 RPE。`,`Reset “${e.name}” to ${source}? Photos, lists, workouts and RPE will be kept.`)))return;
+  edit.disabled=reset.disabled=true;
+  try{
+   await api.changePersonalDefinition(e);
+   toast(listT('已恢復預設','Defaults restored'));
+  }catch(error){toast(error.message);}
+  finally{edit.disabled=reset.disabled=false;}
+ };
+}
 function muscleChecks(selected=[],prefix='m'){
   return MUSCLES.map(m=>`<label class="checkchip"><input type="checkbox" name="${prefix}" value="${m.id}" ${selected.includes(m.id)?'checked':''}>${esc(m.label)}</label>`).join('');
 }
@@ -2836,11 +2853,15 @@ function renderForm(edit=null){
  root.querySelectorAll('input[name="pm"],input[name="sm"]').forEach(n=>n.addEventListener('change',()=>syncEditorMuscleSelections(n)));
  syncEditorMuscleSelections({name:'pm',value:'',checked:false});
  installEditorModel();
- document.querySelector('#saveExercise').onclick=()=>saveExerciseForm(edit);
+ const editScope=currentListScope(),publicEdit=window.CloudTraining?.isPublicEdit?.(edit?.id);
+ document.querySelector('#saveExercise').onclick=()=>{
+  if(editScope!==currentListScope()||publicEdit!==window.CloudTraining?.isPublicEdit?.(edit?.id))return toast('帳號或模式已變更，請重新開啟動作');
+  return saveExerciseForm(edit);
+ };
  document.querySelector('#cancelForm').onclick=()=>{if(edit&&detailEditId===edit.id&&getSelected()&&detailOrigin?.scope===currentListScope()){detailEditId=null;showPage('detail');}else{detailEditId=null;showPage('search');}};
  if(edit)document.querySelector('#deleteExercise').onclick=()=>{if((!window.CloudTraining?.configured||window.CloudTraining?.ready)&&confirm(`確定${window.CloudTraining?.configured && !window.CloudTraining?.isPublicEdit?.(edit.id) ? '只在自己的資料區隱藏／刪除' : '從共用動作庫刪除'}「${edit.name}」？`)){state.exercises=state.exercises.filter(x=>x.id!==edit.id);state.selectedId=null;if(save()===false)return;window.CloudTraining?.flushNow?.();returnFromExerciseDetail();renderAll();toast(window.CloudTraining?.isLocal?'已刪除本機動作':'已刪除，正在同步至雲端')}};
 }
-function saveExerciseForm(edit){
+async function saveExerciseForm(edit){
  
  if(window.CloudTraining?.configured && !usableData())return toast('請等待動作庫載入');
  if(window.CloudTraining?.configured && !window.CloudTraining?.ready)return toast('資料尚未載入完成，暫時不能儲存，請稍後再試');
@@ -2863,9 +2884,23 @@ function saveExerciseForm(edit){
  const extSource=!edit?window.MyFitLogExternal?.source():null;
  if(extSource&&state.exercises.some(e=>e.externalSource?.id===extSource.id))return toast('此來源動作已匯入');
  if(!edit&&state.exercises.some(e=>e.name.trim().toLowerCase()===name.toLowerCase()))return toast('已有相同名稱的動作，請使用原有動作或明確區分名稱');
- const obj=edit||{id:uid('custom'),history:[]};
+ const api=window.CloudTraining,privateEdit=edit&&api?.configured&&!api.isPublicEdit(edit.id);
+ const obj=privateEdit?{...edit}:edit||{id:uid('custom'),history:[]};
  if(extSource)obj.externalSource=extSource;
  Object.assign(obj,{large,detail,name,equipments,primary,secondary,primaryManual,secondaryManual,description:document.querySelector('#formDesc').value.trim(),primaryMuscles,secondaryMuscles,videoUrl:videoVal});
+ if(privateEdit){
+  const button=document.querySelector('#saveExercise');
+  button.disabled=true;
+  try{
+   await api.changePersonalDefinition(edit,obj);
+   if(button.isConnected&&state.page==='add'&&detailEditId===edit.id){
+    openExerciseDetail(obj.id,detailOrigin);
+    toast(api.isLocal?listT('已儲存於本機','Saved on device'):listT('已儲存於個人雲端','Saved to your account'));
+   }
+  }catch(error){toast(error.message);}
+  finally{button.disabled=false;}
+  return;
+ }
  if(!edit)state.exercises.push(obj);
  const origin=edit&&detailEditId===edit.id&&detailOrigin?.scope===currentListScope()?detailOrigin:null;if(save()===false)return;renderAll();openExerciseDetail(obj.id,origin);toast(window.CloudTraining?.isLocal?(edit?'動作已修改，儲存於本機':'動作已新增，儲存於本機'):(edit?'動作已修改，等待雲端確認':'動作已新增，等待雲端確認'));
 }
@@ -3817,7 +3852,7 @@ document.querySelector('#restorePublicCatalog').onclick=openCatalogRestore;
 document.querySelector('#cancelCatalogRestore').onclick=()=>document.querySelector('#restoreCatalogDialog').close();
 document.querySelector('#confirmCatalogRestore').onclick=submitCatalogRestore;
 renderAll()});
-</script><script type="module" src="cloud-sync-fedb-v1.js?v=20261224-row-muscles1"></script><script id="cfitlog-startup-watchdog">(function(){
+</script><script type="module" src="cloud-sync-fedb-v1.js?v=20261224-private-edit1"></script><script id="cfitlog-startup-watchdog">(function(){
 const status=document.getElementById('cloudStatus'),button=document.getElementById('googleLogin');
 if(!status||!button)return;
 setTimeout(()=>{if(window.CloudTraining)return;
