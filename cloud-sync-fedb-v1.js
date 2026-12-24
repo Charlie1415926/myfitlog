@@ -1414,9 +1414,17 @@ function definitionBase(id){
  const row=base?.get(id);
  return dbExercise(id,row)?row:null;
 }
+function matchesDefault(id,row,base){
+ const shown=!user||ownerWorkspace()?publicExerciseMuscleCorrection(id,base):base;
+ const fields=window.StrengthApp.editableDefinition;
+ return structurallySame(fields(withoutHistory(row)),fields(withoutHistory(shown)));
+}
 function personalDefaultKind(id){
  if(writesPublic(id))return 'managed';
- return definitionBase(id)?'db':'custom';
+ const base=definitionBase(id);
+ if(!base)return 'custom';
+ const row=!user?localData?.definitions[id]:pendingPersonal.has(id)?pendingPersonal.get(id):personal.get(id);
+ return !row||row._cfitHidden||matchesDefault(id,row,base)?'default':'modified';
 }
 async function changePersonalDefinition(before,edited=null){
  const id=String(before.id),g=generation,uid=user?.uid,mode=accountMode();
@@ -1434,42 +1442,27 @@ async function changePersonalDefinition(before,edited=null){
  const raw=currentCatalog().get(id);
  const display=!user&&!Object.hasOwn(localData.definitions,id)?publicExerciseMuscleCorrection(id,raw):isAdmin?displayedDefinition(id,raw):raw;
  if(!raw||!sameDefinition(before,display))throw Error('動作已變更，請重新開啟後再試');
- let base=definitionBase(id);
- if(!edited&&user&&!ownerWorkspace()&&!overlayMode&&base){
-  const current=await serverDoc(sdk.doc(sdk.db,'catalog','exercises','items',id));
-  check();
-  if(current.exists()&&dbExercise(id,current.data()))base={...current.data(),id};
- }
- const setting='exercise-default-v1-'+id;
- const original=withoutHistory(before);
- const resolve=saved=>{
-  const target=edited||base||saved||original;
-  if(target.id!==id||!target.name||target._cfitHidden)throw Error('找不到此動作的預設資料');
-  if(!edited&&base&&(!user||ownerWorkspace()||overlayMode))return null;
-  return withoutHistory(target);
- };
+ const base=definitionBase(id);
+ if(!edited&&personalDefaultKind(id)!=='modified')throw Error('沒有可恢復的個人修改');
+ // Compare and restore from the same published definition, including snapshot accounts.
+ const useBase=base&&(!edited||matchesDefault(id,edited,base));
+ const value=useBase?(!user||ownerWorkspace()||overlayMode?null:withoutHistory(base)):withoutHistory(edited);
  if(!user){
   const local=readLocal();
   if(!structurallySame(local.definitions[id],localData.definitions[id]))throw Error('動作已在其他分頁修改，請重新整理');
-  if(!base&&edited&&!local.settings[setting])local.settings[setting]=original;
-  const value=resolve(local.settings[setting]);
   if(value===null)delete local.definitions[id];else local.definitions[id]=value;
   storeLocal(local);
  }else{
   const ref=sdk.doc(sdk.db,'users',uid,'personalExercises',id);
-  const defaults=sdk.doc(sdk.db,'users',uid,'settings',setting);
   const expected=personal.get(id);
   if(!sameDefinition(currentCatalog().get(id),raw))throw Error('動作已變更，請重新開啟');
-  const value=await sdk.runTransaction(sdk.db,async tx=>{
+  await sdk.runTransaction(sdk.db,async tx=>{
    check();
-   const existing=await tx.get(ref),saved=base?null:(await tx.get(defaults)).data();
+   const existing=await tx.get(ref);
    check();
    if(!structurallySame(existing.exists()?{...existing.data(),id}:undefined,expected)||pendingPersonal.has(id))throw Error('動作已在其他裝置修改，請重新開啟');
-   const next=resolve(saved);
-   if(!base&&edited&&!saved)tx.set(defaults,original);
-   if(next===null){if(existing.exists())tx.delete(ref);}
-   else tx.set(ref,next);
-   return next;
+   if(value===null){if(existing.exists())tx.delete(ref);}
+   else if(!structurallySame(expected,value))tx.set(ref,value);
   });
   check();
   if(personal.get(id)===expected){if(value===null)personal.delete(id);else personal.set(id,value);}
