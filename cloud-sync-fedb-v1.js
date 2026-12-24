@@ -505,6 +505,8 @@ function roleUI(){
  const muscleAudit=$('#cfitMuscleAudit');if(muscleAudit){muscleAudit.hidden=!canManagePublic();muscleAudit.disabled=repairingPublic||!isReady();}
  const separate=$('#cfitSeparateCatalog');if(separate){separate.hidden=!ownerWorkspace()||ownerLegacySeparated||canManagePublic();separate.disabled=repairingPublic||!isReady();}
  const memberShare=$('#cfitMemberShare');if(memberShare){memberShare.hidden=!ownerWorkspace()||canManagePublic();memberShare.disabled=repairingPublic||writing||!isReady();}
+ const legacyCheck=$('#cfitLegacyCheck');if(legacyCheck){legacyCheck.hidden=!ownerWorkspace()||canManagePublic();legacyCheck.disabled=repairingPublic||writing||!isReady();}
+ const legacyRun=$('#cfitLegacyMigrate');if(legacyRun){const pending=Boolean(user&&!isAdmin&&legacyPlanState?.plan&&legacyPlanState?.status?.state!=='done');legacyRun.hidden=!pending;legacyRun.disabled=writing||!isReady();}
  const archived=$('#cfitOldPreviewExport');if(archived)archived.hidden=canManagePublic()||!ownerAccount(authenticatedUser)||!oldPreviewData().length;
  const role=$('#cfitAccountRole');if(role)role.textContent=label+(previewMode==='guest'?startupT('（本機測試）',' (local preview)'):previewMode?startupT('（共用個人雲端）',' (shared personal cloud)'):'');
  const note=$('#currentUserUid');if(note){note.textContent='';note.hidden=true;}
@@ -645,6 +647,396 @@ async function publishMemberShared(){
   return {published:written};
  }finally{repairingPublic=false;writing=false;roleUI();}
 }
+
+/* Legacy cleanup migration (staged, confirmable, reversible):
+ * A. Admin (daily mode) reviews legacy exercises unreferenced by the admin,
+ *    picks a public-DB replacement (or "keep via memberSharedExercises")
+ *    per row, and publishes a plan to memberMigrations/legacy-cleanup-v1.
+ * B. The designated member sees a prompt, confirms, and her records/lists/
+ *    galleries/personal definitions are remapped old-id -> fedb-id after a
+ *    backup document is written and verified. Nothing runs silently.
+ * C. Only after the member status document says done may the admin export
+ *    the delete list; removing definitions from shards/Firestore catalog
+ *    is a separate, later step so her old records never lose their
+ *    definition display mid-migration. */
+const LEGACY_PLAN_ID='legacy-cleanup-v1';
+const LEGACY_STATUS_ID='legacy-cleanup-v1-status';
+const LEGACY_BACKUP_ID='legacy-cleanup-v1-backup';
+let legacyPlanState=null; // {plan,status} cache for button visibility
+// ---- pure helpers (unit-tested in tests/legacy-cleanup.cjs) ----
+function lcNormName(s){
+ return String(s||'').normalize('NFKC').toLowerCase()
+  .replace(/[（(][^）)]*[）)]/g,'')
+  .replace(/[^a-z0-9\u3400-\u9fff]/g,'');
+}
+function lcBigrams(s){const out=new Set();for(let i=0;i+1<s.length;i++)out.add(s.slice(i,i+2));return out;}
+function lcNameScore(a,b){
+ const x=lcNormName(a),y=lcNormName(b);
+ if(!x||!y)return 0;
+ if(x===y)return 100;
+ let score=0;
+ if(x.includes(y)||y.includes(x))score=Math.max(score,Math.round(70*Math.min(x.length,y.length)/Math.max(x.length,y.length))+10);
+ const bx=lcBigrams(x),by=lcBigrams(y);
+ if(bx.size&&by.size){
+  let hit=0;for(const g of bx)if(by.has(g))hit++;
+  score=Math.max(score,Math.round(80*2*hit/(bx.size+by.size)));
+ }
+ return score;
+}
+const LC_EQUIP_SYNONYMS=[['cable','滑輪','繩索'],['史密斯','smith'],['啞鈴','dumbbell'],['槓鈴','barbell'],['壺鈴','kettlebell'],['徒手','body only'],['器械','machine'],['藥球','medicine ball'],['彈力帶','bands','band']];
+function lcEquipTokens(e){
+ const raw=[...(Array.isArray(e?.equipments)?e.equipments:[]),e?.equipment||'',e?.externalSource?.equipment||''].join(' ').toLowerCase();
+ const out=new Set();
+ for(const group of LC_EQUIP_SYNONYMS)if(group.some(w=>raw.includes(w)))out.add(group[0]);
+ return out;
+}
+const LC_TERM_MAP=[['硬舉','deadlift'],['深蹲','squat'],['臥推','bench press'],['肩推','shoulder press'],['划船','row'],['下拉','pulldown'],['引體向上','pull-up'],['彎舉','curl'],['側平舉','lateral raise'],['前平舉','front raise'],['飛鳥','fly'],['腿推','leg press'],['腿部伸展','leg extension'],['腿彎曲','leg curl'],['腿後勾','leg curl'],['臀橋','glute bridge'],['臀推','hip thrust'],['弓箭步','lunge'],['分腿蹲','split squat'],['捲腹','crunch'],['仰臥起坐','sit-up'],['伏地挺身','push-up'],['平板撐','plank'],['夾胸','fly'],['提踵','calf raise'],['外展','abduction'],['內收','adduction'],['三頭','triceps'],['二頭','biceps'],['擺盪','swing'],['戰繩','battle rope'],['藥球','medicine ball'],['哈克','hack'],['羅馬椅','hyperextension'],['側彎','side bend'],['轉體','twist']];
+function lcSuggestMatches(legacy,fedbRows,zhByEnId){
+ const scored=[];
+ const legacyName=String(legacy.name||'');
+ for(const f of fedbRows){
+  const zh=zhByEnId?.[f.externalSource?.id]?.zh||'';
+  let score=Math.max(lcNameScore(legacy.name,zh),lcNameScore(legacy.name,f.name));
+  // Core-movement terms: legacy zh term present and fedb en/zh carries the
+  // equivalent movement word (e.g. 硬舉 -> Deadlift) is a strong signal
+  // even when modifiers make the full names differ.
+  for(const [term,en] of LC_TERM_MAP){
+   if(legacyName.includes(term)&&(String(f.name||'').toLowerCase().includes(en)||zh.includes(term))){
+    score=Math.max(score,zh.includes(term)?72:64);break;
+   }
+  }
+  const eqA=lcEquipTokens(legacy),eqB=lcEquipTokens(f);
+  if(eqA.size&&eqB.size)score+=[...eqA].some(x=>eqB.has(x))?8:-12;
+  const pmA=new Set(legacy.primaryMuscles||[]),pmB=new Set(f.primaryMuscles||[]);
+  if(pmA.size&&pmB.size)score+=[...pmA].some(x=>pmB.has(x))?6:-10;
+  scored.push({id:f.id,name:f.name,zhName:zh,score:Math.max(0,Math.min(100,score))});
+ }
+ scored.sort((a,b)=>b.score-a.score);
+ const top=scored[0];
+ const confidence=!top||top.score<55?'none':top.score>=85?'clear':'possible';
+ return {confidence,candidates:scored.slice(0,5)};
+}
+function lcHistoryKey(entry){return JSON.stringify(stable(entry));}
+function lcMergeHistory(oldHistory,newHistory){
+ const seen=new Map();
+ for(const entry of [...(Array.isArray(newHistory)?newHistory:[]),...(Array.isArray(oldHistory)?oldHistory:[])]){
+  if(entry&&typeof entry==='object')seen.set(lcHistoryKey(entry),copy(entry));
+ }
+ return [...seen.values()].sort((a,b)=>{
+  const da=String(a.date||a.time||a.createdAt||''),db=String(b.date||b.time||b.createdAt||'');
+  return da<db?-1:da>db?1:lcHistoryKey(a)<lcHistoryKey(b)?-1:1;
+ });
+}
+// Compute every write for the member migration from plain state snapshots.
+// mappings: [{fromId,toId,action:'migrate'|'keep'}]; keep rows never touch
+// her data (the definition moves to memberSharedExercises instead).
+function lcComputeMigration(state,mappings){
+ const records=new Map(state.records),personal=new Map(state.personal);
+ const galleries=new Map(state.galleries);
+ let lists=copy(state.lists||[]);
+ const writes={records:{},personal:{},galleries:{},lists:null};
+ const report={migrated:[],kept:[],skipped:[],recordEntries:0,deduped:0};
+ for(const m of mappings){
+  if(m.action==='keep'){report.kept.push(m.fromId);continue;}
+  if(!m.toId||m.toId===m.fromId){report.skipped.push({id:m.fromId,reason:'no-target'});continue;}
+  const oldHist=records.get(m.fromId)||[],newHist=records.get(m.toId)||[];
+  if(oldHist.length){
+   const mergedHist=lcMergeHistory(oldHist,newHist);
+   report.deduped+=oldHist.length+newHist.length-mergedHist.length;
+   report.recordEntries+=oldHist.length;
+   writes.records[m.toId]={history:mergedHist};
+   writes.records[m.fromId]=null;
+   records.set(m.toId,mergedHist);records.delete(m.fromId);
+  }
+  let listChanged=false;
+  lists=lists.map(folder=>{
+   if(!folder.exerciseIds?.includes(m.fromId))return folder;
+   listChanged=true;
+   return {...folder,exerciseIds:[...new Set(folder.exerciseIds.map(id=>id===m.fromId?m.toId:id))]};
+  });
+  if(listChanged)writes.lists=lists;
+  const oldGallery=galleries.get(m.fromId);
+  if(oldGallery&&(oldGallery.images?.length||oldGallery.cover||oldGallery.hiddenSystem?.length)){
+   const targetGallery=galleries.get(m.toId);
+   const targetHas=targetGallery&&(targetGallery.images?.length||targetGallery.cover||targetGallery.hiddenSystem?.length);
+   if(targetHas){
+    // Conflict: her target gallery wins; the old one stays in the backup
+    // and is reported, never silently merged or dropped.
+    report.skipped.push({id:m.fromId,reason:'gallery-conflict-kept-target'});
+   }else{
+    writes.galleries[m.toId]=copy(oldGallery);
+    writes.galleries[m.fromId]=null;
+    galleries.set(m.toId,copy(oldGallery));galleries.delete(m.fromId);
+   }
+  }
+  const oldDef=personal.get(m.fromId);
+  if(oldDef){
+   if(oldDef._cfitHidden===true){
+    // She hid the old exercise; do not hide the public replacement.
+    writes.personal[m.fromId]=null;personal.delete(m.fromId);
+    report.skipped.push({id:m.fromId,reason:'hidden-marker-not-carried'});
+   }else if(personal.has(m.toId)){
+    // Both edited: keep both definitions, report, never discard hers.
+    report.skipped.push({id:m.fromId,reason:'personal-definition-kept-both'});
+   }else{
+    // Carry her edited definition over as an override of the public row.
+    const carried={...copy(oldDef),id:m.toId};
+    delete carried._cfitHidden;delete carried.history;delete carried.rpe;
+    writes.personal[m.toId]=carried;
+    writes.personal[m.fromId]=null;
+    personal.set(m.toId,carried);personal.delete(m.fromId);
+   }
+  }
+  report.migrated.push(m.fromId);
+ }
+ return {writes,report};
+}
+function lcBackupPayload(state,mappings,planVersion){
+ const ids=new Set();
+ for(const m of mappings){ids.add(m.fromId);if(m.toId)ids.add(m.toId);}
+ const pick=map=>Object.fromEntries([...ids].filter(id=>map.has(id)).map(id=>[id,copy(map.get(id))]));
+ return {planVersion,createdAt:new Date().toISOString(),
+  records:Object.fromEntries(Object.entries(pick(state.records)).map(([id,h])=>[id,{history:h}])),
+  personal:pick(state.personal),galleries:pick(state.galleries),
+  lists:copy(state.lists||[]),folderOrder:copy(state.folderOrder||[])};
+}
+// ---- stage A: admin review + publish plan ----
+function lcDialog(title,bodyHtml){
+ document.getElementById('cfitLegacyDialog')?.remove();
+ const wrap=document.createElement('div');
+ wrap.id='cfitLegacyDialog';
+ wrap.style.cssText='position:fixed;inset:0;z-index:200;background:rgba(16,24,40,.55);display:flex;align-items:center;justify-content:center;padding:16px';
+ const box=document.createElement('div');
+ box.style.cssText='background:#fff;color:#172033;border-radius:16px;max-width:860px;width:100%;max-height:88vh;overflow:auto;padding:20px';
+ const h=document.createElement('h3');h.textContent=title;h.style.margin='0 0 12px';
+ const body=document.createElement('div');body.innerHTML=bodyHtml;
+ box.append(h,body);wrap.append(box);document.body.append(wrap);
+ return {wrap,body,close:()=>wrap.remove()};
+}
+const lcEsc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+async function lcReadPlanAndStatus(){
+ const [planSnap,statusSnap]=await Promise.all([
+  serverDoc(sdk.doc(sdk.db,'memberMigrations',LEGACY_PLAN_ID)),
+  serverDoc(sdk.doc(sdk.db,'memberMigrations',LEGACY_STATUS_ID))]);
+ return {plan:planSnap.exists()?planSnap.data():null,
+         status:statusSnap.exists()?statusSnap.data():null};
+}
+async function legacyCleanupAdmin(){
+ if(!ownerWorkspace()||canManagePublic()||!isReady()||repairingPublic||writing||pendingShared.size||pendingPersonal.size||pendingRecords.size)
+  throw Error('請切回日常訓練模式並等待同步完成，再檢查隱藏舊動作');
+ const g=generation,uid=user.uid,active=()=>g===generation&&user?.uid===uid&&ownerWorkspace()&&!canManagePublic();
+ repairingPublic=true;writing=true;roleUI();
+ try{
+  const staticRows=await getPublishedCatalog();
+  if(!active())throw Error('帳號已變更');
+  let existing={plan:null,status:null};
+  try{existing=await lcReadPlanAndStatus();}catch(e){if(e?.code!=='permission-denied')throw e;}
+  if(!active())throw Error('帳號已變更');
+  const refs=referencedLegacyIds();
+  const hidden=[...legacyCatalog(staticRows).values()].filter(e=>!refs.has(e.id));
+  const fedbRows=[...dbCatalog(staticRows).values()];
+  const zhByEnId=window.MyFitLogFedbZh||{};
+  const rows=hidden.map(e=>({exercise:e,...lcSuggestMatches(e,fedbRows,zhByEnId)}));
+  const statusLine=existing.plan
+   ?'已發布計畫（'+lcEsc(existing.plan.createdAt||'')+'，'+(existing.plan.mappings?.length||0)+' 筆）；會員狀態：'
+     +(existing.status?.state==='done'?'已完成遷移（'+lcEsc(existing.status.completedAt||'')+'，遷移 '+(existing.status.report?.migrated?.length||0)+' 個動作）'
+       :existing.status?'進行中／未完成':'尚未執行')
+   :'尚未發布遷移計畫。';
+  const confLabel={clear:'明確對應',possible:'可能對應',none:'無對應（建議保留）'};
+  const bodyHtml='<p class="muted">未被你的紀錄／清單／圖片引用的舊自新增動作共 '+rows.length+' 個。'
+   +'勾選要處理的，選公用庫對應動作（紀錄會遷移過去）或「保留」'
+   +'（定義改放私有共享區，只給指定會員看）。未勾選的不動。</p>'
+   +'<p class="muted">'+statusLine+'</p>'
+   +'<datalist id="lcFedbList">'+fedbRows.map(f=>'<option value="'+lcEsc((zhByEnId[f.externalSource?.id]?.zh||f.name)+' ('+f.id+')')+'"></option>').join('')+'</datalist>'
+   +'<div style="display:flex;flex-direction:column;gap:8px">'
+   +rows.map((r,i)=>{
+     const top=r.candidates[0];
+     const options=r.candidates.map(c=>'<option value="'+lcEsc(c.id)+'"'+(r.confidence!=='none'&&c===top?' selected':'')+'>'
+       +lcEsc(c.zhName||c.name)+'（'+lcEsc(c.name)+'，'+c.score+' 分）</option>').join('');
+     return '<label style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;border:1px solid #edf0f5;border-radius:10px;padding:8px">'
+      +'<input type="checkbox" data-lc-check="'+i+'"'+(r.confidence==='clear'?' checked':'')+'>'
+      +'<span style="min-width:180px"><strong>'+lcEsc(r.exercise.name)+'</strong><br><small class="muted">'+lcEsc(r.exercise.id)+' · '+confLabel[r.confidence]+'</small></span>'
+      +'<select data-lc-target="'+i+'" style="flex:1;min-width:220px">'
+      +'<option value="__keep__"'+(r.confidence==='none'?' selected':'')+'>保留（改放私有共享區給會員）</option>'
+      +options+'</select>'
+      +'<input data-lc-search="'+i+'" list="lcFedbList" placeholder="或搜尋其他公用庫動作改選" style="flex:1;min-width:200px"></label>';
+    }).join('')
+   +'</div>'
+   +'<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px">'
+   +'<button type="button" class="btn small primary" data-lc-publish>發布遷移計畫給會員</button>'
+   +'<button type="button" class="btn small" data-lc-export '+(existing.status?.state==='done'?'':'disabled title="會員完成遷移後才能匯出待刪除清單"')+'>匯出待刪除清單（階段 C）</button>'
+   +'<button type="button" class="btn small" data-lc-close>關閉</button></div>'
+   +(existing.status?.state==='done'
+     ?'<p class="muted">會員已完成，可匯出待刪除清單交由後續刪除靜態 catalog 與 Firestore 公用庫中的舊定義。</p>'
+     :'<p class="muted">階段 C 已鎖定：會員未完成遷移前不能刪除定義，否則她的舊紀錄會失去動作名稱顯示。</p>');
+  const dlg=lcDialog('檢查隱藏舊動作（階段 A／C）',bodyHtml);
+  dlg.body.querySelector('[data-lc-close]').onclick=()=>dlg.close();
+  const exportBtn=dlg.body.querySelector('[data-lc-export]');
+  if(exportBtn)exportBtn.onclick=()=>{
+   if(existing.status?.state!=='done'||!existing.plan)return;
+   const payload={planVersion:existing.plan.version,deleteIds:existing.plan.deleteIds||[],
+    mappings:existing.plan.mappings||[],memberStatus:existing.status};
+   const url=URL.createObjectURL(new Blob([JSON.stringify(payload,null,2)],{type:'application/json'}));
+   const a=document.createElement('a');a.href=url;a.download='legacy-cleanup-delete-list.json';a.click();
+   setTimeout(()=>URL.revokeObjectURL(url),5000);
+  };
+  dlg.body.querySelector('[data-lc-publish]').onclick=async()=>{
+   try{
+    if(!active())throw Error('帳號已變更');
+    const mappings=[];
+    rows.forEach((r,i)=>{
+     if(!dlg.body.querySelector('[data-lc-check="'+i+'"]').checked)return;
+     const searched=dlg.body.querySelector('[data-lc-search="'+i+'"]').value.trim();
+     const searchedId=searched.match(/\((fedb-[A-Za-z0-9_-]+)\)\s*$/)?.[1];
+     const target=searchedId||dlg.body.querySelector('[data-lc-target="'+i+'"]').value;
+     if(target==='__keep__')mappings.push({fromId:r.exercise.id,fromName:r.exercise.name,action:'keep',confidence:r.confidence});
+     else{
+      const cand=r.candidates.find(c=>c.id===target)
+       ||(()=>{const f=fedbRows.find(x=>x.id===target);return f?{zhName:zhByEnId[f.externalSource?.id]?.zh,name:f.name}:null;})();
+      mappings.push({fromId:r.exercise.id,fromName:r.exercise.name,toId:target,
+       toName:cand?.zhName||cand?.name||target,action:'migrate',confidence:r.confidence});
+     }
+    });
+    if(!mappings.length)throw Error('請至少勾選一個動作');
+    if(existing.status?.state==='done'&&!confirm('會員已完成上一版遷移。發布新計畫會要求她再執行一次，確定？'))return;
+    if(!confirm('發布遷移計畫（'+mappings.length+' 個動作）給指定會員？\n她登入後會看到提示並自行確認，紀錄先備份再遷移；「保留」的定義會先同步到私有共享區。'))return;
+    // Keep rows: publish definitions to the private shared collection first,
+    // so deleting them from the public shards later cannot orphan her view.
+    const keepRows=mappings.filter(m=>m.action==='keep');
+    for(let i=0;i<keepRows.length;i+=150){
+     const batch=sdk.writeBatch(sdk.db);
+     for(const m of keepRows.slice(i,i+150)){
+      const def=staticRows.get(m.fromId);
+      batch.set(sdk.doc(sdk.db,'memberSharedExercises',m.fromId),withoutHistory({...def,id:m.fromId}));
+     }
+     await batch.commit();
+    }
+    const plan={version:LEGACY_PLAN_ID,createdAt:new Date().toISOString(),mappings,
+     deleteIds:mappings.map(m=>m.fromId)};
+    await sdk.setDoc(sdk.doc(sdk.db,'memberMigrations',LEGACY_PLAN_ID),plan);
+    // A fresh plan invalidates the previous completion status.
+    await sdk.setDoc(sdk.doc(sdk.db,'memberMigrations',LEGACY_STATUS_ID),
+     {state:'pending',planCreatedAt:plan.createdAt,updatedAt:new Date().toISOString()});
+    legacyPlanState={plan,status:{state:'pending'}};
+    dlg.close();
+    status('已發布舊動作遷移計畫（'+mappings.length+' 個），等會員登入確認執行');
+    window.StrengthApp?.notifySyncError?.('遷移計畫已發布，等會員確認執行');
+   }catch(e){status('發布遷移計畫未完成：'+errorText(e));window.StrengthApp?.notifySyncError?.(e.message);}
+  };
+  return {hidden:rows.length,plan:existing.plan,memberStatus:existing.status};
+ }finally{repairingPublic=false;writing=false;roleUI();}
+}
+// ---- stage B: member-side migration ----
+async function legacyCleanupMemberCheck(){
+ if(!user||isAdmin||previewMode)return;
+ const uid=user.uid,g=generation;
+ try{
+  const {plan,status:st}=await lcReadPlanAndStatus();
+  if(g!==generation||user?.uid!==uid)return;
+  legacyPlanState={plan,status:st};
+  roleUI();
+  if(plan&&st?.state!=='done'&&st?.planCreatedAt===plan.createdAt)
+   status('有舊動作整理計畫待確認：點帳號選單「整理舊動作（換公用庫版本）」，紀錄會保留');
+ }catch(e){
+  // permission-denied is expected for every non-designated account.
+  if(e?.code!=='permission-denied')console.error('Legacy cleanup plan',e?.code||e?.message);
+ }
+}
+async function legacyCleanupMemberRun(){
+ if(!user||isAdmin||previewMode)throw Error('請以會員帳號登入');
+ if(!isReady()||writing||pendingPersonal.size||pendingRecords.size)throw Error('請等待同步完成再執行整理');
+ const uid=user.uid,g=generation,active=()=>g===generation&&user?.uid===uid&&!isAdmin;
+ const {plan,status:st}=await lcReadPlanAndStatus();
+ if(!active())throw Error('帳號已變更');
+ if(!plan)throw Error('目前沒有待執行的整理計畫');
+ if(st?.state==='done'&&st?.planCreatedAt===plan.createdAt){status('舊動作整理已完成，無須重複執行');return {done:true,already:true};}
+ const mappings=(plan.mappings||[]).filter(m=>m&&validThumbnailId(m.fromId));
+ const migrateRows=mappings.filter(m=>m.action==='migrate');
+ const lines=migrateRows.map(m=>'・'+(m.fromName||m.fromId)+' → '+(m.toName||m.toId)).join('\n');
+ const keepCount=mappings.length-migrateRows.length;
+ const dlg=lcDialog('整理舊動作（換成公用庫版本）',
+  '<p>管理員已把部分舊自新增動作換成公用庫版本。按下確認後，你在舊動作下的'
+  +'訓練紀錄、清單與圖片設定會搬到對應的公用庫動作，<strong>紀錄內容不會遺失</strong>；'
+  +'執行前會先在你的帳號下寫入一份備份，失敗可回復。</p>'
+  +(lines?'<pre style="white-space:pre-wrap;background:#f8fafc;border-radius:10px;padding:10px">'+lcEsc(lines)+'</pre>':'')
+  +(keepCount?'<p class="muted">另有 '+keepCount+' 個動作保留原定義（改由私有共享區提供），你的資料不動。</p>':'')
+  +'<div style="display:flex;gap:8px;margin-top:12px">'
+  +'<button type="button" class="btn small primary" data-lc-run>備份並開始整理</button>'
+  +'<button type="button" class="btn small" data-lc-close>稍後再說</button></div>');
+ dlg.body.querySelector('[data-lc-close]').onclick=()=>dlg.close();
+ return await new Promise(resolve=>{
+  dlg.body.querySelector('[data-lc-run]').onclick=async()=>{
+   dlg.close();
+   try{resolve(await lcExecuteMemberMigration(plan,mappings,active,uid));}
+   catch(e){status('舊動作整理未完成：'+errorText(e));window.StrengthApp?.notifySyncError?.(e.message);resolve(null);}
+  };
+ });
+}
+async function lcExecuteMemberMigration(plan,mappings,active,uid){
+ writing=true;roleUI();
+ try{
+  // Read authoritative server state; local maps may lag pending listeners.
+  const [recordSnap,personalSnap,settingsSnap]=await Promise.all([
+   serverDocs(sdk.collection(sdk.db,'users',uid,'records')),
+   serverDocs(sdk.collection(sdk.db,'users',uid,'personalExercises')),
+   serverDocs(sdk.collection(sdk.db,'users',uid,'settings'))]);
+  if(!active())throw Error('帳號已變更');
+  const state={
+   records:new Map(recordSnap.docs.map(d=>[d.id,Array.isArray(d.data()?.history)?d.data().history:[]])),
+   personal:new Map(personalSnap.docs.map(d=>[d.id,{...d.data(),id:d.id}])),
+   galleries:new Map(settingsSnap.docs.filter(d=>d.id.startsWith(thumbnailPrefix))
+     .map(d=>[d.id.slice(thumbnailPrefix.length),normalizeGallery(d.data())])),
+   lists:normalizeLists(settingsSnap.docs.find(d=>d.id===listDocId)?.data()),
+   folderOrder:normalizeFolderOrder(settingsSnap.docs.find(d=>d.id===listDocId)?.data())};
+  const storedLists=settingsSnap.docs.find(d=>d.id===listDocId)?.data()||{};
+  // Backup first, verified by read-back; never overwrite an existing backup
+  // for the same plan (it holds the true pre-migration originals).
+  const backupRef=sdk.doc(sdk.db,'users',uid,'settings',LEGACY_BACKUP_ID);
+  const existingBackup=await serverDoc(backupRef);
+  if(!active())throw Error('帳號已變更');
+  if(!existingBackup.exists()||existingBackup.data()?.planCreatedAt!==plan.createdAt){
+   const payload={...lcBackupPayload(state,mappings,plan.version),planCreatedAt:plan.createdAt};
+   if(new TextEncoder().encode(JSON.stringify(payload)).length>950000)
+    throw Error('備份資料過大，已中止整理（原資料未變更），請聯絡管理員');
+   await sdk.setDoc(backupRef,payload);
+   const verify=await serverDoc(backupRef);
+   if(!verify.exists()||verify.data()?.planCreatedAt!==plan.createdAt)
+    throw Error('備份寫入未確認，已中止整理（原資料未變更）');
+  }
+  const {writes,report}=lcComputeMigration(state,mappings);
+  const ops=[];
+  for(const [id,v] of Object.entries(writes.records))
+   ops.push(['records',id,v]);
+  for(const [id,v] of Object.entries(writes.personal))
+   ops.push(['personalExercises',id,v]);
+  for(const [id,v] of Object.entries(writes.galleries))
+   ops.push(['settings',thumbnailPrefix+id,v]);
+  for(let i=0;i<ops.length;i+=150){
+   if(!active())throw Error('帳號已變更，整理中斷；備份保留，可重新執行續完');
+   const batch=sdk.writeBatch(sdk.db);
+   for(const [collection,id,v] of ops.slice(i,i+150)){
+    const ref=sdk.doc(sdk.db,'users',uid,collection,id);
+    if(v===null)batch.delete(ref);else batch.set(ref,v);
+   }
+   await batch.commit();
+   status('舊動作整理中：'+Math.min(ops.length,i+150)+'／'+ops.length+' 筆');
+  }
+  if(writes.lists){
+   if(!active())throw Error('帳號已變更，整理中斷；備份保留，可重新執行續完');
+   await sdk.setDoc(sdk.doc(sdk.db,'users',uid,'settings',listDocId),
+    {...storedLists,lists:writes.lists,folderOrder:state.folderOrder});
+  }
+  const doneStatus={state:'done',planCreatedAt:plan.createdAt,
+   completedAt:new Date().toISOString(),report,backupDoc:LEGACY_BACKUP_ID};
+  await sdk.setDoc(sdk.doc(sdk.db,'memberMigrations',LEGACY_STATUS_ID),doneStatus);
+  legacyPlanState={plan,status:doneStatus};
+  status('舊動作整理完成：遷移 '+report.migrated.length+' 個動作、'
+   +report.recordEntries+' 筆紀錄（去重 '+report.deduped+' 筆），備份已保留');
+  refresh(true);window.StrengthApp?.refreshLists?.();window.StrengthApp?.refreshThumbnails?.();
+  return {done:true,report};
+ }finally{writing=false;roleUI();}
+}
+
 function personalListener(){
  const uid=user.uid,g=generation,active=()=>g===generation&&user?.uid===uid;
  const receive=confirmedSnapshotMap((changes,full,first)=>{
@@ -918,7 +1310,7 @@ async function loadSession(u,{adminMode='daily',preview=null}={}){
  previewMode=ownerAccount(u)?(adminMode==='manage'?null:preview||'member'):null;
  if(previewMode==='guest')u=null;
  memberVip=false;quotaBase=null;localReady=false;localData=null;ownerLegacySeparated=false;
- stopListeners();releaseSerial++;releaseTokens={};publishedChanges.clear();publicCopy=null;copyReady=false;overlayMode=false;overlayBase=new Map();memberShared=new Map();confirmedSettings=null;migrationBlocked=false;missingAdminIds=new Set();thumbnailOverrides.clear();exerciseLists=[];folderOrder=[];thumbnailReady=false;thumbnailError='';user=u;isAdmin=ownerAccount(u);
+ stopListeners();releaseSerial++;releaseTokens={};publishedChanges.clear();publicCopy=null;copyReady=false;overlayMode=false;overlayBase=new Map();memberShared=new Map();legacyPlanState=null;confirmedSettings=null;migrationBlocked=false;missingAdminIds=new Set();thumbnailOverrides.clear();exerciseLists=[];folderOrder=[];thumbnailReady=false;thumbnailError='';user=u;isAdmin=ownerAccount(u);
  adminDaily=isAdmin&&(adminMode==='daily'||previewMode!==null);
  catalogReady=false;publicLoaded=false;personalLoaded=false;recordsLoaded=false;guestCatalogError=false;
  shared=new Map();personal=new Map();records=new Map();recovery=new Map();
@@ -949,7 +1341,7 @@ async function loadSession(u,{adminMode='daily',preview=null}={}){
    const selected=await selectMemberStorage(u,g);if(g!==generation)return;
    if(!selected){await initializePersonalCatalog(u,g);if(g!==generation)return;
     await migrateRecords(u,g);if(g!==generation)return;}
-   personalListener();recordListener();memberSharedListener();
+   personalListener();recordListener();memberSharedListener();void legacyCleanupMemberCheck();
    status(overlayMode?'共用動作庫與私人差異正在載入…':'私人動作庫已獨立建立，正在載入…');
   }
   roleUI();refresh(true);
@@ -1807,6 +2199,8 @@ async function startCloud(loadModules=loadFirebaseModules){
   const repair=$('#cfitPublicRepair');if(repair)repair.onclick=async()=>{try{const r=await repairPublicCatalog();if(r)window.StrengthApp?.notifySyncError?.('公用庫比對完成，補齊 '+r.added+' 筆');}catch(e){status('比對未完成：'+errorText(e));window.StrengthApp?.notifySyncError?.(e.message);}};
   const muscleAuditBtn=$('#cfitMuscleAudit');if(muscleAuditBtn)muscleAuditBtn.onclick=async()=>{try{const r=await migratePublicMuscleAudit();if(r)window.StrengthApp?.notifySyncError?.('肌肉部位修正完成，更新 '+r.updated+' 筆');}catch(e){status('肌肉部位修正未完成：'+errorText(e));window.StrengthApp?.notifySyncError?.(e.message);}};
   const archived=$('#cfitOldPreviewExport');if(archived)archived.onclick=exportOldPreviews;
+  const legacyCheckBtn=$('#cfitLegacyCheck');if(legacyCheckBtn)legacyCheckBtn.onclick=async()=>{try{await legacyCleanupAdmin();}catch(e){status('檢查隱藏舊動作未完成：'+errorText(e));window.StrengthApp?.notifySyncError?.(e.message);}};
+  const legacyRunBtn=$('#cfitLegacyMigrate');if(legacyRunBtn)legacyRunBtn.onclick=async()=>{try{const r=await legacyCleanupMemberRun();if(r?.done)window.StrengthApp?.notifySyncError?.('舊動作整理完成，紀錄已保留');}catch(e){status('舊動作整理未完成：'+errorText(e));window.StrengthApp?.notifySyncError?.(e.message);}};
   const memberShareBtn=$('#cfitMemberShare');if(memberShareBtn)memberShareBtn.onclick=async()=>{try{const r=await publishMemberShared();if(r)window.StrengthApp?.notifySyncError?.('已同步 '+r.published+' 個自新增動作給指定會員');}catch(e){status('同步給會員未完成：'+errorText(e));window.StrengthApp?.notifySyncError?.(e.message);}};
   onAuthStateChanged(auth,u=>receiveUser(u,'auth-observer'),e=>{
    initialAuth=true;clearTimeout(watchdog);authPhase='failed';authProblem=loginErrorMessage(e);

@@ -7,7 +7,7 @@ rules_version = '2';
 // This repo does not contain the currently published rules. Before
 // publishing, open Firebase Console > Firestore Database > Rules, keep
 // every existing match (public catalog, users/{uid}/...), and add ONLY the
-// memberSharedExercises match below inside the same
+// memberSharedExercises and memberMigrations matches below inside the same
 // `match /databases/{database}/documents { ... }` block.
 //
 // Replace the two placeholders in the Console copy only:
@@ -35,15 +35,30 @@ service cloud.firestore {
     // admin and the one designated member. Guests and every other signed-in
     // account are denied. Only the admin can write; deletes are admin-only
     // too (the app never propagates admin deletions automatically).
+    function verifiedEmail(email) {
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.token.email == email;
+    }
     match /memberSharedExercises/{exerciseId} {
-      function verifiedEmail(email) {
-        return request.auth != null
-          && request.auth.token.email_verified == true
-          && request.auth.token.email == email;
-      }
       allow read: if verifiedEmail('ADMIN_EMAIL')
                   || verifiedEmail('MEMBER_EMAIL');
       allow write: if verifiedEmail('ADMIN_EMAIL');
+    }
+
+    // Legacy-cleanup migration plan: admin publishes, the designated
+    // member reads. The member may write ONLY her completion-status
+    // document; she can never alter the plan itself.
+    match /memberMigrations/legacy-cleanup-v1 {
+      allow read: if verifiedEmail('ADMIN_EMAIL')
+                  || verifiedEmail('MEMBER_EMAIL');
+      allow write: if verifiedEmail('ADMIN_EMAIL');
+    }
+    match /memberMigrations/legacy-cleanup-v1-status {
+      allow read: if verifiedEmail('ADMIN_EMAIL')
+                  || verifiedEmail('MEMBER_EMAIL');
+      allow write: if verifiedEmail('ADMIN_EMAIL')
+                   || verifiedEmail('MEMBER_EMAIL');
     }
   }
 }
