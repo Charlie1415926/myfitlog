@@ -1,4 +1,4 @@
-// Mock tests for the admin A-class duplicate migration (13 fixed mappings)
+// Mock tests for the admin A-class duplicate migration (16 fixed mappings)
 // pure logic in cloud-sync-fedb-v1.js. Extracts the shipped helpers; no
 // Firebase, DOM, records or settings are touched.
 const fs = require('fs');
@@ -15,14 +15,14 @@ function extract(startMarker, endMarker) {
 const code = [
   extract('function stable(v){', 'function normalizeDefinition('),
   extract('function lcHistoryKey(', '// ---- stage A:'),
-  extract('const ADM_DUP13_VERSION', 'async function admReadState('),
+  extract('const ADM_DUP16_VERSION', 'async function admReadState('),
 ].join('\n').replace(/^const ADM_/gm, 'var ADM_');
 const copy = x => JSON.parse(JSON.stringify(x));
 eval(code);
 
-assert.strictEqual(ADM_DUP13_MAPPINGS.length, 13);
+assert.strictEqual(ADM_DUP16_MAPPINGS.length, 16);
 const staticRows = new Map();
-for (const m of ADM_DUP13_MAPPINGS) {
+for (const m of ADM_DUP16_MAPPINGS) {
   staticRows.set(m.fromId, { id: m.fromId, name: m.fromName, description: '我的說明 ' + m.fromId, videoUrl: 'https://video/' + m.fromId });
   staticRows.set(m.toId, { id: m.toId, name: m.toName, description: 'public text', videoUrl: '', externalSource: { provider: 'Free Exercise DB', id: m.toId.slice(5) } });
 }
@@ -37,7 +37,7 @@ state.records.set('fedb-Pushups', [
   { date: '2026-12-01', content: '15下' },
   { date: '2026-12-03', content: '25下' }]);
 state.lists = [{ id: 'l1', name: '推', icon: 'arm', exerciseIds: ['excel-80', 'fedb-Pushups'] }];
-let out = admComputeMigration(state, ADM_DUP13_MAPPINGS, staticRows);
+let out = admComputeMigration(state, ADM_DUP16_MAPPINGS, staticRows);
 const hist = out.writes.records['fedb-Pushups'].history;
 assert.deepStrictEqual(hist.map(x => x.date), ['2026-12-01', '2026-12-02', '2026-12-03']);
 assert.strictEqual(hist[1].note, '握把');
@@ -51,7 +51,7 @@ assert.strictEqual(row80.deduped, 1);
 //    public name/externalSource preserved, source personal copy removed.
 state = emptyState();
 state.personal.set('excel-16', { id: 'excel-16', name: '反向捲腹', description: '我打的內容', videoUrl: 'https://v/1' });
-out = admComputeMigration(state, ADM_DUP13_MAPPINGS, staticRows);
+out = admComputeMigration(state, ADM_DUP16_MAPPINGS, staticRows);
 const ov = out.writes.personal['fedb-Reverse_Crunch'];
 assert.strictEqual(ov.description, '我打的內容');
 assert.strictEqual(ov.videoUrl, 'https://v/1');
@@ -66,7 +66,7 @@ assert.strictEqual(out.writes.personal['fedb-Battling_Ropes'].description, '我�
 state = emptyState();
 state.personal.set('excel-16', { id: 'excel-16', description: '舊說明', videoUrl: '' });
 state.personal.set('fedb-Reverse_Crunch', { id: 'fedb-Reverse_Crunch', description: '已改的公用版', videoUrl: '' });
-out = admComputeMigration(state, ADM_DUP13_MAPPINGS, staticRows);
+out = admComputeMigration(state, ADM_DUP16_MAPPINGS, staticRows);
 assert.strictEqual(out.writes.personal['fedb-Reverse_Crunch'], undefined);
 assert.strictEqual(out.writes.personal['excel-16'], undefined);
 assert(out.report.conflicts.some(c => c.id === 'excel-16' && c.reason === 'personal-override-kept-target'));
@@ -76,7 +76,7 @@ state = emptyState();
 state.galleries.set('excel-36', { images: [{ id: 'a', url: 'https://x/a.webp' }], cover: 'personal:a', hiddenSystem: [] });
 state.galleries.set('excel-80', { images: [{ id: 'b', url: 'https://x/b.webp' }], cover: 'personal:b', hiddenSystem: [] });
 state.galleries.set('fedb-Pushups', { images: [{ id: 'c', url: 'https://x/c.webp' }], cover: 'personal:c', hiddenSystem: [] });
-out = admComputeMigration(state, ADM_DUP13_MAPPINGS, staticRows);
+out = admComputeMigration(state, ADM_DUP16_MAPPINGS, staticRows);
 assert.strictEqual(out.writes.galleries['fedb-Battling_Ropes'].cover, 'personal:a');
 assert.strictEqual(out.writes.galleries['excel-36'], null);
 assert.strictEqual(out.writes.galleries['fedb-Pushups'], undefined);
@@ -86,7 +86,7 @@ assert(out.report.conflicts.some(c => c.reason === 'gallery-conflict-kept-target
 // 5. Hidden marker not carried; static text still preserved.
 state = emptyState();
 state.personal.set('excel-6', { id: 'excel-6', _cfitHidden: true });
-out = admComputeMigration(state, ADM_DUP13_MAPPINGS, staticRows);
+out = admComputeMigration(state, ADM_DUP16_MAPPINGS, staticRows);
 assert.strictEqual(out.writes.personal['excel-6'], null);
 assert.strictEqual(out.writes.personal['fedb-Decline_Reverse_Crunch'].description, '我的說明 excel-6');
 assert.strictEqual(out.writes.personal['fedb-Decline_Reverse_Crunch']._cfitHidden, undefined);
@@ -97,13 +97,13 @@ state = emptyState();
 state.records.set('excel-80', [{ date: '2026-12-01', content: '15下' }]);
 state.galleries.set('excel-80', { images: [{ id: 'b', url: 'https://x/b.webp' }], cover: 'personal:b', hiddenSystem: [] });
 state.lists = [{ id: 'l1', name: '推', icon: 'arm', exerciseIds: ['excel-80'] }];
-const first = admComputeMigration(state, ADM_DUP13_MAPPINGS, staticRows);
+const first = admComputeMigration(state, ADM_DUP16_MAPPINGS, staticRows);
 const after = emptyState();
 after.records.set('fedb-Pushups', first.writes.records['fedb-Pushups'].history);
 after.galleries.set('fedb-Pushups', first.writes.galleries['fedb-Pushups']);
 for (const [id, v] of Object.entries(first.writes.personal)) if (v) after.personal.set(id, v);
 after.lists = first.writes.lists;
-const rerun = admComputeMigration(after, ADM_DUP13_MAPPINGS, staticRows);
+const rerun = admComputeMigration(after, ADM_DUP16_MAPPINGS, staticRows);
 assert.deepStrictEqual(rerun.writes.records, {});
 assert.strictEqual(rerun.writes.lists, null);
 assert.deepStrictEqual(rerun.writes.galleries, {});
@@ -117,77 +117,77 @@ assert.strictEqual(rerun.report.rows.find(r => r.fromId === 'excel-80').content,
   let writes = 0;
   await assert.rejects(
     admBackupFirst({ read: async () => null, write: async () => { writes++; throw Error('denied'); } },
-      { planVersion: ADM_DUP13_VERSION }),
+      { planVersion: ADM_DUP16_VERSION }),
     /denied/);
   await assert.rejects(
     admBackupFirst({ read: async () => null, write: async () => { writes++; } },
-      { planVersion: ADM_DUP13_VERSION }),
+      { planVersion: ADM_DUP16_VERSION }),
     /備份寫入未確認/);
   const kept = await admBackupFirst(
-    { read: async () => ({ planVersion: ADM_DUP13_VERSION }), write: async () => { writes++; } },
-    { planVersion: ADM_DUP13_VERSION });
+    { read: async () => ({ planVersion: ADM_DUP16_VERSION }), write: async () => { writes++; } },
+    { planVersion: ADM_DUP16_VERSION });
   assert.strictEqual(kept.created, false);
   await assert.rejects(
     admBackupFirst({ read: async () => null, write: async () => { writes++; } },
-      { planVersion: ADM_DUP13_VERSION, blob: 'x'.repeat(960000) }),
+      { planVersion: ADM_DUP16_VERSION, blob: 'x'.repeat(960000) }),
     /備份資料過大/);
   let stored = null;
   const made = await admBackupFirst(
     { read: async () => stored, write: async p => { stored = p; } },
-    { planVersion: ADM_DUP13_VERSION });
+    { planVersion: ADM_DUP16_VERSION });
   assert.strictEqual(made.created, true);
 
-  // 8. Already ran the 9-only version, now run 13: the 9 show 0 records /
-//    content already in place and produce no writes; only the 4 new
+  // 8. Already ran the 13 version, now run 16: the 13 show 0 records /
+//    content already in place and produce no writes; only the 3 new
 //    B-class mappings migrate.
 state = emptyState();
-for (const m of ADM_DUP13_MAPPINGS.slice(0, 9)) {
+for (const m of ADM_DUP16_MAPPINGS.slice(0, 13)) {
   state.records.set(m.toId, [{ date: '2026-12-01', content: 'old ' + m.fromId }]);
   state.personal.set(m.toId, { id: m.toId, description: '我的說明 ' + m.fromId, videoUrl: 'https://video/' + m.fromId });
 }
-for (const m of ADM_DUP13_MAPPINGS.slice(9)) {
+for (const m of ADM_DUP16_MAPPINGS.slice(13)) {
   state.records.set(m.fromId, [{ date: '2026-12-05', content: '100kgx5', note: m.fromName }]);
 }
-state.galleries.set('excel-41', { images: [{ id: 'sq', url: 'https://x/sq.webp' }], cover: 'personal:sq', hiddenSystem: [] });
-out = admComputeMigration(state, ADM_DUP13_MAPPINGS, staticRows);
-for (const r of out.report.rows.slice(0, 9)) {
+state.galleries.set('excel-56', { images: [{ id: 'sq', url: 'https://x/sq.webp' }], cover: 'personal:sq', hiddenSystem: [] });
+out = admComputeMigration(state, ADM_DUP16_MAPPINGS, staticRows);
+for (const r of out.report.rows.slice(0, 13)) {
   assert.strictEqual(r.records, 0, r.fromId);
   assert.strictEqual(r.content, 'already', r.fromId);
 }
-for (const r of out.report.rows.slice(9)) assert.strictEqual(r.records, 1, r.fromId);
-assert.strictEqual(out.report.recordEntries, 4);
+for (const r of out.report.rows.slice(13)) assert.strictEqual(r.records, 1, r.fromId);
+assert.strictEqual(out.report.recordEntries, 3);
 assert.deepStrictEqual(Object.keys(out.writes.records).sort(),
-  ['excel-41', 'excel-42', 'excel-43', 'excel-50',
-   'fedb-Barbell_Deadlift', 'fedb-Barbell_Squat', 'fedb-Dumbbell_Squat', 'fedb-Leg_Press']);
-assert.strictEqual(out.writes.records['fedb-Barbell_Squat'].history[0].note, '槓鈴深蹲');
-assert.strictEqual(out.writes.galleries['fedb-Barbell_Squat'].cover, 'personal:sq');
-assert.strictEqual(out.writes.personal['fedb-Leg_Press'].description, '我的說明 excel-50');
+  ['excel-56', 'excel-59', 'excel-62',
+   'fedb-Dumbbell_Lunges', 'fedb-Incline_Dumbbell_Curl', 'fedb-Incline_Dumbbell_Press']);
+assert.strictEqual(out.writes.records['fedb-Dumbbell_Lunges'].history[0].note, '雙手持啞鈴弓箭步行走');
+assert.strictEqual(out.writes.galleries['fedb-Dumbbell_Lunges'].cover, 'personal:sq');
+assert.strictEqual(out.writes.personal['fedb-Incline_Dumbbell_Curl'].description, '我的說明 excel-62');
 assert.strictEqual(out.writes.lists, null);
-// Rerunning the full 13 on the result is a no-op.
-const after13 = emptyState();
-for (const [id, h] of state.records) after13.records.set(id, h);
+// Rerunning the full 16 on the result is a no-op.
+const after16 = emptyState();
+for (const [id, h] of state.records) after16.records.set(id, h);
 for (const [id, v] of Object.entries(out.writes.records)) {
-  if (v) after13.records.set(id, v.history); else after13.records.delete(id);
+  if (v) after16.records.set(id, v.history); else after16.records.delete(id);
 }
-for (const [id, d] of state.personal) after13.personal.set(id, d);
+for (const [id, d] of state.personal) after16.personal.set(id, d);
 for (const [id, v] of Object.entries(out.writes.personal)) {
-  if (v) after13.personal.set(id, v); else after13.personal.delete(id);
+  if (v) after16.personal.set(id, v); else after16.personal.delete(id);
 }
-after13.galleries.set('fedb-Barbell_Squat', out.writes.galleries['fedb-Barbell_Squat']);
-const rerun13 = admComputeMigration(after13, ADM_DUP13_MAPPINGS, staticRows);
-assert.deepStrictEqual(rerun13.writes.records, {});
-assert.deepStrictEqual(rerun13.writes.personal, {});
-assert.deepStrictEqual(rerun13.writes.galleries, {});
-assert.strictEqual(rerun13.report.recordEntries, 0);
+after16.galleries.set('fedb-Dumbbell_Lunges', out.writes.galleries['fedb-Dumbbell_Lunges']);
+const rerun16 = admComputeMigration(after16, ADM_DUP16_MAPPINGS, staticRows);
+assert.deepStrictEqual(rerun16.writes.records, {});
+assert.deepStrictEqual(rerun16.writes.personal, {});
+assert.deepStrictEqual(rerun16.writes.galleries, {});
+assert.strictEqual(rerun16.report.recordEntries, 0);
 
-// 9. Backup payload captures both sides for all 13 mappings.
+// 9. Backup payload captures both sides for all 16 mappings.
   state = emptyState();
   state.records.set('excel-80', [{ date: '2026-12-01', content: '15下' }]);
   state.personal.set('excel-80', { id: 'excel-80', description: 'd' });
-  const backup = lcBackupPayload(state, ADM_DUP13_MAPPINGS, ADM_DUP13_VERSION);
-  assert.strictEqual(backup.planVersion, 'admin-dup13-v1');
+  const backup = lcBackupPayload(state, ADM_DUP16_MAPPINGS, ADM_DUP16_VERSION);
+  assert.strictEqual(backup.planVersion, 'admin-dup16-v1');
   assert.strictEqual(backup.records['excel-80'].history.length, 1);
   assert.strictEqual(backup.personal['excel-80'].description, 'd');
 
-  console.log('admin-dup13 tests PASS');
+  console.log('admin-dup16 tests PASS');
 })().catch(e => { console.error(e); process.exit(1); });
