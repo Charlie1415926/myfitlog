@@ -9,7 +9,7 @@
 const $ = q => document.querySelector(q);
 const cfg = window.FIREBASE_CONFIG || {};
 // Versioned URLs are changed only when the public snapshot is refreshed.
-const publicCatalogFiles = ["assets/public-catalog-cf622d06526fe1c5-1.json", "assets/public-catalog-5cbf0065ae7ed615-2.json", "assets/public-catalog-5cbf0065ae7ed615-3.json", "assets/public-catalog-bf346a7c0a0b6acd-4.json", "assets/public-catalog-5cbf0065ae7ed615-5.json", "assets/public-catalog-5cbf0065ae7ed615-6.json", "assets/public-catalog-338beaecf48ba3fe-1.json", "assets/public-catalog-4b2543a3eede22e4-1.json"];
+const publicCatalogFiles = ["assets/public-catalog-59ab9f7ec25104a9-1.json", "assets/public-catalog-709ca57b7b693c9d-2.json", "assets/public-catalog-43fd3aef871ca950-3.json", "assets/public-catalog-abf3dda49117f210-4.json", "assets/public-catalog-461a5ea25bf19710-5.json", "assets/public-catalog-0523927c4159658f-6.json", "assets/public-catalog-a8991dc93501d1ca-7.json", "assets/public-catalog-10a044472686893e-8.json"];
 let publicCatalogRequest,overlayManifestRequest,overlayBaseRequest;
 // Only versioned PUBLIC assets are cached here. No private snapshot is persisted.
 const publicShardRequests=new Map();
@@ -118,7 +118,7 @@ function ownerCatalog(){
 const writesPublic=id=>canManagePublic()&&id!=null&&ownerPublicBase().has(id);
 function currentPrivateBase(){return ownerWorkspace()?ownerPrivateBase():overlayBase;}
 function hasOwnerPrivate(id){return ownerWorkspace()&&merged(personal,pendingPersonal).has(id);}
-function displayedDefinition(id,e){return e&&(ownerWorkspace()&&!hasOwnerPrivate(id)||canManagePublic()&&writesPublic(id)?publicExerciseMuscleCorrection(id,e):e);}
+function displayedDefinition(id,e){return e;}
 
 const localScope=()=>previewMode?'preview:'+authenticatedUser.uid+':'+previewMode:'guest';
 const localKey=()=> 'cfitlog-local-v1:'+localScope();
@@ -475,6 +475,7 @@ function roleUI(){
  if(switcher)switcher.hidden=!ownerAccount(authenticatedUser);
  if(select){select.value=mode;select.disabled=modeSwitching||repairingPublic;}
  const audit=$('#cfitPublicRepair');if(audit){audit.hidden=!canManagePublic();audit.disabled=repairingPublic||!isReady();}
+ const muscleAudit=$('#cfitMuscleAudit');if(muscleAudit){muscleAudit.hidden=!canManagePublic();muscleAudit.disabled=repairingPublic||!isReady();}
  const separate=$('#cfitSeparateCatalog');if(separate){separate.hidden=!ownerWorkspace()||ownerLegacySeparated||canManagePublic();separate.disabled=repairingPublic||!isReady();}
  const archived=$('#cfitOldPreviewExport');if(archived)archived.hidden=canManagePublic()||!ownerAccount(authenticatedUser)||!oldPreviewData().length;
  const role=$('#cfitAccountRole');if(role)role.textContent=label+(previewMode==='guest'?startupT('（本機測試）',' (local preview)'):previewMode?startupT('（共用個人雲端）',' (shared personal cloud)'):'');
@@ -482,19 +483,10 @@ function roleUI(){
 }
 function merged(base,pending){const out=new Map(base);for(const [id,v] of pending){if(v===null)out.delete(id);else out.set(id,v);}return out;}
 function effectiveRecord(id){if(pendingRecords.has(id))return copy(pendingRecords.get(id)||[]);return copy(records.get(id)||[]);}
-// Present corrected HYROX Wall Balls tags for the legacy public item only.
-function publicExerciseMuscleCorrection(id,e){
- if(id==='fedb-One-Arm_Dumbbell_Row'&&e?.externalSource?.provider==='Free Exercise DB'&&e.primaryMuscles?.length===1&&e.primaryMuscles[0]==='traps'&&e.secondaryMuscles?.includes('lats'))return {...e,primary:'斜方肌、背闊肌',primaryMuscles:['traps','lats'],secondary:'肱二頭肌、三角肌／肩部',secondaryMuscles:['biceps','shoulders']};
- if(id==='excel-22'&&e?.name==='哈克深蹲')return {...e,name:'反向哈克深蹲'};
- if(id==='custom-mx2p1qq6-7gxyb4'&&e?.name==='坐姿獨立划船機')return {...e,name:'胸托式坐姿划船機',description:typeof e.description==='string'?e.description.replace(/^Iso-Lateral Seated Row(?=\n|$)/,'Chest-Supported Seated Machine Row (Neutral Grip)'):e.description};
- if(id!=='excel-7'||!e||e.name!=='丟藥球'||!String(e.primary||'').includes('核心旋轉'))return e;
- return {...e,primary:'股四頭肌、臀大肌、三角肌前束',secondary:'肱三頭肌、核心穩定',
-   primaryMuscles:['quads','glutes','shoulders'],secondaryMuscles:['triceps','abs']};
-}
 function refresh(force=false){
  const source=!user?(localReady?localCatalog():dbCatalog(shared)):
    (isAdmin?(catalogReady?ownerCatalog():recovery):effectivePersonalCatalog());
- const items=[...source].map(([id,e])=>({...copy(!user&&!Object.hasOwn(localData?.definitions||{},id)?publicExerciseMuscleCorrection(id,e):isAdmin?displayedDefinition(id,e):e),id,history:user&&recordsLoaded?effectiveRecord(id):!user&&localReady?copy(localData.records[id]||[]):[]}));
+ const items=[...source].map(([id,e])=>({...copy(isAdmin?displayedDefinition(id,e):e),id,history:user&&recordsLoaded?effectiveRecord(id):!user&&localReady?copy(localData.records[id]||[]):[]}));
  const context=JSON.stringify([generation,isReady(),isAdmin,accountMode(),canManagePublic()]);
  const signature=JSON.stringify([context,items]);
  if(!force&&signature===lastPresented){perf.duplicateRendersSkipped++;return;}
@@ -811,7 +803,7 @@ async function editPublicExercise(before,edited){
   const ref=sdk.doc(sdk.db,'catalog','exercises','items',id),doc=await tx.get(ref);
   check();
   const old={...doc.data(),id};
-  if(!doc.exists()||!dbExercise(id,old)||!sameDefinition(before,publicExerciseMuscleCorrection(id,old)))throw Error('公用動作已更新，請重新開啟');
+  if(!doc.exists()||!dbExercise(id,old)||!sameDefinition(before,old))throw Error('公用動作已更新，請重新開啟');
   const next=withoutHistory(old);
   for(const k of ['name','equipments','primary','secondary','primaryManual','secondaryManual','description','primaryMuscles','secondaryMuscles','videoUrl'])if(edited[k]!==undefined)next[k]=copy(edited[k]);
   if(!next.name?.trim())throw Error('請填寫動作名稱');
@@ -1140,7 +1132,7 @@ async function separateOwnerCatalog(){
     const id=ids[i],existing=docs[i];
     // Existing private override or hidden marker is authoritative.
     if(existing.exists()){rows.push([id,{...existing.data(),id}]);continue;}
-    const value=publicExerciseMuscleCorrection(id,legacy.get(id));tx.set(refs[i],value);rows.push([id,value]);n++;
+    const value=legacy.get(id);tx.set(refs[i],value);rows.push([id,value]);n++;
    }
    tx.set(marker,{done:true,source:'legacy-non-db-private-copy',count:ids.length,createdAt:new Date().toISOString()});
    return {added:n,rows};
@@ -1180,6 +1172,92 @@ async function repairPublicCatalog(){
   if(after.missing.length)throw Error('仍有 '+after.missing.length+' 筆缺少，請重新核對');
   status('比對完成：GitHub '+after.github+'｜Firebase '+after.cloud+'｜補齊 '+added+'｜缺少 0｜雲端獨有 '+after.cloudOnly.length+'｜定義差異 '+after.definitionDifferences.length+'（保留原值）');
   return {before,after,added};
+ }finally{repairingPublic=false;writing=false;roleUI();}
+}
+// One-time, versioned muscle-audit migration (2026-12-24): static GitHub
+// catalog is the source of truth for muscle fields only. Other cloud fields
+// (images, video, description, history, ...) are preserved; no documents are
+// added or deleted. Idempotent and safe to retry after a partial failure.
+const MUSCLE_AUDIT_VERSION='2026-12-24-muscle-audit-v1';
+function muscleAuditPatch(staticRow,cloudRow){
+ if(!staticRow||!cloudRow)return null;
+ const fields=['primaryMuscles','secondaryMuscles','primary','secondary','detail'];
+ if(Object.hasOwn(staticRow,'primaryManual'))fields.push('primaryManual');
+ if(Object.hasOwn(staticRow,'secondaryManual'))fields.push('secondaryManual');
+ if(!String(staticRow.id).startsWith('fedb-'))fields.push('large');
+ const patch={};
+ for(const k of fields)if(!structurallySame(staticRow[k],cloudRow[k]))patch[k]=copy(staticRow[k]);
+ // Legacy renames formerly applied as display overrides; write them back once.
+ if(staticRow.id==='excel-22'&&cloudRow.name==='哈克深蹲')patch.name=staticRow.name;
+ if(staticRow.id==='custom-mx2p1qq6-7gxyb4'&&cloudRow.name==='坐姿獨立划船機'){
+  patch.name=staticRow.name;
+  if(typeof cloudRow.description==='string'&&cloudRow.description.startsWith('Iso-Lateral Seated Row'))
+   patch.description=cloudRow.description.replace(/^Iso-Lateral Seated Row(?=\n|$)/,'Chest-Supported Seated Machine Row (Neutral Grip)');
+ }
+ return Object.keys(patch).length?patch:null;
+}
+async function migratePublicMuscleAudit(){
+ if(!canManagePublic()||!isReady()||repairingPublic||writing||pendingShared.size||pendingPersonal.size||pendingRecords.size)throw Error('請進入管理公用動作庫並等待同步完成');
+ const g=generation,uid=user.uid,active=()=>g===generation&&user?.uid===uid&&canManagePublic();
+ repairingPublic=true;writing=true;roleUI();
+ try{
+  const staticRows=await getOverlayBase(),published=await getPublishedCatalog();
+  if(!active()||staticRows.size!==published.size||[...staticRows].some(([id,e])=>!structurallySame(e,published.get(id))))throw Error('GitHub 公用版本不一致，已停止');
+  const metaRef=sdk.doc(sdk.db,'catalog','exercises'),meta=await serverDoc(metaRef);
+  if(!active())throw Error('帳號已變更');
+  if(!meta.exists()||meta.data()?.initialized!==true)throw Error('公用動作庫尚未初始化');
+  const already=meta.data()?.muscleAuditVersion===MUSCLE_AUDIT_VERSION;
+  const readCloud=async()=>{
+   const snap=await serverDocs(sdk.collection(sdk.db,'catalog','exercises','items'));
+   return new Map(snap.docs.map(d=>[d.id,{...d.data(),id:d.id}]));
+  };
+  const cloud=await readCloud();
+  if(!active())throw Error('帳號已變更');
+  const missing=[...staticRows.keys()].filter(id=>!cloud.has(id));
+  const cloudOnly=[...cloud.keys()].filter(id=>!staticRows.has(id));
+  const planned=[...staticRows].filter(([id,row])=>cloud.has(id)&&muscleAuditPatch(row,cloud.get(id))).map(([id])=>id);
+  if(!planned.length){
+   if(!already)await sdk.runTransaction(sdk.db,async tx=>{
+    const doc=await tx.get(metaRef);if(!active())throw Error('帳號已變更');
+    if(doc.data()?.muscleAuditVersion!==MUSCLE_AUDIT_VERSION)
+     tx.set(metaRef,{muscleAuditVersion:MUSCLE_AUDIT_VERSION,muscleAuditUpdatedAt:new Date().toISOString()},{merge:true});
+   });
+   status('肌肉部位修正已是最新：雲端 '+cloud.size+' 筆無差異'+(missing.length?'｜缺少 '+missing.length+' 筆（未自動補）':'')+(cloudOnly.length?'｜雲端獨有 '+cloudOnly.length+' 筆（保留）':''));
+   return {updated:0,missing:missing.length,cloudOnly:cloudOnly.length,already:true};
+  }
+  if(!confirm('將靜態 catalog 的肌肉部位修正套用到 Firestore 公用庫？\n待更新 '+planned.length+' 筆（僅 primaryMuscles／secondaryMuscles／primary／secondary／detail 等肌肉欄位），保留圖片、影片、說明與其他欄位；不新增、不刪除文件。'+(missing.length?'\n雲端缺少 '+missing.length+' 筆，不會自動補齊。':'')+(cloudOnly.length?'\n雲端獨有 '+cloudOnly.length+' 筆，保留不動。':'')+(already?'\n此版本先前已套用過，重新套用會覆寫雲端肌肉欄位的手動修改。':'')+'\n確定執行？'))return null;
+  const updatedIds=[];
+  for(let i=0;i<planned.length;i+=35){
+   if(!active())throw Error('帳號已變更，已更新 '+updatedIds.length+' 筆，可重新執行續完');
+   const part=planned.slice(i,i+35),refs=part.map(id=>sdk.doc(sdk.db,'catalog','exercises','items',id));
+   const done=await sdk.runTransaction(sdk.db,async tx=>{
+    const snaps=await Promise.all(refs.map(ref=>tx.get(ref)));
+    if(!active())throw Error('帳號已變更');
+    const ids=[];
+    snaps.forEach((snap,j)=>{
+     if(!snap.exists())return;
+     const patch=muscleAuditPatch(staticRows.get(part[j]),{...snap.data(),id:part[j]});
+     if(patch){tx.set(refs[j],{...snap.data(),...patch});ids.push(part[j]);}
+    });
+    return ids;
+   });
+   updatedIds.push(...done);
+   status('肌肉部位修正套用中：'+updatedIds.length+'／'+planned.length+' 筆');
+  }
+  if(!active())throw Error('帳號已變更，已更新 '+updatedIds.length+' 筆，可重新執行確認');
+  const finalCloud=await readCloud();
+  if(!active())throw Error('帳號已變更');
+  const remaining=[...staticRows].filter(([id,row])=>finalCloud.has(id)&&muscleAuditPatch(row,finalCloud.get(id))).length;
+  if(remaining)throw Error('仍有 '+remaining+' 筆差異，請重新執行');
+  const fedbUpdated=updatedIds.filter(id=>id.startsWith('fedb-'));
+  await sdk.runTransaction(sdk.db,async tx=>{
+   const doc=await tx.get(metaRef);if(!active())throw Error('帳號已變更');
+   const revisions={...(doc.data()?.exerciseRevisions||{})};
+   for(const id of fedbUpdated)revisions[id]=crypto.randomUUID();
+   tx.set(metaRef,{muscleAuditVersion:MUSCLE_AUDIT_VERSION,muscleAuditUpdatedAt:new Date().toISOString(),exerciseRevisions:revisions},{merge:true});
+  });
+  status('肌肉部位修正完成：更新 '+updatedIds.length+' 筆｜缺少 '+missing.length+' 筆（未補）｜雲端獨有 '+cloudOnly.length+' 筆（保留）');
+  return {updated:updatedIds.length,missing:missing.length,cloudOnly:cloudOnly.length,already:false};
  }finally{repairingPublic=false;writing=false;roleUI();}
 }
 async function importBaseCatalog(rows,progress=()=>{}){
@@ -1471,7 +1549,7 @@ function definitionBase(id){
  return dbExercise(id,row)?row:null;
 }
 function matchesDefault(id,row,base){
- const shown=!user||ownerWorkspace()?publicExerciseMuscleCorrection(id,base):base;
+ const shown=base;
  const fields=window.StrengthApp.editableDefinition;
  return structurallySame(fields(withoutHistory(row)),fields(withoutHistory(shown)));
 }
@@ -1496,7 +1574,7 @@ async function changePersonalDefinition(before,edited=null){
   check();
  }
  const raw=currentCatalog().get(id);
- const display=!user&&!Object.hasOwn(localData.definitions,id)?publicExerciseMuscleCorrection(id,raw):isAdmin?displayedDefinition(id,raw):raw;
+ const display=isAdmin?displayedDefinition(id,raw):raw;
  if(!raw||!sameDefinition(before,display))throw Error('動作已變更，請重新開啟後再試');
  const base=definitionBase(id);
  if(!edited&&personalDefaultKind(id)!=='modified')throw Error('沒有可恢復的個人修改');
@@ -1526,7 +1604,7 @@ async function changePersonalDefinition(before,edited=null){
  refresh();
 }
 
-window.CloudTraining={get publicCopy(){return copy(publicCopy);},get copyReady(){return copyReady;},savePublicCopy,editPublicExercise,changePersonalDefinition,personalDefaultKind,setAccountMode,quotaInfo,getCustomIds:()=>customIds()||[],repairPublicCatalog,separateOwnerCatalog,get imageLimit(){return galleryLimit();},get ownerWorkspace(){return ownerWorkspace();},isPublicEdit:writesPublic,get mode(){return accountMode();},get isPreview(){return !!previewMode;},get signedIn(){return !!authenticatedUser;},get canUse(){return !!user||localReady;},get isLocal(){return !user;},previewLegacyMigration,applyLegacyMigration,rollbackLegacyMigration,previewOverlayCleanup,applyOverlayCleanup,get adminDailyMode(){return !!user&&isAdmin&&adminDaily;},get storageMode(){return !user?'guest':isAdmin?(adminDaily?'admin-daily':'admin-manage'):overlayMode?'overlay-v3':'snapshot-v2';},getPerformanceStats:metrics,get thumbnailError(){return thumbnailError;},get thumbnailReady(){return (!!user||localReady)&&thumbnailReady;},getGallery:id=>(user||localReady)?copy(thumbnailOverrides.get(id)||emptyGallery()):emptyGallery(),mutateGallery,getLists:()=>user||localReady?copy(visibleLists()):[],mutateLists,get listsReady(){return (!!user||localReady)&&thumbnailReady;},importBaseCatalog,onLocalSave,flushNow:flush,syncExerciseFromPublic,inspectPublicRestore,restorePersonalFromPublic,
+window.CloudTraining={get publicCopy(){return copy(publicCopy);},get copyReady(){return copyReady;},savePublicCopy,editPublicExercise,changePersonalDefinition,personalDefaultKind,setAccountMode,quotaInfo,getCustomIds:()=>customIds()||[],repairPublicCatalog,migratePublicMuscleAudit,separateOwnerCatalog,get imageLimit(){return galleryLimit();},get ownerWorkspace(){return ownerWorkspace();},isPublicEdit:writesPublic,get mode(){return accountMode();},get isPreview(){return !!previewMode;},get signedIn(){return !!authenticatedUser;},get canUse(){return !!user||localReady;},get isLocal(){return !user;},previewLegacyMigration,applyLegacyMigration,rollbackLegacyMigration,previewOverlayCleanup,applyOverlayCleanup,get adminDailyMode(){return !!user&&isAdmin&&adminDaily;},get storageMode(){return !user?'guest':isAdmin?(adminDaily?'admin-daily':'admin-manage'):overlayMode?'overlay-v3':'snapshot-v2';},getPerformanceStats:metrics,get thumbnailError(){return thumbnailError;},get thumbnailReady(){return (!!user||localReady)&&thumbnailReady;},getGallery:id=>(user||localReady)?copy(thumbnailOverrides.get(id)||emptyGallery()):emptyGallery(),mutateGallery,getLists:()=>user||localReady?copy(visibleLists()):[],mutateLists,get listsReady(){return (!!user||localReady)&&thumbnailReady;},importBaseCatalog,onLocalSave,flushNow:flush,syncExerciseFromPublic,inspectPublicRestore,restorePersonalFromPublic,
  get hasUser(){return !!user;},get isAdmin(){return canManagePublic();},get configured(){return configured;},get favoriteScope(){return canManagePublic()?'public-admin':user?.uid||(localReady?localScope():null);},
  get ready(){return isReady();},get recovery(){return Boolean(user&&isAdmin&&!catalogReady&&recovery.size);}
 };
@@ -1634,6 +1712,7 @@ async function startCloud(loadModules=loadFirebaseModules){
   const select=$('#cfitModeSelect');if(select)select.onchange=async()=>{try{await setAccountMode(select.value);}catch(e){status(e.message);window.StrengthApp?.notifySyncError?.(e.message);roleUI();}};
   const separate=$('#cfitSeparateCatalog');if(separate)separate.onclick=async()=>{try{const r=await separateOwnerCatalog();if(r)window.StrengthApp?.notifySyncError?.('已歸入私人動作 '+r.total+' 筆');}catch(e){status('分類未完成：'+errorText(e));window.StrengthApp?.notifySyncError?.(e.message);}};
   const repair=$('#cfitPublicRepair');if(repair)repair.onclick=async()=>{try{const r=await repairPublicCatalog();if(r)window.StrengthApp?.notifySyncError?.('公用庫比對完成，補齊 '+r.added+' 筆');}catch(e){status('比對未完成：'+errorText(e));window.StrengthApp?.notifySyncError?.(e.message);}};
+  const muscleAuditBtn=$('#cfitMuscleAudit');if(muscleAuditBtn)muscleAuditBtn.onclick=async()=>{try{const r=await migratePublicMuscleAudit();if(r)window.StrengthApp?.notifySyncError?.('肌肉部位修正完成，更新 '+r.updated+' 筆');}catch(e){status('肌肉部位修正未完成：'+errorText(e));window.StrengthApp?.notifySyncError?.(e.message);}};
   const archived=$('#cfitOldPreviewExport');if(archived)archived.onclick=exportOldPreviews;
   onAuthStateChanged(auth,u=>receiveUser(u,'auth-observer'),e=>{
    initialAuth=true;clearTimeout(watchdog);authPhase='failed';authProblem=loginErrorMessage(e);
