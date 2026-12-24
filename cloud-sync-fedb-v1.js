@@ -9,7 +9,7 @@
 const $ = q => document.querySelector(q);
 const cfg = window.FIREBASE_CONFIG || {};
 // Versioned URLs are changed only when the public snapshot is refreshed.
-const publicCatalogFiles = ["assets/public-catalog-5c8fa86ee94b9caf-1.json", "assets/public-catalog-5cbf0065ae7ed615-2.json", "assets/public-catalog-5cbf0065ae7ed615-3.json", "assets/public-catalog-5cbf0065ae7ed615-4.json", "assets/public-catalog-5cbf0065ae7ed615-5.json", "assets/public-catalog-5cbf0065ae7ed615-6.json", "assets/public-catalog-338beaecf48ba3fe-1.json", "assets/public-catalog-4b2543a3eede22e4-1.json"];
+const publicCatalogFiles = ["assets/public-catalog-5c8fa86ee94b9caf-1.json", "assets/public-catalog-5cbf0065ae7ed615-2.json", "assets/public-catalog-5cbf0065ae7ed615-3.json", "assets/public-catalog-bf346a7c0a0b6acd-4.json", "assets/public-catalog-5cbf0065ae7ed615-5.json", "assets/public-catalog-5cbf0065ae7ed615-6.json", "assets/public-catalog-338beaecf48ba3fe-1.json", "assets/public-catalog-4b2543a3eede22e4-1.json"];
 let publicCatalogRequest,overlayManifestRequest,overlayBaseRequest;
 // Only versioned PUBLIC assets are cached here. No private snapshot is persisted.
 const publicShardRequests=new Map();
@@ -488,6 +488,7 @@ function merged(base,pending){const out=new Map(base);for(const [id,v] of pendin
 function effectiveRecord(id){if(pendingRecords.has(id))return copy(pendingRecords.get(id)||[]);return copy(records.get(id)||[]);}
 // Present corrected HYROX Wall Balls tags for the legacy public item only.
 function publicExerciseMuscleCorrection(id,e){
+ if(id==='fedb-One-Arm_Dumbbell_Row'&&e?.externalSource?.provider==='Free Exercise DB'&&e.primaryMuscles?.length===1&&e.primaryMuscles[0]==='traps'&&e.secondaryMuscles?.includes('lats'))return {...e,primary:'斜方肌、背闊肌',primaryMuscles:['traps','lats'],secondary:'肱二頭肌、三角肌／肩部',secondaryMuscles:['biceps','shoulders']};
  if(id==='excel-22'&&e?.name==='哈克深蹲')return {...e,name:'反向哈克深蹲'};
  if(id!=='excel-7'||!e||e.name!=='丟藥球'||!String(e.primary||'').includes('核心旋轉'))return e;
  return {...e,primary:'股四頭肌、臀大肌、三角肌前束',secondary:'肱三頭肌、核心穩定',
