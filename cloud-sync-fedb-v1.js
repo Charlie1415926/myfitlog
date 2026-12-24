@@ -506,6 +506,7 @@ function roleUI(){
  const separate=$('#cfitSeparateCatalog');if(separate){separate.hidden=!ownerWorkspace()||ownerLegacySeparated||canManagePublic();separate.disabled=repairingPublic||!isReady();}
  const memberShare=$('#cfitMemberShare');if(memberShare){memberShare.hidden=!ownerWorkspace()||canManagePublic();memberShare.disabled=repairingPublic||writing||!isReady();}
  const legacyCheck=$('#cfitLegacyCheck');if(legacyCheck){legacyCheck.hidden=!ownerWorkspace()||canManagePublic();legacyCheck.disabled=repairingPublic||writing||!isReady();}
+ const admDup=$('#cfitAdminDupMigrate');if(admDup){admDup.hidden=!ownerWorkspace()||canManagePublic();admDup.disabled=repairingPublic||writing||!isReady();}
  const legacyRun=$('#cfitLegacyMigrate');if(legacyRun){const pending=Boolean(user&&!isAdmin&&legacyPlanState?.plan&&legacyPlanState?.status?.state!=='done');legacyRun.hidden=!pending;legacyRun.disabled=writing||!isReady();}
  const archived=$('#cfitOldPreviewExport');if(archived)archived.hidden=canManagePublic()||!ownerAccount(authenticatedUser)||!oldPreviewData().length;
  const role=$('#cfitAccountRole');if(role)role.textContent=label+(previewMode==='guest'?startupT('（本機測試）',' (local preview)'):previewMode?startupT('（共用個人雲端）',' (shared personal cloud)'):'');
@@ -1035,6 +1036,241 @@ async function lcExecuteMemberMigration(plan,mappings,active,uid){
   refresh(true);window.StrengthApp?.refreshLists?.();window.StrengthApp?.refreshThumbnails?.();
   return {done:true,report};
  }finally{writing=false;roleUI();}
+}
+
+/* Admin's own A-class duplicates -> public DB (9 fixed mappings).
+ * Records move verbatim (merge + date sort + exact dedupe only), thumbnails
+ * move unless the target already has a gallery, and the admin's own
+ * description/videoUrl are carried into a personal override of the public
+ * row (never into the public catalog or memberSharedExercises). Old
+ * definitions are NOT deleted; they become unreferenced/hidden and can go
+ * through the legacy-cleanup flow later. The member's data is untouched. */
+const ADM_DUP9_VERSION='admin-dup9-v1';
+const ADM_DUP9_BACKUP_ID='admin-dup9-v1-backup';
+const ADM_DUP9_STATUS_ID='admin-dup9-v1-status';
+const ADM_DUP9_MAPPINGS=[
+ {fromId:'excel-16',fromName:'反向捲腹',toId:'fedb-Reverse_Crunch',toName:'反向捲腹'},
+ {fromId:'excel-31',fromName:'坐姿滑輪下拉',toId:'fedb-Wide-Grip_Lat_Pulldown',toName:'寬握高位下拉'},
+ {fromId:'excel-36',fromName:'戰繩',toId:'fedb-Battling_Ropes',toName:'戰繩'},
+ {fromId:'excel-6',fromName:'下斜板反向捲腹',toId:'fedb-Decline_Reverse_Crunch',toName:'下斜反向捲腹'},
+ {fromId:'excel-60',fromName:'Cable 單手划船',toId:'fedb-Seated_One-arm_Cable_Pulley_Rows',toName:'坐姿單臂Cable滑輪划船'},
+ {fromId:'excel-61',fromName:'單手中三角啞鈴側平舉',toId:'fedb-One-Arm_Side_Laterals',toName:'單臂側向側平舉'},
+ {fromId:'excel-65',fromName:'15 度上斜啞鈴飛鳥',toId:'fedb-Incline_Dumbbell_Flyes',toName:'上斜啞鈴飛鳥'},
+ {fromId:'excel-73',fromName:'上斜椅啞鈴划船',toId:'fedb-Dumbbell_Incline_Row',toName:'啞鈴上斜划船'},
+ {fromId:'excel-80',fromName:'伏地挺身',toId:'fedb-Pushups',toName:'伏地挺身'}];
+// ---- pure helpers (unit-tested in tests/admin-dup9.cjs) ----
+function admComputeMigration(state,mappings,staticRows){
+ const records=new Map(state.records),personal=new Map(state.personal);
+ const galleries=new Map(state.galleries);
+ let lists=copy(state.lists||[]);
+ const writes={records:{},personal:{},galleries:{},lists:null};
+ const report={rows:[],recordEntries:0,deduped:0,conflicts:[]};
+ for(const m of mappings){
+  const row={fromId:m.fromId,toId:m.toId,records:0,deduped:0,
+   gallery:'none',content:'none',listReplaced:false,skipped:[]};
+  const oldHist=records.get(m.fromId)||[],newHist=records.get(m.toId)||[];
+  if(oldHist.length){
+   const mergedHist=lcMergeHistory(oldHist,newHist);
+   row.deduped=oldHist.length+newHist.length-mergedHist.length;
+   row.records=oldHist.length;
+   writes.records[m.toId]={history:mergedHist};
+   writes.records[m.fromId]=null;
+   records.set(m.toId,mergedHist);records.delete(m.fromId);
+  }else if(records.has(m.fromId)){
+   writes.records[m.fromId]=null;records.delete(m.fromId);
+  }
+  report.recordEntries+=row.records;report.deduped+=row.deduped;
+  let listChanged=false;
+  lists=lists.map(folder=>{
+   if(!folder.exerciseIds?.includes(m.fromId))return folder;
+   listChanged=true;row.listReplaced=true;
+   return {...folder,exerciseIds:[...new Set(folder.exerciseIds.map(id=>id===m.fromId?m.toId:id))]};
+  });
+  if(listChanged)writes.lists=lists;
+  const oldGallery=galleries.get(m.fromId);
+  if(oldGallery&&(oldGallery.images?.length||oldGallery.cover||oldGallery.hiddenSystem?.length)){
+   const targetGallery=galleries.get(m.toId);
+   const targetHas=targetGallery&&(targetGallery.images?.length||targetGallery.cover||targetGallery.hiddenSystem?.length);
+   if(targetHas){
+    row.gallery='conflict';row.skipped.push('gallery-conflict-kept-target');
+    report.conflicts.push({id:m.fromId,reason:'gallery-conflict-kept-target'});
+   }else{
+    writes.galleries[m.toId]=copy(oldGallery);
+    writes.galleries[m.fromId]=null;
+    galleries.set(m.toId,copy(oldGallery));galleries.delete(m.fromId);
+    row.gallery='moved';
+   }
+  }
+  // Admin's own description/video: effective source definition is his
+  // personal copy when present (and not a hidden marker), else the static
+  // legacy definition. Carried into a personal override of the public row.
+  const oldDef=personal.get(m.fromId);
+  const sourceDef=(oldDef&&oldDef._cfitHidden!==true)?oldDef:staticRows.get(m.fromId);
+  const description=typeof sourceDef?.description==='string'?sourceDef.description:'';
+  const videoUrl=typeof sourceDef?.videoUrl==='string'?sourceDef.videoUrl:'';
+  const targetDef=personal.get(m.toId);
+  if(oldDef?._cfitHidden===true){
+   writes.personal[m.fromId]=null;personal.delete(m.fromId);
+   row.skipped.push('hidden-marker-not-carried');
+  }
+  if(description||videoUrl){
+   if(targetDef&&targetDef._cfitHidden!==true){
+    if((targetDef.description||'')===description&&(targetDef.videoUrl||'')===videoUrl){
+     row.content='already';
+     if(oldDef&&oldDef._cfitHidden!==true){
+      writes.personal[m.fromId]=null;personal.delete(m.fromId);
+     }
+    }else{
+     row.content='conflict';row.skipped.push('personal-override-kept-target');
+     report.conflicts.push({id:m.fromId,reason:'personal-override-kept-target'});
+    }
+   }else{
+    const base=staticRows.get(m.toId);
+    if(!base){row.content='conflict';row.skipped.push('target-definition-missing');
+     report.conflicts.push({id:m.fromId,reason:'target-definition-missing'});}
+    else{
+     const override={...copy(base),id:m.toId,description,videoUrl};
+     delete override._cfitHidden;delete override.history;delete override.rpe;
+     writes.personal[m.toId]=override;personal.set(m.toId,override);
+     if(oldDef&&oldDef._cfitHidden!==true){
+      writes.personal[m.fromId]=null;personal.delete(m.fromId);
+     }
+     row.content='moved';
+    }
+   }
+  }else if(oldDef&&oldDef._cfitHidden!==true){
+   // Personal copy with no description/video: keep it, never discard edits.
+   row.skipped.push('personal-definition-kept-no-content');
+  }
+  report.rows.push(row);
+ }
+ return {writes,report};
+}
+// Backup first, verified by read-back; an existing backup is never
+// overwritten (it holds the true pre-migration originals). Any failure
+// throws before a single migration write happens.
+async function admBackupFirst(io,payload){
+ const existing=await io.read();
+ if(existing)return {created:false};
+ if(new TextEncoder().encode(JSON.stringify(payload)).length>950000)
+  throw Error('備份資料過大，已中止遷移（原資料未變更）');
+ await io.write(payload);
+ const verify=await io.read();
+ if(!verify||verify.planVersion!==payload.planVersion)
+  throw Error('備份寫入未確認，已中止遷移（原資料未變更）');
+ return {created:true};
+}
+async function admReadState(uid){
+ const [recordSnap,personalSnap,settingsSnap,staticRows]=await Promise.all([
+  serverDocs(sdk.collection(sdk.db,'users',uid,'records')),
+  serverDocs(sdk.collection(sdk.db,'users',uid,'personalExercises')),
+  serverDocs(sdk.collection(sdk.db,'users',uid,'settings')),
+  getPublishedCatalog()]);
+ const state={
+  records:new Map(recordSnap.docs.map(d=>[d.id,Array.isArray(d.data()?.history)?d.data().history:[]])),
+  personal:new Map(personalSnap.docs.map(d=>[d.id,{...d.data(),id:d.id}])),
+  galleries:new Map(settingsSnap.docs.filter(d=>d.id.startsWith(thumbnailPrefix))
+    .map(d=>[d.id.slice(thumbnailPrefix.length),normalizeGallery(d.data())])),
+  lists:normalizeLists(settingsSnap.docs.find(d=>d.id===listDocId)?.data()),
+  folderOrder:normalizeFolderOrder(settingsSnap.docs.find(d=>d.id===listDocId)?.data())};
+ const storedLists=settingsSnap.docs.find(d=>d.id===listDocId)?.data()||{};
+ return {state,staticRows,storedLists};
+}
+async function admExecuteDup9(active,uid){
+ writing=true;roleUI();
+ try{
+  const {state,staticRows,storedLists}=await admReadState(uid);
+  if(!active())throw Error('帳號已變更');
+  for(const m of ADM_DUP9_MAPPINGS)
+   if(!staticRows.has(m.fromId)||!staticRows.has(m.toId))
+    throw Error('對應動作不存在於 catalog：'+m.fromId+' → '+m.toId+'，已中止（原資料未變更）');
+  const backupRef=sdk.doc(sdk.db,'users',uid,'settings',ADM_DUP9_BACKUP_ID);
+  await admBackupFirst({
+   read:async()=>{const s=await serverDoc(backupRef);return s.exists()?s.data():null;},
+   write:payload=>sdk.setDoc(backupRef,payload)},
+   lcBackupPayload(state,ADM_DUP9_MAPPINGS,ADM_DUP9_VERSION));
+  if(!active())throw Error('帳號已變更，遷移中斷；備份保留，可重新執行續完');
+  const {writes,report}=admComputeMigration(state,ADM_DUP9_MAPPINGS,staticRows);
+  const ops=[];
+  for(const [id,v] of Object.entries(writes.records))ops.push(['records',id,v]);
+  for(const [id,v] of Object.entries(writes.personal))ops.push(['personalExercises',id,v]);
+  for(const [id,v] of Object.entries(writes.galleries))ops.push(['settings',thumbnailPrefix+id,v]);
+  for(let i=0;i<ops.length;i+=150){
+   if(!active())throw Error('帳號已變更，遷移中斷；備份保留，可重新執行續完');
+   const batch=sdk.writeBatch(sdk.db);
+   for(const [collection,id,v] of ops.slice(i,i+150)){
+    const ref=sdk.doc(sdk.db,'users',uid,collection,id);
+    if(v===null)batch.delete(ref);else batch.set(ref,v);
+   }
+   await batch.commit();
+   status('9 個重複自新增換公用庫中：'+Math.min(ops.length,i+150)+'／'+ops.length+' 筆');
+  }
+  if(writes.lists){
+   if(!active())throw Error('帳號已變更，遷移中斷；備份保留，可重新執行續完');
+   await sdk.setDoc(sdk.doc(sdk.db,'users',uid,'settings',listDocId),
+    {...storedLists,lists:writes.lists,folderOrder:state.folderOrder});
+  }
+  const doneStatus={state:'done',version:ADM_DUP9_VERSION,
+   completedAt:new Date().toISOString(),report,backupDoc:ADM_DUP9_BACKUP_ID};
+  await sdk.setDoc(sdk.doc(sdk.db,'users',uid,'settings',ADM_DUP9_STATUS_ID),doneStatus);
+  status('已把 9 個重複自新增換成公用庫：遷移 '+report.recordEntries
+   +' 筆紀錄（去重 '+report.deduped+' 筆），紀錄內容未修改，備份已保留');
+  refresh(true);window.StrengthApp?.refreshLists?.();window.StrengthApp?.refreshThumbnails?.();
+  return {done:true,report};
+ }finally{writing=false;roleUI();}
+}
+async function adminDup9Run(){
+ if(!ownerWorkspace()||canManagePublic()||!isReady()||repairingPublic||writing||pendingShared.size||pendingPersonal.size||pendingRecords.size)
+  throw Error('請切回日常訓練模式並等待同步完成，再執行');
+ const g=generation,uid=user.uid,active=()=>g===generation&&user?.uid===uid&&ownerWorkspace()&&!canManagePublic();
+ const {state,staticRows}=await admReadState(uid);
+ if(!active())throw Error('帳號已變更');
+ const {report}=admComputeMigration(state,ADM_DUP9_MAPPINGS,staticRows);
+ const galleryLabel={moved:'縮圖搬移',conflict:'縮圖衝突（保留公用庫的，舊的留在備份）',none:'無縮圖'};
+ const contentLabel={moved:'說明／影片搬移',already:'說明／影片已在公用庫版',conflict:'說明／影片衝突（保留公用庫版個人覆寫，舊的留在備份）',none:'無說明／影片'};
+ const lines=ADM_DUP9_MAPPINGS.map((m,i)=>{
+  const r=report.rows[i];
+  return '・'+m.fromName+' → '+m.toName+'：紀錄 '+r.records+' 筆'
+   +(r.deduped?'（與公用庫完全相同去重 '+r.deduped+' 筆）':'')
+   +'、'+galleryLabel[r.gallery]+'、'+contentLabel[r.content]
+   +(r.listReplaced?'、清單引用替換':'');
+ }).join('\n');
+ const dlg=lcDialog('把 9 個重複自新增換成公用庫',
+  '<p>以下 9 個你自新增的動作會換成公用庫版本：<strong>訓練紀錄內容一字不改</strong>'
+  +'（只改掛到公用庫動作下，與既有紀錄合併依日期排序，完全相同的才去重）；'
+  +'縮圖搬過去（公用庫已有縮圖時不覆蓋）；你自己打的說明與影片連結寫入公用庫動作的'
+  +'個人覆寫（已有個人覆寫時不覆蓋，衝突會列出）；清單引用同步替換。'
+  +'執行前先在你的帳號下寫入備份並驗證，失敗就中止、原資料不動。'
+  +'舊定義不會刪除，遷移後變成隱藏，會員那邊完全不動。</p>'
+  +'<pre style="white-space:pre-wrap;background:#f8fafc;border-radius:10px;padding:10px">'+lcEsc(lines)+'</pre>'
+  +'<div style="display:flex;gap:8px;margin-top:12px">'
+  +'<button type="button" class="btn small primary" data-adm-run>備份並開始遷移</button>'
+  +'<button type="button" class="btn small" data-adm-close>取消</button></div>');
+ dlg.body.querySelector('[data-adm-close]').onclick=()=>dlg.close();
+ return await new Promise(resolve=>{
+  dlg.body.querySelector('[data-adm-run]').onclick=async()=>{
+   dlg.close();
+   try{
+    const result=await admExecuteDup9(active,uid);
+    const done=result.report.rows.map((r,i)=>{
+     const m=ADM_DUP9_MAPPINGS[i];
+     return '・'+m.fromName+' → '+m.toName+'：紀錄 '+r.records+' 筆'
+      +(r.deduped?'（去重 '+r.deduped+'）':'')+'、'+galleryLabel[r.gallery]
+      +'、'+contentLabel[r.content]+(r.skipped.length?'、略過：'+r.skipped.join('、'):'');
+    }).join('\n');
+    const reportDlg=lcDialog('遷移完成',
+     '<pre style="white-space:pre-wrap;background:#f8fafc;border-radius:10px;padding:10px">'
+     +lcEsc(done)+'</pre>'
+     +(result.report.conflicts.length
+       ?'<p class="muted">衝突項目未覆蓋，舊資料保留在備份（settings/'+ADM_DUP9_BACKUP_ID+'），可之後手動處理。</p>'
+       :'<p class="muted">沒有衝突。備份保留在 settings/'+ADM_DUP9_BACKUP_ID+'。</p>')
+     +'<div style="display:flex;gap:8px;margin-top:12px">'
+     +'<button type="button" class="btn small primary" data-adm-close>關閉</button></div>');
+    reportDlg.body.querySelector('[data-adm-close]').onclick=()=>reportDlg.close();
+    resolve(result);
+   }catch(e){status('9 個重複自新增遷移未完成：'+errorText(e));window.StrengthApp?.notifySyncError?.(e.message);resolve(null);}
+  };
+ });
 }
 
 function personalListener(){
@@ -2199,6 +2435,7 @@ async function startCloud(loadModules=loadFirebaseModules){
   const repair=$('#cfitPublicRepair');if(repair)repair.onclick=async()=>{try{const r=await repairPublicCatalog();if(r)window.StrengthApp?.notifySyncError?.('公用庫比對完成，補齊 '+r.added+' 筆');}catch(e){status('比對未完成：'+errorText(e));window.StrengthApp?.notifySyncError?.(e.message);}};
   const muscleAuditBtn=$('#cfitMuscleAudit');if(muscleAuditBtn)muscleAuditBtn.onclick=async()=>{try{const r=await migratePublicMuscleAudit();if(r)window.StrengthApp?.notifySyncError?.('肌肉部位修正完成，更新 '+r.updated+' 筆');}catch(e){status('肌肉部位修正未完成：'+errorText(e));window.StrengthApp?.notifySyncError?.(e.message);}};
   const archived=$('#cfitOldPreviewExport');if(archived)archived.onclick=exportOldPreviews;
+  const admDupBtn=$('#cfitAdminDupMigrate');if(admDupBtn)admDupBtn.onclick=async()=>{try{await adminDup9Run();}catch(e){status('9 個重複自新增遷移未完成：'+errorText(e));window.StrengthApp?.notifySyncError?.(e.message);}};
   const legacyCheckBtn=$('#cfitLegacyCheck');if(legacyCheckBtn)legacyCheckBtn.onclick=async()=>{try{await legacyCleanupAdmin();}catch(e){status('檢查隱藏舊動作未完成：'+errorText(e));window.StrengthApp?.notifySyncError?.(e.message);}};
   const legacyRunBtn=$('#cfitLegacyMigrate');if(legacyRunBtn)legacyRunBtn.onclick=async()=>{try{const r=await legacyCleanupMemberRun();if(r?.done)window.StrengthApp?.notifySyncError?.('舊動作整理完成，紀錄已保留');}catch(e){status('舊動作整理未完成：'+errorText(e));window.StrengthApp?.notifySyncError?.(e.message);}};
   const memberShareBtn=$('#cfitMemberShare');if(memberShareBtn)memberShareBtn.onclick=async()=>{try{const r=await publishMemberShared();if(r)window.StrengthApp?.notifySyncError?.('已同步 '+r.published+' 個自新增動作給指定會員');}catch(e){status('同步給會員未完成：'+errorText(e));window.StrengthApp?.notifySyncError?.(e.message);}};
