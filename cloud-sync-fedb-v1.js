@@ -990,7 +990,62 @@ async function lcExecuteMemberMigration(plan,mappings,active,uid){
    lists:normalizeLists(settingsSnap.docs.find(d=>d.id===listDocId)?.data()),
    folderOrder:normalizeFolderOrder(settingsSnap.docs.find(d=>d.id===listDocId)?.data())};
   const storedLists=settingsSnap.docs.find(d=>d.id===listDocId)?.data()||{};
-  // Backup first, verified by read-back; never overwrite an existing backup
+  
+// ---- public catalog thumbnail sync (pure helpers, unit-tested) ----
+// Candidate image: the source gallery's cover (or first image), falling
+// back to the gallery captured in an earlier migration backup (covers the
+// case where the personal gallery already moved in a previous run).
+function admSafeThumbUrl(value){
+ if(typeof value!=='string'||value.length>140000)return '';
+ if(/^data:image\/(?:webp|jpeg|png);base64,[A-Za-z0-9+/]+={0,2}$/.test(value))return value;
+ try{const u=new URL(value);return u.protocol==='https:'&&!u.username&&!u.password?u.href:'';}catch{return '';}
+}
+function admGalleryCoverUrl(gallery){
+ const images=Array.isArray(gallery?.images)?gallery.images:[];
+ const coverId=typeof gallery?.cover==='string'&&gallery.cover.startsWith('personal:')
+  ?gallery.cover.slice('personal:'.length):'';
+ const picked=images.find(x=>x.id===coverId)||images[0];
+ return admSafeThumbUrl(picked?.url);
+}
+function admPublicThumbPlan(state,mappings,publicDocs){
+ return mappings.map(m=>{
+  const url=admGalleryCoverUrl(state.galleries.get(m.fromId))
+   ||admGalleryCoverUrl(state.backupGalleries?.get(m.fromId));
+  const doc=publicDocs?.get(m.toId);
+  let action;
+  if(!url)action='none';
+  else if(!doc)action='unknown';
+  else if(!doc.exists)action='missing';
+  else if(doc.thumbnailUrl===url)action='already';
+  else action='update';
+  return {fromId:m.fromId,toId:m.toId,url,action,
+   previousPresent:Boolean(doc?.exists&&doc.thumbnailUrl)};
+ });
+}
+// Runs the planned public updates through io.update(row), which must back
+// up the previous public value and patch only thumbnailUrl. A failure on
+// one item is reported and never stops the others or the record migration;
+// rerunning is idempotent (already-updated rows come back 'already').
+async function admUpdatePublicThumbs(plan,io){
+ const results=[];
+ for(const row of plan){
+  if(row.action==='none'||row.action==='already'||row.action==='missing'){
+   results.push({fromId:row.fromId,toId:row.toId,action:row.action,
+    previousPresent:row.previousPresent});continue;
+  }
+  try{
+   const action=await io.update(row);
+   results.push({fromId:row.fromId,toId:row.toId,action,
+    previousPresent:row.previousPresent});
+  }catch(e){
+   if(e?.message==='帳號已變更')throw e;
+   results.push({fromId:row.fromId,toId:row.toId,action:'failed',
+    previousPresent:row.previousPresent,error:String(e?.message||e)});
+  }
+ }
+ return results;
+}
+// Backup first, verified by read-back; never overwrite an existing backup
   // for the same plan (it holds the true pre-migration originals).
   const backupRef=sdk.doc(sdk.db,'users',uid,'settings',LEGACY_BACKUP_ID);
   const existingBackup=await serverDoc(backupRef);
@@ -1043,7 +1098,13 @@ async function lcExecuteMemberMigration(plan,mappings,active,uid){
  * variant notes live in his own description and ride along as a personal
  * override).
  * Records move verbatim (merge + date sort + exact dedupe only), thumbnails
- * move unless the target already has a gallery, and the admin's own
+ * move unless the target already has a gallery, and (admin's explicit
+ * request) the source cover thumbnail is also published to the public
+ * catalog row's thumbnailUrl field (a new field; the catalog previously
+ * had no image field, display thumbnails came from static AI assets plus
+ * personal galleries). The previous public value is backed up per item
+ * before overwriting, and public-thumbnail failures never fail the record
+ * migration. The admin's own
  * description/videoUrl are carried into a personal override of the public
  * row (never into the public catalog or memberSharedExercises). Old
  * definitions are NOT deleted; they become unreferenced/hidden and can go
@@ -1160,6 +1221,61 @@ function admComputeMigration(state,mappings,staticRows){
  }
  return {writes,report};
 }
+
+// ---- public catalog thumbnail sync (pure helpers, unit-tested) ----
+// Candidate image: the source gallery's cover (or first image), falling
+// back to the gallery captured in an earlier migration backup (covers the
+// case where the personal gallery already moved in a previous run).
+function admSafeThumbUrl(value){
+ if(typeof value!=='string'||value.length>140000)return '';
+ if(/^data:image\/(?:webp|jpeg|png);base64,[A-Za-z0-9+/]+={0,2}$/.test(value))return value;
+ try{const u=new URL(value);return u.protocol==='https:'&&!u.username&&!u.password?u.href:'';}catch{return '';}
+}
+function admGalleryCoverUrl(gallery){
+ const images=Array.isArray(gallery?.images)?gallery.images:[];
+ const coverId=typeof gallery?.cover==='string'&&gallery.cover.startsWith('personal:')
+  ?gallery.cover.slice('personal:'.length):'';
+ const picked=images.find(x=>x.id===coverId)||images[0];
+ return admSafeThumbUrl(picked?.url);
+}
+function admPublicThumbPlan(state,mappings,publicDocs){
+ return mappings.map(m=>{
+  const url=admGalleryCoverUrl(state.galleries.get(m.fromId))
+   ||admGalleryCoverUrl(state.backupGalleries?.get(m.fromId));
+  const doc=publicDocs?.get(m.toId);
+  let action;
+  if(!url)action='none';
+  else if(!doc)action='unknown';
+  else if(!doc.exists)action='missing';
+  else if(doc.thumbnailUrl===url)action='already';
+  else action='update';
+  return {fromId:m.fromId,toId:m.toId,url,action,
+   previousPresent:Boolean(doc?.exists&&doc.thumbnailUrl)};
+ });
+}
+// Runs the planned public updates through io.update(row), which must back
+// up the previous public value and patch only thumbnailUrl. A failure on
+// one item is reported and never stops the others or the record migration;
+// rerunning is idempotent (already-updated rows come back 'already').
+async function admUpdatePublicThumbs(plan,io){
+ const results=[];
+ for(const row of plan){
+  if(row.action==='none'||row.action==='already'||row.action==='missing'){
+   results.push({fromId:row.fromId,toId:row.toId,action:row.action,
+    previousPresent:row.previousPresent});continue;
+  }
+  try{
+   const action=await io.update(row);
+   results.push({fromId:row.fromId,toId:row.toId,action,
+    previousPresent:row.previousPresent});
+  }catch(e){
+   if(e?.message==='帳號已變更')throw e;
+   results.push({fromId:row.fromId,toId:row.toId,action:'failed',
+    previousPresent:row.previousPresent,error:String(e?.message||e)});
+  }
+ }
+ return results;
+}
 // Backup first, verified by read-back; an existing backup is never
 // overwritten (it holds the true pre-migration originals). Any failure
 // throws before a single migration write happens.
@@ -1175,11 +1291,13 @@ async function admBackupFirst(io,payload){
  return {created:true};
 }
 async function admReadState(uid){
- const [recordSnap,personalSnap,settingsSnap,staticRows]=await Promise.all([
+ const [recordSnap,personalSnap,settingsSnap,staticRows,publicSnaps]=await Promise.all([
   serverDocs(sdk.collection(sdk.db,'users',uid,'records')),
   serverDocs(sdk.collection(sdk.db,'users',uid,'personalExercises')),
   serverDocs(sdk.collection(sdk.db,'users',uid,'settings')),
-  getPublishedCatalog()]);
+  getPublishedCatalog(),
+  Promise.all(ADM_DUP16_MAPPINGS.map(m=>
+   serverDoc(sdk.doc(sdk.db,'catalog','exercises','items',m.toId)).catch(()=>null)))]);
  const state={
   records:new Map(recordSnap.docs.map(d=>[d.id,Array.isArray(d.data()?.history)?d.data().history:[]])),
   personal:new Map(personalSnap.docs.map(d=>[d.id,{...d.data(),id:d.id}])),
@@ -1188,12 +1306,26 @@ async function admReadState(uid){
   lists:normalizeLists(settingsSnap.docs.find(d=>d.id===listDocId)?.data()),
   folderOrder:normalizeFolderOrder(settingsSnap.docs.find(d=>d.id===listDocId)?.data())};
  const storedLists=settingsSnap.docs.find(d=>d.id===listDocId)?.data()||{};
- return {state,staticRows,storedLists};
+ // Source galleries captured by earlier migration backups (newest first),
+ // so the public thumbnail can still be published on a rerun after the
+ // personal gallery already moved.
+ state.backupGalleries=new Map();
+ for(const backupId of ['admin-dup9-v1-backup','admin-dup13-v1-backup',ADM_DUP16_BACKUP_ID]){
+  const payload=settingsSnap.docs.find(d=>d.id===backupId)?.data();
+  for(const [id,g] of Object.entries(payload?.galleries||{}))
+   state.backupGalleries.set(id,normalizeGallery(g));
+ }
+ const publicDocs=new Map(ADM_DUP16_MAPPINGS.map((m,i)=>{
+  const snap=publicSnaps[i];
+  return [m.toId,snap?{exists:snap.exists(),
+   thumbnailUrl:typeof snap.data()?.thumbnailUrl==='string'?snap.data().thumbnailUrl:''}:null];
+ }));
+ return {state,staticRows,storedLists,publicDocs};
 }
 async function admExecuteDup16(active,uid){
  writing=true;roleUI();
  try{
-  const {state,staticRows,storedLists}=await admReadState(uid);
+  const {state,staticRows,storedLists,publicDocs}=await admReadState(uid);
   if(!active())throw Error('帳號已變更');
   for(const m of ADM_DUP16_MAPPINGS)
    if(!staticRows.has(m.fromId)||!staticRows.has(m.toId))
@@ -1224,11 +1356,38 @@ async function admExecuteDup16(active,uid){
    await sdk.setDoc(sdk.doc(sdk.db,'users',uid,'settings',listDocId),
     {...storedLists,lists:writes.lists,folderOrder:state.folderOrder});
   }
+  // Publish source cover thumbnails to the public catalog rows. Each item
+  // is one transaction: back up the previous thumbnailUrl (per-item backup
+  // doc, never overwritten), patch only thumbnailUrl, bump the revision so
+  // guests/members refresh. Failures are reported, never fail the records.
+  const thumbPlan=admPublicThumbPlan(state,ADM_DUP16_MAPPINGS,publicDocs);
+  report.publicThumbs=await admUpdatePublicThumbs(thumbPlan,{update:async row=>{
+   if(!active())throw Error('帳號已變更');
+   const ref=sdk.doc(sdk.db,'catalog','exercises','items',row.toId);
+   const backupRef=sdk.doc(sdk.db,'users',uid,'settings','admin-dup16-public-thumb-'+row.toId);
+   const metaRef=sdk.doc(sdk.db,'catalog','exercises');
+   return await sdk.runTransaction(sdk.db,async tx=>{
+    const [snap,backupSnap]=await Promise.all([tx.get(ref),tx.get(backupRef)]);
+    if(!active())throw Error('帳號已變更');
+    if(!snap.exists())return 'missing';
+    const current=typeof snap.data()?.thumbnailUrl==='string'?snap.data().thumbnailUrl:'';
+    if(!backupSnap.exists())tx.set(backupRef,{planVersion:'admin-dup16-public-thumb-v1',
+     fromId:row.fromId,toId:row.toId,hadThumbnailUrl:Object.hasOwn(snap.data(),'thumbnailUrl'),
+     thumbnailUrl:current||null,createdAt:new Date().toISOString()});
+    if(current===row.url)return 'already';
+    tx.set(ref,{thumbnailUrl:row.url},{merge:true});
+    tx.set(metaRef,{exerciseRevisions:{[row.toId]:crypto.randomUUID()}},{merge:true});
+    return 'updated';
+   });
+  }});
+  report.rows.forEach((r,i)=>{r.publicThumb=report.publicThumbs[i].action;});
+  const publicUpdated=report.publicThumbs.filter(r=>r.action==='updated').length;
   const doneStatus={state:'done',version:ADM_DUP16_VERSION,
    completedAt:new Date().toISOString(),report,backupDoc:ADM_DUP16_BACKUP_ID};
   await sdk.setDoc(sdk.doc(sdk.db,'users',uid,'settings',ADM_DUP16_STATUS_ID),doneStatus);
   status('已把 16 個重複自新增換成公用庫：遷移 '+report.recordEntries
-   +' 筆紀錄（去重 '+report.deduped+' 筆），紀錄內容未修改，備份已保留');
+   +' 筆紀錄（去重 '+report.deduped+' 筆），紀錄內容未修改，備份已保留'
+   +'；公用庫縮圖更新 '+publicUpdated+' 個');
   refresh(true);window.StrengthApp?.refreshLists?.();window.StrengthApp?.refreshThumbnails?.();
   return {done:true,report};
  }finally{writing=false;roleUI();}
@@ -1237,22 +1396,27 @@ async function adminDup16Run(){
  if(!ownerWorkspace()||canManagePublic()||!isReady()||repairingPublic||writing||pendingShared.size||pendingPersonal.size||pendingRecords.size)
   throw Error('請切回日常訓練模式並等待同步完成，再執行');
  const g=generation,uid=user.uid,active=()=>g===generation&&user?.uid===uid&&ownerWorkspace()&&!canManagePublic();
- const {state,staticRows}=await admReadState(uid);
+ const {state,staticRows,publicDocs}=await admReadState(uid);
  if(!active())throw Error('帳號已變更');
  const {report}=admComputeMigration(state,ADM_DUP16_MAPPINGS,staticRows);
  const galleryLabel={moved:'縮圖搬移',conflict:'縮圖衝突（保留公用庫的，舊的留在備份）',none:'無縮圖'};
  const contentLabel={moved:'說明／影片搬移',already:'說明／影片已在公用庫版',conflict:'說明／影片衝突（保留公用庫版個人覆寫，舊的留在備份）',none:'無說明／影片'};
+ const publicThumbPlan=admPublicThumbPlan(state,ADM_DUP16_MAPPINGS,publicDocs);
+ const publicThumbLabel={update:'會更新公用庫縮圖',already:'公用庫縮圖已是此圖',none:'無自新增縮圖、不動公用庫',missing:'公用庫文件不存在、略過縮圖',unknown:'公用庫縮圖狀態無法確認、執行時再試',
+  updated:'已更新公用庫縮圖',failed:'公用庫縮圖更新失敗（紀錄遷移不受影響，可重跑補上）'};
  const lines=ADM_DUP16_MAPPINGS.map((m,i)=>{
   const r=report.rows[i];
   return '・'+m.fromName+' → '+m.toName+'：紀錄 '+r.records+' 筆'
    +(r.deduped?'（與公用庫完全相同去重 '+r.deduped+' 筆）':'')
    +'、'+galleryLabel[r.gallery]+'、'+contentLabel[r.content]
+   +'、'+publicThumbLabel[publicThumbPlan[i].action]
    +(r.listReplaced?'、清單引用替換':'');
  }).join('\n');
  const dlg=lcDialog('把 16 個重複自新增換成公用庫',
   '<p>以下 16 個你自新增的動作會換成公用庫版本（已遷移過的會顯示 0 筆、不會重複處理）：<strong>訓練紀錄內容一字不改</strong>'
   +'（只改掛到公用庫動作下，與既有紀錄合併依日期排序，完全相同的才去重）；'
-  +'縮圖搬過去（公用庫已有縮圖時不覆蓋）；你自己打的說明與影片連結寫入公用庫動作的'
+  +'縮圖搬過去（個人設定已有縮圖時不覆蓋）；原本自新增有縮圖的，封面圖也會'
+  +'同步更新到公用庫動作（所有人看得到，原公用庫圖先備份）；你自己打的說明與影片連結寫入公用庫動作的'
   +'個人覆寫（已有個人覆寫時不覆蓋，衝突會列出）；清單引用同步替換。'
   +'執行前先在你的帳號下寫入備份並驗證，失敗就中止、原資料不動。'
   +'舊定義不會刪除，遷移後變成隱藏，會員那邊完全不動。</p>'
@@ -1270,7 +1434,8 @@ async function adminDup16Run(){
      const m=ADM_DUP16_MAPPINGS[i];
      return '・'+m.fromName+' → '+m.toName+'：紀錄 '+r.records+' 筆'
       +(r.deduped?'（去重 '+r.deduped+'）':'')+'、'+galleryLabel[r.gallery]
-      +'、'+contentLabel[r.content]+(r.skipped.length?'、略過：'+r.skipped.join('、'):'');
+      +'、'+contentLabel[r.content]+'、'+publicThumbLabel[r.publicThumb||'none']
+      +(r.skipped.length?'、略過：'+r.skipped.join('、'):'');
     }).join('\n');
     const reportDlg=lcDialog('遷移完成',
      '<pre style="white-space:pre-wrap;background:#f8fafc;border-radius:10px;padding:10px">'

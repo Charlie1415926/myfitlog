@@ -189,5 +189,58 @@ assert.strictEqual(rerun16.report.recordEntries, 0);
   assert.strictEqual(backup.records['excel-80'].history.length, 1);
   assert.strictEqual(backup.personal['excel-80'].description, 'd');
 
+
+  // 10. Public catalog thumbnail sync: cover picked, no-thumbnail untouched,
+  //     already/missing detected, failure isolated, rerun idempotent.
+  state = emptyState();
+  state.galleries.set('excel-80', { images: [{ id: 'a', url: 'https://x/a.webp' }, { id: 'b', url: 'https://x/b.webp' }], cover: 'personal:b', hiddenSystem: [] });
+  state.galleries.set('excel-36', { images: [{ id: 'c', url: 'https://x/c.webp' }], cover: '', hiddenSystem: [] });
+  state.backupGalleries = new Map([['excel-16', { images: [{ id: 'd', url: 'https://x/d.webp' }], cover: 'personal:d', hiddenSystem: [] }]]);
+  const publicDocs = new Map(ADM_DUP16_MAPPINGS.map(m => [m.toId, { exists: true, thumbnailUrl: '' }]));
+  publicDocs.set('fedb-Pushups', { exists: true, thumbnailUrl: 'https://x/old-pushup.webp' });
+  publicDocs.set('fedb-Battling_Ropes', { exists: true, thumbnailUrl: 'https://x/c.webp' });
+  publicDocs.set('fedb-Reverse_Crunch', { exists: false, thumbnailUrl: '' });
+  const plan = admPublicThumbPlan(state, ADM_DUP16_MAPPINGS, publicDocs);
+  const byFrom = Object.fromEntries(plan.map(r => [r.fromId, r]));
+  assert.strictEqual(byFrom['excel-80'].action, 'update');
+  assert.strictEqual(byFrom['excel-80'].url, 'https://x/b.webp'); // cover wins
+  assert.strictEqual(byFrom['excel-80'].previousPresent, true);
+  assert.strictEqual(byFrom['excel-36'].action, 'already');
+  assert.strictEqual(byFrom['excel-16'].action, 'missing'); // backup gallery found, doc absent
+  assert.strictEqual(byFrom['excel-16'].url, 'https://x/d.webp');
+  assert.strictEqual(byFrom['excel-41'].action, 'none'); // no thumbnail: public untouched
+  // Mock public store: backup original before patch, only thumbnailUrl set.
+  const store = new Map([['fedb-Pushups', { name: 'Pushups', thumbnailUrl: 'https://x/old-pushup.webp', primaryMuscles: ['chest'] }]]);
+  const thumbBackups = new Map();
+  let failOnce = true;
+  const io = { update: async row => {
+    if (row.toId === 'fedb-Pushups' && failOnce) { failOnce = false; throw Error('permission-denied'); }
+    const doc = store.get(row.toId);
+    if (!doc) return 'missing';
+    if (!thumbBackups.has(row.toId)) thumbBackups.set(row.toId, doc.thumbnailUrl || null);
+    if (doc.thumbnailUrl === row.url) return 'already';
+    doc.thumbnailUrl = row.url;
+    return 'updated';
+  }};
+  let results = await admUpdatePublicThumbs(plan, io);
+  const resByFrom = Object.fromEntries(results.map(r => [r.fromId, r]));
+  assert.strictEqual(resByFrom['excel-80'].action, 'failed'); // isolated failure
+  assert.strictEqual(resByFrom['excel-36'].action, 'already');
+  assert.strictEqual(resByFrom['excel-16'].action, 'missing');
+  assert.strictEqual(resByFrom['excel-41'].action, 'none');
+  // Rerun after failure: updates, original backed up, other fields intact.
+  results = await admUpdatePublicThumbs(plan, io);
+  assert.strictEqual(Object.fromEntries(results.map(r => [r.fromId, r]))['excel-80'].action, 'updated');
+  assert.strictEqual(thumbBackups.get('fedb-Pushups'), 'https://x/old-pushup.webp');
+  assert.strictEqual(store.get('fedb-Pushups').thumbnailUrl, 'https://x/b.webp');
+  assert.deepStrictEqual(store.get('fedb-Pushups').primaryMuscles, ['chest']);
+  // Rerun again with fresh plan: already, no writes needed.
+  publicDocs.set('fedb-Pushups', { exists: true, thumbnailUrl: 'https://x/b.webp' });
+  const plan2 = admPublicThumbPlan(state, ADM_DUP16_MAPPINGS, publicDocs);
+  assert.strictEqual(plan2.find(r => r.fromId === 'excel-80').action, 'already');
+  results = await admUpdatePublicThumbs(plan2, io);
+  assert.strictEqual(results.find(r => r.fromId === 'excel-80').action, 'already');
+  assert.strictEqual(thumbBackups.get('fedb-Pushups'), 'https://x/old-pushup.webp'); // never overwritten
+
   console.log('admin-dup16 tests PASS');
 })().catch(e => { console.error(e); process.exit(1); });
