@@ -18,7 +18,7 @@
   let lastError='';
   function active(){return document.documentElement.dataset.cfitPage==='routines';}
   function stopTimer(){clearInterval(timerJob);timerJob=null;timer=null;}
-  function reset(){epoch++;draft=null;expected=null;dirty=false;busy=false;scope=null;lastError='';query=equipment=muscle='';limit=40;pickerOpen=false;modelOpen=false;dragged=null;stopTimer();root.replaceChildren();}
+  function reset(){window.CFitWorkoutUI?.reset();epoch++;draft=null;expected=null;dirty=false;busy=false;scope=null;lastError='';query=equipment=muscle='';limit=40;pickerOpen=false;modelOpen=false;dragged=null;stopTimer();root.replaceChildren();}
   function syncScope(){const next=cloud()?.favoriteScope||null;if(next!==scope){reset();scope=next;}}
   function ready(){return !!(cloud()?.routinesReady&&!cloud()?.isAdmin);}
   function plans(){return cloud()?.getRoutines?.()||[];}
@@ -30,13 +30,13 @@
   }
   function newPlan(){if(plans().length>=cloud().routineLimit){actionError(t('已達課表數量上限','Routine limit reached'));return;}showDraft({id:id(),title:'',items:[],revision:'',createdAt:'',updatedAt:''});}
   function listView(){
-    const list=plans(),db=byId(),quota=cloud().routineLimit;
+    const list=plans(),db=byId(),quota=cloud().routineLimit,session=cloud().getWorkoutSession?.();
     root.innerHTML='<div class="rt-heading"><div><h2>'+t('鍛鍊課表','Workout routines')+'</h2><div class="muted">'+t('建立可重複使用的訓練安排','Plan and reuse your workouts')+' · '+list.length+(Number.isFinite(quota)?' / '+quota:'')+'</div></div>'+button('new',t('＋ 建立課表','＋ New routine'),'primary',list.length>=quota?'disabled':'')+'</div>'+
       '<div class="rt-warning" data-rt-error '+(lastError?'':'hidden')+'>'+escHtml(lastError)+'</div>'+
-      (list.length?'<div class="rt-plans">'+list.map(p=>{
+      (session?'<div class="rt-card wk-resume"><div><strong data-cfit-user-text>'+escHtml(session.plan.title)+'</strong><small class="muted">'+(session.status==='active'?t('進行中的訓練 · ','Active workout · '):t('上次訓練 · ','Previous workout · '))+session.results.filter(r=>r.state==='complete').length+' '+t('組完成','sets completed')+'</small></div>'+button('resume',session.status==='active'?t('繼續訓練','Resume workout'):t('查看結果','View results'),'primary')+'</div>':'')+ (list.length?'<div class="rt-plans">'+list.map(p=>{
         const s=M.summary(p,db),names=p.items.slice(0,4).map(x=>db.has(x.exerciseId)?name(db.get(x.exerciseId)):x.nameSnapshot);
         return '<article class="rt-card rt-plan"><div><h3 data-cfit-user-text>'+escHtml(p.title)+'</h3><small class="muted">'+s.exercises+' '+t('動作','exercises')+' · '+s.sets+' '+t('組','sets')+'</small></div><div class="rt-plan-preview" data-cfit-user-text>'+escHtml(names.join(' · ')+(p.items.length>4?' …':''))+'</div>'+
-          '<div class="rt-actions">'+button('edit',t('編輯','Edit'),'primary','data-plan="'+p.id+'"')+button('duplicate',t('複製','Duplicate'),'','data-plan="'+p.id+'" '+(list.length>=quota?'disabled':''))+button('delete',t('刪除','Delete'),'remove','data-plan="'+p.id+'"')+'</div></article>';
+          '<div class="rt-actions">'+button('start',t('▶ 開始訓練','▶ Start workout'),'primary','data-plan="'+p.id+'" '+(!cloud().workoutSessionReady||session?.status==='active'||s.sets>300?'disabled':''))+button('edit',t('編輯','Edit'),'','data-plan="'+p.id+'"')+button('duplicate',t('複製','Duplicate'),'','data-plan="'+p.id+'" '+(list.length>=quota?'disabled':''))+button('delete',t('刪除','Delete'),'remove','data-plan="'+p.id+'"')+'</div></article>';
       }).join('')+'</div>':'<div class="rt-empty">'+t('尚未建立課表。按「建立課表」開始挑選動作。','No routines yet. Create one to select exercises.')+'</div>');
   }
   function setRow(item,s,i){
@@ -115,11 +115,13 @@
     if(!active())return;
     syncScope();
     if(!ready()){root.innerHTML='<div class="rt-card"><h2>'+t('鍛鍊課表','Workout routines')+'</h2><p class="muted">'+escHtml(cloud()?.routineError||t('等待個人資料同步…','Waiting for private data…'))+'</p></div>';return;}
+    if(window.CFitWorkoutUI?.opened){window.CFitWorkoutUI.refresh(true);return;}
     if(draft)editor();else listView();
   }
   function refresh(){
     if(!active())return;
     const oldScope=scope;syncScope();
+    if(window.CFitWorkoutUI?.opened&&ready()){window.CFitWorkoutUI.refresh();return;}
     if(!draft||oldScope!==scope||!root.querySelector('[data-rt-items]')||!ready()){render();return;}
     // Sync must never replace current input elements while typing.
     renderResults();renderSummary();refreshSave();
@@ -168,6 +170,12 @@
   root.addEventListener('click',e=>{
     const b=e.target.closest('[data-rt-action]');if(!b||busy||!ready())return;
     const action=b.dataset.rtAction,plan=plans().find(p=>p.id===b.dataset.plan);
+    if(action==='resume'){window.CFitWorkoutUI.open(render);return;}
+    if(action==='start'&&plan){
+      const run=epoch;busy=true;b.disabled=true;
+      window.CFitWorkoutUI.start(plan,render).catch(err=>{if(run===epoch)actionError(err);}).finally(()=>{if(run===epoch){busy=false;if(!window.CFitWorkoutUI.opened)render();}});
+      return;
+    }
     if(action==='new'){newPlan();return;}
     if(action==='edit'&&plan){showDraft(plan,plan.revision);return;}
     if(action==='duplicate'&&plan){
@@ -207,5 +215,5 @@
   function syncTabLanguage(){const tab=document.querySelector('.tab[data-page=routines]');if(tab){tab.setAttribute('aria-label',t('鍛鍊課表','Workout routines'));tab.title=t('鍛鍊課表','Workout routines');}}
   syncTabLanguage();
   new MutationObserver(()=>{syncTabLanguage();if(active())render();}).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
-  window.CFitRoutines={open:render,refresh,reset,leave:()=>{stopTimer();}};
+  window.CFitRoutines={open:render,refresh,reset,leave:()=>{stopTimer();window.CFitWorkoutUI?.pause();}};
 })();
