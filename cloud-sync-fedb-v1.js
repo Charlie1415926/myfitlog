@@ -1506,31 +1506,54 @@ async function admExecuteDup16(active,uid){
  * exercise the owner has ever trained into users/{uid}/personalExercises
  * under its ORIGINAL id, so the definitions survive public-catalog
  * retirement. Preview is read-only; execution needs explicit confirm,
- * writes a verified backup first, never overwrites an existing personal
- * doc, and never touches records or other members. Owner quota is
+ * writes a verified backup first, completes+marks existing unmarked
+ * personal overrides (their fields win), and never touches records or
+ * other members. Hidden markers are never resurrected. Owner quota is
  * unlimited (exerciseLimit()===Infinity), so no quota change is made. */
 const PERSONAL_LIBRARY_BACKUP_ID='personal-library-v1-backup';
 // ---- pure planning helper (unit-tested) ----
-// records/personal/catalog: Maps. Hidden markers count as existing.
-function plPlan(records,personal,catalog){
- const trained=[],alreadyPersonal=[],planned=[],missing=[];
+// records/personal/catalog: Maps; currentCustomIds: array/Set of ids already
+// shown in the folder. Trained ids already marked _cfitPersonalCopy are done;
+// trained ids with an unmarked personal override are planned as 'mark'
+// (complete + mark so they enter the folder and survive public-DB deletion);
+// trained ids with no personal doc are planned as 'add'. Hidden markers are
+// reported separately and never resurrected.
+function plPlan(records,personal,catalog,currentCustomIds){
+ const trained=[],alreadyMarked=[],hidden=[],planned=[],missing=[];
+ const inFolder=new Set(currentCustomIds||[]);
  let totalEntries=0;
  for(const [id,history] of records){
   const count=Array.isArray(history)?history.length:0;
   if(!count)continue;
   totalEntries+=count;
   trained.push(id);
-  if(personal.has(id)){alreadyPersonal.push(id);continue;}
-  const def=catalog.get(id);
-  if(def&&typeof def.name==='string'&&def.name.trim())planned.push({id,name:def.name,entries:count});
+  const own=personal.get(id);
+  if(own?._cfitHidden===true){hidden.push({id,entries:count});continue;}
+  if(own?._cfitPersonalCopy===true){alreadyMarked.push(id);continue;}
+  const def=catalog.get(id)||own;
+  const name=(def&&typeof def.name==='string'&&def.name.trim())?def.name:(own&&typeof own.name==='string'&&own.name.trim()?own.name:null);
+  if(name)planned.push({id,name,entries:count,kind:own?'mark':'add'});
   else missing.push({id,entries:count});
  }
  const byName=(a,b)=>String(a.name||a.id).localeCompare(String(b.name||b.id),'zh-Hant');
- planned.sort(byName);missing.sort(byName);
- return {trained,alreadyPersonal,planned,missing,totalEntries};
+ planned.sort(byName);missing.sort(byName);hidden.sort(byName);
+ const addCount=planned.filter(r=>r.kind==='add').length;
+ const markCount=planned.length-addCount;
+ const folderBefore=currentCustomIds?inFolder.size:null;
+ const folderAfter=folderBefore===null?null:folderBefore+planned.filter(r=>!inFolder.has(r.id)).length;
+ return {trained,alreadyMarked,hidden,planned,missing,totalEntries,addCount,markCount,folderBefore,folderAfter};
 }
 function plDefinitionCopy(id,def){
  const row=withoutHistory({...copy(def),id});
+ delete row._cfitHidden;
+ row._cfitPersonalCopy=true;
+ row._cfitSourceId=id;
+ return row;
+}
+// Complete an existing personal override for standalone use: full catalog
+// definition underneath, existing personal fields win, then mark as copy.
+function plMergedCopy(id,catalogDef,existing){
+ const row={...withoutHistory(copy(catalogDef||{})),...withoutHistory(copy(existing||{})),id};
  delete row._cfitHidden;
  row._cfitPersonalCopy=true;
  row._cfitSourceId=id;
@@ -1542,20 +1565,25 @@ async function personalLibraryRun(){
  const g=generation,uid=user.uid,active=()=>g===generation&&user?.uid===uid&&ownerWorkspace()&&!canManagePublic();
  const catalog=new Map([...merged(shared,pendingShared),...ownerCatalog()]);
  const personalNow=merged(personal,pendingPersonal);
- const plan=plPlan(merged(records,pendingRecords),personalNow,catalog);
+ const plan=plPlan(merged(records,pendingRecords),personalNow,catalog,customIds()||[]);
+ const publicBase=merged(shared,pendingShared);
  const listHtml=rows=>rows.length
   ?'<div style="max-height:38vh;overflow:auto;border:1px solid #edf0f5;border-radius:10px;padding:8px">'
-   +rows.map(r=>'<div style="display:flex;justify-content:space-between;gap:12px;padding:3px 2px"><span><strong>'+lcEsc(r.name||r.id)+'</strong> <small class="muted">'+lcEsc(r.id)+'</small></span><small class="muted">'+r.entries+' 筆紀錄</small></div>').join('')
+   +rows.map(r=>'<div style="display:flex;justify-content:space-between;gap:12px;padding:3px 2px"><span><strong>'+lcEsc(r.name||r.id)+'</strong> <small class="muted">'+lcEsc(r.id)+'</small></span><small class="muted">'+r.entries+' 筆紀錄'+(r.kind?'・'+(r.kind==='mark'?'補標記完整化':'新增'):'')+'</small></div>').join('')
    +'</div>'
   :'<p class="muted">（無）</p>';
  const dlg=lcDialog('整理個人動作庫（訓練過的動作）',
   '<p>掃描全部歷史紀錄（不限日期）：曾訓練 <strong>'+plan.trained.length+'</strong> 個動作、共 '+plan.totalEntries+' 筆紀錄；'
-  +'已在個人動作庫 <strong>'+plan.alreadyPersonal.length+'</strong> 個（不覆蓋）；'
-  +'預計新增 <strong>'+plan.planned.length+'</strong> 個到「新增動作」，保留原始 ID 與完整定義，'
-  +'之後舊公用庫下架仍可獨立使用。訓練紀錄、重量／組數／次數／RPE／時間與其他會員資料都不會修改。</p>'
-  +'<p class="muted">目前自新增動作 '+customCount()+' 個；你的帳號配額為無上限，不需調整配額。'
+  +'已標記為個人副本 <strong>'+plan.alreadyMarked.length+'</strong> 個；'
+  +'預計新增 <strong>'+plan.addCount+'</strong> 個、補標記完整化 <strong>'+plan.markCount+'</strong> 個'
+  +'（既有個人版本欄位優先，只補齊完整定義並加標記，不覆蓋你的修改），'
+  +'全部保留原始 ID，之後舊公用庫砍掉重做仍可獨立使用。'
+  +'訓練紀錄、重量／組數／次數／RPE／時間與其他會員資料都不會修改。</p>'
+  +'<p class="muted">「新增動作」資料夾目前 '+plan.folderBefore+' 個，執行後預計 '+plan.folderAfter+' 個；'
+  +'你的帳號配額為無上限，不需調整配額。'
   +'執行前會先寫入備份（settings/'+PERSONAL_LIBRARY_BACKUP_ID+'）並讀回驗證，失敗即中止。</p>'
-  +'<h4 style="margin:12px 0 6px">預計新增（'+plan.planned.length+'）</h4>'+listHtml(plan.planned)
+  +'<h4 style="margin:12px 0 6px">預計處理（'+plan.planned.length+'：新增 '+plan.addCount+'＋補標記完整化 '+plan.markCount+'）</h4>'+listHtml(plan.planned)
+  +(plan.hidden.length?'<h4 style="margin:12px 0 6px">已隱藏、不復活（'+plan.hidden.length+'，紀錄保留不動）</h4>'+listHtml(plan.hidden):'')
   +(plan.missing.length?'<h4 style="margin:12px 0 6px">找不到動作定義、無法新增（'+plan.missing.length+'，紀錄保留不動）</h4>'+listHtml(plan.missing):'')
   +'<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px">'
   +'<button type="button" class="btn small primary" data-pl-run '+(plan.planned.length?'':'disabled')+'>備份並加入個人動作庫</button>'
@@ -1566,12 +1594,12 @@ async function personalLibraryRun(){
  return await new Promise(resolve=>{
   runBtn.onclick=async()=>{
    runBtn.disabled=true;
-   try{resolve(await plExecute(plan,catalog,active,uid,dlg));}
+   try{resolve(await plExecute(plan,catalog,publicBase,active,uid,dlg));}
    catch(e){status('整理個人動作庫未完成：'+errorText(e));window.StrengthApp?.notifySyncError?.(e.message);resolve(null);}
   };
  });
 }
-async function plExecute(plan,catalog,active,uid,dlg){
+async function plExecute(plan,catalog,publicBase,active,uid,dlg){
  repairingPublic=true;writing=true;roleUI();
  try{
   if(!active())throw Error('帳號已變更');
@@ -1585,7 +1613,7 @@ async function plExecute(plan,catalog,active,uid,dlg){
    const perId={};
    for(const [id,history] of merged(records,pendingRecords))if(Array.isArray(history)&&history.length)perId[id]=history.length;
    const payload={version:'personal-library-v1',createdAt:new Date().toISOString(),
-    plannedIds:plan.planned.map(r=>r.id),
+    plannedIds:plan.planned.map(r=>r.id),plannedKinds:Object.fromEntries(plan.planned.map(r=>[r.id,r.kind])),
     existingPersonalIds:[...merged(personal,pendingPersonal).keys()],
     recordsSummary:{perId,totalEntries:plan.totalEntries,trainedCount:plan.trained.length}};
    if(new TextEncoder().encode(JSON.stringify(payload)).length>950000)
@@ -1596,48 +1624,56 @@ async function plExecute(plan,catalog,active,uid,dlg){
     throw Error('備份讀回驗證失敗，已中止，未寫入任何個人動作');
   }
   if(!active())throw Error('帳號已變更');
-  // Transaction batches of <=35; existing personal doc wins (skip).
-  let added=0;const skipped=[];
+  // Transaction batches of <=35. 'add': create only if absent. 'mark':
+  // re-read doc; skip if already marked or hidden; else merge full public
+  // definition under existing personal fields and add the marker.
+  let added=0,marked=0;const skipped=[];
   const rows=plan.planned;
   for(let i=0;i<rows.length;i+=35){
-   if(!active())throw Error('帳號已變更，已加入 '+added+' 個，可重新執行續完');
+   if(!active())throw Error('帳號已變更，已處理 '+(added+marked)+' 個，可重新執行續完');
    const chunk=rows.slice(i,i+35);
    const result=await sdk.runTransaction(sdk.db,async tx=>{
     const refs=chunk.map(r=>sdk.doc(sdk.db,'users',uid,'personalExercises',r.id));
     const snaps=await Promise.all(refs.map(ref=>tx.get(ref)));
-    let n=0;const skip=[];
+    let nAdd=0,nMark=0;const skip=[];
     chunk.forEach((r,j)=>{
-     if(snaps[j].exists()){skip.push(r.id);return;}
-     tx.set(refs[j],plDefinitionCopy(r.id,catalog.get(r.id)));n++;
+     const snap=snaps[j],existing=snap.exists()?{...snap.data(),id:r.id}:null;
+     if(existing?._cfitHidden===true||existing?._cfitPersonalCopy===true){skip.push(r.id);return;}
+     const baseDef=publicBase.get(r.id)||catalog.get(r.id);
+     if(!existing){tx.set(refs[j],plDefinitionCopy(r.id,baseDef));nAdd++;}
+     else{tx.set(refs[j],plMergedCopy(r.id,baseDef,existing));nMark++;}
     });
-    return {n,skip};
+    return {nAdd,nMark,skip};
    });
-   added+=result.n;skipped.push(...result.skip);
+   added+=result.nAdd;marked+=result.nMark;skipped.push(...result.skip);
    status('整理個人動作庫中：'+Math.min(i+35,rows.length)+'／'+rows.length);
   }
-  // Verify from server: planned present, record entry total unchanged.
+  // Verify from server: planned present AND marked, records unchanged.
   const [personalSnap,recordSnap]=await Promise.all([
    serverDocs(sdk.collection(sdk.db,'users',uid,'personalExercises')),
    serverDocs(sdk.collection(sdk.db,'users',uid,'records'))]);
-  const serverPersonal=new Set(personalSnap.docs.map(d=>d.id));
-  const absent=rows.map(r=>r.id).filter(id=>!serverPersonal.has(id));
+  const serverPersonal=new Map(personalSnap.docs.map(d=>[d.id,{...d.data(),id:d.id}]));
+  const absent=rows.map(r=>r.id).filter(id=>serverPersonal.get(id)?._cfitPersonalCopy!==true);
   const serverEntries=recordSnap.docs.reduce((sum,d)=>sum+(Array.isArray(d.data()?.history)?d.data().history.length:0),0);
-  for(const r of rows)if(serverPersonal.has(r.id)&&!personal.has(r.id))personal.set(r.id,plDefinitionCopy(r.id,catalog.get(r.id)));
+  for(const r of rows)if(serverPersonal.has(r.id))personal.set(r.id,serverPersonal.get(r.id));
   refresh();roleUI();
-  const report={added,skipped,absent,missing:plan.missing.map(r=>r.id),
+  const folderNow=customCount();
+  const report={added,marked,skipped,absent,missing:plan.missing.map(r=>r.id),hidden:plan.hidden.map(r=>r.id),
+   folderBefore:plan.folderBefore,folderAfter:folderNow,
    recordsBefore:plan.totalEntries,recordsAfter:serverEntries};
   dlg.close();
   const ok=!absent.length&&serverEntries===plan.totalEntries;
   const done=lcDialog('整理個人動作庫完成',
    '<p>'+lcEsc(backupNote)+'。</p>'
-   +'<p>新增 <strong>'+added+'</strong> 個；已存在而略過 '+skipped.length+' 個；'
-   +'找不到定義 '+plan.missing.length+' 個（紀錄保留）。</p>'
-   +'<p>驗證：預計新增動作在伺服器上'+(absent.length?'缺少 '+absent.length+' 個（'+lcEsc(absent.join('、'))+'）':'全部存在')
+   +'<p>新增 <strong>'+added+'</strong> 個；補標記完整化 <strong>'+marked+'</strong> 個；'
+   +'已標記／已隱藏而略過 '+skipped.length+' 個；找不到定義 '+plan.missing.length+' 個（紀錄保留）。</p>'
+   +'<p>「新增動作」資料夾：'+plan.folderBefore+' → '+folderNow+' 個。</p>'
+   +'<p>驗證：預計處理動作在伺服器上'+(absent.length?'缺少或未標記 '+absent.length+' 個（'+lcEsc(absent.join('、'))+'）':'全部存在且已標記為個人副本')
    +'；訓練紀錄總筆數 '+plan.totalEntries+' → '+serverEntries+(serverEntries===plan.totalEntries?'（未變）':'（不一致，請勿繼續操作並回報）')+'。</p>'
-   +(ok?'<p class="muted">這些動作已出現在「新增動作」資料夾，保留原始 ID；重複執行不會再新增。</p>':'')
+   +(ok?'<p class="muted">全部訓練過的動作已在「新增動作」資料夾，保留原始 ID 與完整定義；重複執行預計處理 0 個。</p>':'')
    +'<div style="margin-top:12px"><button type="button" class="btn small primary" data-pl-done>關閉</button></div>');
   done.body.querySelector('[data-pl-done]').onclick=()=>done.close();
-  status('個人動作庫整理完成：新增 '+added+' 個，紀錄 '+serverEntries+' 筆未變');
+  status('個人動作庫整理完成：新增 '+added+'、補標記 '+marked+'，紀錄 '+serverEntries+' 筆未變');
   return report;
  }finally{repairingPublic=false;writing=false;roleUI();}
 }
