@@ -7,9 +7,17 @@ const dir=path.resolve(__dirname,'..');
 const html=fs.readFileSync(path.join(dir,'index.html'),'utf8');
 const version=html.match(/name="myfitlog-version" content="([^"]+)"/)[1];
 const backend=`
-let account='fixture-a',storedByAccount={},writes=[];
+let account='fixture-a',storedByAccount={},sessions={},histories={},writes=[];
 window.CloudTraining={
  get favoriteScope(){return account;},routinesReady:true,routineLimit:5,ready:true,canUse:true,hasUser:true,isAdmin:false,configured:false,thumbnailReady:true,listsReady:true,
+ workoutSessionReady:true,getWorkoutSession:()=>CFitWorkoutSession.read(sessions[account]||null),
+ mutateWorkoutSession:async op=>{
+  const plan=op.type==='start'?CFitRoutineModel.read(storedByAccount[account]).find(p=>p.id===op.planId):null;
+  const r=CFitWorkoutSession.apply(sessions[account]||null,op,{plan});
+  sessions[account]=r.session;
+  if(r.record){const h=histories[account]||=( {} );h[r.exerciseId]=CFitWorkoutSession.append(h[r.exerciseId]||[],r.record);}
+  StrengthApp.refreshRoutines();return r.session;
+ },
  getLists:()=>[],getRoutines:()=>CFitRoutineModel.read(storedByAccount[account]||null),
  mutateRoutines:async operation=>{storedByAccount[account]=CFitRoutineModel.apply(storedByAccount[account]||null,operation);writes.push(operation.type);StrengthApp.refreshRoutines();},
  getGallery:()=>({images:[],cover:'',hiddenSystem:[]}),getPublicGallery:()=>({images:[],cover:'',hiddenSystem:[]}),
@@ -17,7 +25,7 @@ window.CloudTraining={
  get imageLimit(){return 5;},onLocalSave:()=>true
 };
 window.__switchFixture=a=>{StrengthApp.resetAccountScope();account=a;};
-window.__routineWrites=()=>writes.slice();
+window.__routineWrites=()=>writes.slice();window.__workoutRecords=()=>histories[account]||{};
 window.__routineData=()=>storedByAccount[account];
 window.addEventListener('DOMContentLoaded',()=>{StrengthApp.replaceExercises([
  {id:'fixture-chest',name:'槓鈴臥推',primaryMuscles:['chest'],secondaryMuscles:['triceps'],equipments:['槓鈴'],history:[]},
@@ -31,14 +39,14 @@ const server=http.createServer((req,res)=>{
  if(p==='/cloud-sync-fedb-v1.js'){res.setHeader('Content-Type','application/javascript');res.end(backend);return;}
  if(p==='/version.json'){res.setHeader('Content-Type','application/json');res.end(JSON.stringify({version}));return;}
  const f=path.join(dir,p);
- if(['/routine-model.js','/routine-builder.js','/routine-builder.css'].includes(p)){res.setHeader('Content-Type',p.endsWith('.css')?'text/css':'application/javascript');res.end(fs.readFileSync(f));return;}
+ if(['/routine-model.js','/routine-builder.js','/routine-builder.css','/workout-session.js','/routine-workout-ui.js'].includes(p)){res.setHeader('Content-Type',p.endsWith('.css')?'text/css':'application/javascript');res.end(fs.readFileSync(f));return;}
  if(p.endsWith('.js')){res.setHeader('Content-Type','application/javascript');res.end('');return;}
  res.statusCode=404;res.end('');
 });
 (async()=>{
  await new Promise(r=>server.listen(0,'127.0.0.1',r));
  const url='http://127.0.0.1:'+server.address().port;
- const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||'/usr/bin/chromium',args:['--no-sandbox']});
+ const browser=await chromium.launch({...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{}),args:['--no-sandbox']});
  try{
  const page=await browser.newPage({viewport:{width:1440,height:950}});
  await page.route('**/*',r=>r.request().url().startsWith(url)?r.continue():r.abort());
@@ -87,11 +95,36 @@ const server=http.createServer((req,res)=>{
  assert.equal(await page.locator('[data-rt-action=delete]').count(),2);
  await page.locator('[data-rt-action=delete]').first().click();
  assert.equal(await page.locator('[data-rt-action=edit]').count(),1);
+ // Active training on mobile. Input values survive pause/back and set commits.
+ await page.locator('[data-rt-action=start]').click();
+ await page.locator('[data-wk-field=count]').fill('12');
+ await page.locator('[data-wk-field=kg]').fill('15.5');
+ await page.locator('[data-rpe="8"]').click();
+ await page.locator('[data-wk-action=back]').click();
+ await page.locator('[data-rt-action=resume]').click();
+ assert.equal(await page.locator('[data-wk-field=kg]').inputValue(),'15.5');
+ assert.equal(await page.locator('[data-wk-field=count]').inputValue(),'12');
+ assert.equal(await page.locator('[data-rpe="8"]').getAttribute('aria-pressed'),'true');
+ assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+2),false,'mobile training overflow');
+ await page.screenshot({path:path.join(dir,'tests','workout-mobile.png'),fullPage:false});
+ await page.locator('[data-wk-action=complete]').click();
+ await page.waitForFunction(()=>Object.values(__workoutRecords()).flat().length===1);
+ const actual=await page.evaluate(()=>Object.values(__workoutRecords()).flat()[0]);
+ assert.equal(actual.rpe,8);assert.equal(actual.workout.blocks[0].weightKg,15.5);assert.equal(actual.workout.blocks[0].reps,12);
+ await page.locator('[data-wk-action=complete]').click(); // prefilled planned set
+ await page.waitForFunction(()=>Object.values(__workoutRecords()).flat().length===2);
+ await page.locator('[data-wk-clock]').waitFor({state:'visible'});
+ await page.locator('[data-wk-action=dismiss-rest]').click();
+ await page.locator('[data-wk-action=skip]').click();
+ await page.locator('[data-wk-action=finish]').click();
+ await page.locator('[data-wk-action=history]').waitFor();
+ assert.equal(await page.evaluate(()=>Object.values(__workoutRecords()).flat().length),2);
+ await page.locator('[data-wk-action=back]').first().click();
  await page.evaluate(()=>__switchFixture('fixture-b'));
  await page.locator('.tab[data-page=routines]').click();
- assert.equal(await page.locator('[data-rt-action=edit]').count(),0);
+ assert.equal(await page.locator('[data-rt-action=edit]').count(),0);assert.equal(await page.locator('[data-rt-action=resume]').count(),0);
  assert.deepEqual(await page.evaluate(()=>__routineWrites()),['save','save','save','delete']);
- assert.deepEqual(errors.filter(e=>/routine|rt-|CFitRoutine/i.test(e)),[]);
+ assert.deepEqual(errors.filter(e=>/routine|rt-|CFitRoutine|workout|CFitWorkout/i.test(e)),[]);
  console.log('Browser: desktop and mobile, library filters, set edits, order, muscle map, save/reopen, duplicate/delete and account isolation passed.');
  }finally{await browser.close();server.close();}
 })().catch(e=>{console.error(e);server.close();process.exit(1);});
