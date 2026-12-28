@@ -87,3 +87,51 @@ html[data-theme=dark] .rt-btn.primary{color:#17100b}
  .rt-set-row .rt-btn{min-width:28px}
 }
 #cfitRoutineRoot [hidden]{display:none!important}
+
+/* Active training — large controls and a single vertical mobile flow. */
+.wk-view{max-width:760px;margin:auto;display:grid;gap:12px;min-width:0}
+.wk-resume{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+.wk-resume strong,.wk-resume small{display:block;overflow-wrap:anywhere}
+.wk-progress{display:grid;gap:7px;padding:2px 0}
+.wk-progress progress{width:100%;height:10px;accent-color:var(--brand);border:0;border-radius:9px;overflow:hidden}
+.wk-current{display:grid;gap:14px}
+.wk-current-top{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;color:var(--muted)}
+.wk-set-type{background:var(--soft);color:var(--brand2);padding:5px 9px;border-radius:8px;font-size:13px;font-weight:700}
+.wk-current h3{font-size:clamp(21px,4vw,30px);line-height:1.25;overflow-wrap:anywhere;margin:0}
+.wk-current p{margin:0;overflow-wrap:anywhere}
+.wk-goal,.wk-note{font-size:14px;color:var(--muted)}
+.wk-note{white-space:pre-wrap;border-left:3px solid var(--line);padding-left:10px}
+.wk-fields{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.wk-field{display:grid;gap:7px;font-weight:700;min-width:0}
+.wk-stepper{display:grid;grid-template-columns:48px minmax(0,1fr) 48px;align-items:stretch;gap:5px}
+.wk-stepper .rt-btn{font-size:23px;padding:0}
+.wk-stepper input{height:56px;font-size:22px;text-align:center;font-variant-numeric:tabular-nums;padding:4px;min-width:0}
+.wk-stepper input::-webkit-inner-spin-button,.wk-stepper input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+.wk-stepper input{appearance:textfield}
+.wk-btn{min-height:46px;touch-action:manipulation}
+.wk-rpe{display:grid;gap:8px}
+.wk-rpe-grid{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:5px}
+.wk-rpe-grid button{padding:0;min-width:0;font-size:16px;font-weight:700}
+.wk-rpe-grid button[aria-pressed=true]{background:var(--brand);color:#fff;border-color:var(--brand)}
+.wk-scale{display:flex;justify-content:space-between;color:var(--muted);font-size:12px}
+.wk-main-action button{width:100%;min-height:56px;font-size:18px}
+.wk-secondary{display:flex;justify-content:space-between;gap:10px}
+.wk-secondary button{flex:1}
+.wk-rest{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.wk-rest>div{display:grid;gap:4px;color:var(--muted)}
+.wk-rest strong{font-size:28px;color:var(--brand2);font-variant-numeric:tabular-nums}
+.wk-next{display:grid;gap:4px}
+.wk-finished{display:grid;gap:12px}
+.wk-result{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 0;border-top:1px solid var(--line);font-size:13px;overflow-wrap:anywhere}
+.wk-result small{display:block;color:var(--muted)}
+.wk-result>span{text-align:right}
+.wk-results summary{cursor:pointer;font-weight:700;padding:5px 0}
+@media(max-width:550px){
+ .wk-fields{grid-template-columns:1fr;gap:10px}
+ .wk-stepper{grid-template-columns:52px minmax(0,1fr) 52px}
+ .wk-rpe-grid{grid-template-columns:repeat(5,minmax(0,1fr))}
+ .wk-current{gap:12px}
+ .wk-view .rt-heading>div{min-width:0;overflow-wrap:anywhere}
+ .wk-resume{flex-wrap:wrap}
+ .wk-resume .rt-btn{flex:1}
+}
