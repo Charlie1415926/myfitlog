@@ -69,6 +69,7 @@ const server=http.createServer((req,res)=>{
  await page.locator('[data-item]').last().locator('[data-rt-action=up]').click();
  assert.match(await page.locator('[data-item]').first().innerText(),/啞鈴划船/);
  await page.locator('[data-rt-summary] details summary').click();
+ await page.locator('.rt-model svg').waitFor({state:'attached'});
  assert.equal(await page.locator('.rt-model svg').count(),1);
  await page.screenshot({path:path.join(dir,'tests','routine-desktop.png'),fullPage:false});
  await page.locator('[data-rt-save]').first().click();
