@@ -615,7 +615,7 @@ html[data-theme=light] .rpe-readonly strong{color:#a94400}
 </style><style id="real-glass-neon-v2">
 /* Optical glass: layered specular reflections, edge highlights and colored light spill.
    No overlay elements, layout changes, or clipping of scrollable dialogs. */
-html[data-theme=dark]{--glass-edge:rgba(255,194,145,.25);--glass-top:rgba(255,255,255,.21);--glass-bottom:rgba(255,112,30,.15);--glass-spill:rgba(255,106,10,.17);--glass-shadow:rgba(0,0,0,.46);--glass-reflect:rgba(255,255,255,.075);--glass-tint:rgba(18,19,23,.56);--glass-inner:rgba(15,16,20,.39);--glass-input:rgba(8,10,13,.71);--lamp-core:#ffe2a5;--lamp-color:#ff8b23;--lamp-halo:#ff5800;--lamp-ink:#211006}
+html[data-theme=dark]{--glass-edge:rgba(255,194,145,.25);--glass-top:rgba(255,255,255,.21);--glass-bottom:rgba(255,112,30,.15);--glass-spill:transparent;--glass-shadow:rgba(0,0,0,.46);--glass-reflect:rgba(255,255,255,.075);--glass-tint:rgba(18,19,23,.56);--glass-inner:rgba(15,16,20,.39);--glass-input:rgba(8,10,13,.71);--lamp-core:#ffe2a5;--lamp-color:#ff8b23;--lamp-halo:#ff5800;--lamp-ink:#211006}
 html[data-theme=light]{--glass-edge:rgba(190,100,37,.33);--glass-top:rgba(255,255,255,.91);--glass-bottom:rgba(232,135,54,.16);--glass-spill:rgba(249,136,43,.18);--glass-shadow:rgba(137,78,35,.15);--glass-reflect:rgba(255,255,255,.25);--glass-tint:rgba(255,255,255,.42);--glass-inner:rgba(255,255,255,.39);--glass-input:rgba(255,255,255,.78);--lamp-core:#ffe4bd;--lamp-color:#e87c22;--lamp-halo:#f38632;--lamp-ink:#753000}
 html[data-theme] :is(.card,.cloudbar,.editor-preview){
 background:linear-gradient(132deg,var(--glass-reflect),transparent 28%),radial-gradient(ellipse at 100% 100%,var(--glass-spill),transparent 52%),var(--glass-tint);
@@ -667,8 +667,8 @@ html[data-theme] body::after{content:none;display:none}
 html[data-theme] .preview-light{background:#fff1e2;isolation:isolate}
 html[data-theme] .preview-light::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:#fff1e2 url("./assets/aurora-glass.webp") center center/cover no-repeat;filter:grayscale(1) url(#aurora-orange-palette)}
 html[data-theme] .preview-dark{background:#10090a url("./assets/lava-glass.webp") center center/cover no-repeat}
-html[data-theme=light] .card{background:linear-gradient(132deg,rgba(255,255,255,.22),transparent 28%),radial-gradient(ellipse at 100% 100%,rgba(255,145,56,.10),transparent 52%),rgba(255,255,255,.43)}
-html[data-theme=dark] .card{background:linear-gradient(132deg,rgba(255,255,255,.075),transparent 28%),radial-gradient(ellipse at 100% 100%,rgba(255,106,10,.10),transparent 52%),rgba(18,19,23,.56)}
+html[data-theme=light] .card{background:linear-gradient(132deg,rgba(255,255,255,.22),transparent 28%),rgba(255,255,255,.43)}
+html[data-theme=dark] .card{background:linear-gradient(132deg,rgba(255,255,255,.075),transparent 28%),rgba(18,19,23,.56)}
 @media(prefers-reduced-transparency:reduce){html[data-theme] .card{background:var(--card)}}
 </style><style id="matched-dark-glass">
 /* Preserve the aurora wallpaper geometry; map its luminance to warm neon colors. */
