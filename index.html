@@ -1723,10 +1723,12 @@ function galleryFor(e){
  // shown to everyone who receives the public row; a personal cover still wins.
  const pubUrl=typeof e.thumbnailUrl==='string'&&e.thumbnailUrl.length<=140000
   &&(/^(?:data:image\/(?:webp|jpeg|png);base64,[A-Za-z0-9+/]+={0,2}|https:\/\/[^\s"'<>]+)$/.test(e.thumbnailUrl))?e.thumbnailUrl:'';
- const pub=pubUrl?[{id:'public:thumbnail',url:pubUrl,label:'公用庫縮圖'}]:[];
+ const published=window.CloudTraining?.getPublicGallery?.(e.id)||{images:[],cover:''};
+ const uploaded=published.images.map(x=>({id:'public:'+x.id,url:x.url,label:'公用圖片',published:true}));
+ const pub=[...uploaded,...(pubUrl?[{id:'public:thumbnail',url:pubUrl,label:'公用庫縮圖'}]:[])];
  const images=[...pub,...system,...personal.images.map(x=>({id:'personal:'+x.id,url:x.url,label:'個人圖片',private:true}))];
- const cover=images.find(x=>x.id===personal.cover)||pub[0]||system[0]||images[0];
- return {images,cover,personal,defaults,system};
+ const cover=images.find(x=>x.id===personal.cover)||uploaded.find(x=>x.id===published.cover)||pub.find(x=>x.id==='public:thumbnail')||system[0]||images[0];
+ return {images,cover,personal,defaults,system,pub,uploaded,published};
 }
 function thumbnailSources(e){const g=galleryFor(e);return [...new Set([g.cover?.url,...g.images.map(x=>x.url)].filter(Boolean))];}
 function thumbnailFailed(img){let rest;try{rest=JSON.parse(img.dataset.remaining||'[]')}catch{rest=[]}if(rest.length){img.dataset.remaining=JSON.stringify(rest.slice(1));img.src=rest[0];}else img.remove();}
@@ -1795,7 +1797,9 @@ function renderThumbnailEditor(e,p){
  const strip=document.createElement('div');strip.style.cssText='display:flex;gap:8px;overflow-x:auto;padding:4px 0 8px';
  const actions=document.createElement('div');actions.className='toolbar';
  const file=document.createElement('input');file.type='file';file.accept='image/*,.heic,.heif';file.hidden=true;
- const ready=!!cloud?.thumbnailReady&&systemGalleryReady;
+ const admin=!!cloud?.isAdmin&&!!cloud?.isPublicEdit?.(e.id);
+ const ready=admin?!!cloud.ready:!!cloud?.thumbnailReady&&systemGalleryReady;
+ const prefix=admin?'public:':'personal:';
  const busy=galleryOperations.has(key);
  function button(parent,label,fn,disabled=false){const b=document.createElement('button');b.type='button';b.className='btn small';b.textContent=label;b.disabled=disabled;b.onclick=fn;parent.append(b);return b;}
  function activeOwner(){return !!owner&&usableData(cloud)&&cloud.favoriteScope===owner;}
@@ -1813,11 +1817,11 @@ function renderThumbnailEditor(e,p){
   let error='';
   try{
    if(source){op.url=await compressPrivateThumbnail(source);if(!activeOwner())throw Error(t('帳號已變更，請重新選擇圖片','Account changed; select the photo again'));galleryOperations.set(key,'saving');redraw();}
-   await cloud.mutateGallery(e.id,op);
+   await (admin?cloud.mutatePublicGallery(e.id,op):cloud.mutateGallery(e.id,op));
    if(!activeOwner())return;
-   if(op.type==='add'){galleryPreview.set(key,'personal:'+op.id);toast(t('圖片已新增','Image added'));}
+   if(op.type==='add'){galleryPreview.set(key,prefix+op.id);toast(admin?t('公用圖片已發布','Public image published'):t('圖片已新增','Image added'));}
    else if(op.type==='restore')galleryPreview.delete(key);
-   else if(op.type==='delete'&&galleryPreview.get(key)==='personal:'+op.id)galleryPreview.delete(key);
+   else if(op.type==='delete'&&galleryPreview.get(key)===prefix+op.id)galleryPreview.delete(key);
    else if(op.type==='deleteSystem'&&galleryPreview.get(key)===op.id)galleryPreview.delete(key);
   }catch(err){error=err?.message||String(err);if(activeOwner())toast(error);}
   finally{galleryOperations.delete(key);redraw(error);}
@@ -1839,14 +1843,23 @@ function renderThumbnailEditor(e,p){
    img.onload=()=>{b.style.display='grid';};img.onerror=()=>{b.style.display='none';};b.append(img);img.src=item.url;
    const label=document.createElement('span');label.textContent=(item.id===g.cover?.id?'★ ':'')+item.label;b.append(label);
   }
-  if(!cloud?.isAdmin&&usableData(cloud)&&selected){
+  if(admin&&selected?.published){
+   button(actions,t('設為公用封面','Set public cover'),()=>save({type:'cover',cover:selected.id}),busy||!ready||selected.id===g.published.cover);
+   button(actions,t('刪除公用圖片','Delete public image'),()=>{if(confirm(t('從公用動作庫刪除這張圖片？所有使用者同步後都將看不到這張公用圖片。','Remove this public image for everyone?')))save({type:'delete',id:selected.id.slice(7)});},busy||!ready);
+  }else if(!cloud?.isAdmin&&usableData(cloud)&&selected){
    button(actions,t('設為封面','Set cover'),()=>save({type:'cover',cover:selected.id}),busy||!ready||selected.id===g.cover?.id);
    if(selected.private){const id=selected.id.slice(9);button(actions,'←',()=>save({type:'move',id,delta:-1}),busy||!ready);button(actions,'→',()=>save({type:'move',id,delta:1}),busy||!ready);button(actions,t('刪除圖片','Delete image'),()=>{if(confirm(t('刪除這張個人圖片？','Delete this image?')))save({type:'delete',id});},busy||!ready);}
-   else{button(actions,t('刪除圖片','Delete image'),()=>{if(confirm(t('只在自己的帳號刪除這張預設圖片？可用恢復預設封面還原。','Hide this default image in your account? You can restore it later.')))save({type:'deleteSystem',id:selected.id});},busy||!ready);}
+   else if(selected.id.startsWith('system:')){button(actions,t('刪除圖片','Delete image'),()=>{if(confirm(t('只在自己的帳號刪除這張預設圖片？可用恢復預設封面還原。','Hide this default image in your account? You can restore it later.')))save({type:'deleteSystem',id:selected.id});},busy||!ready);}
   }
  }
  wrap.append(preview,strip,actions,note,bar,file);
- if(!cloud?.isAdmin&&usableData(cloud)){
+ if(admin){
+  const phase=galleryOperations.get(key),limit=cloud.publicGalleryLimit??10,disabled=busy||!ready||g.uploaded.length>=limit;
+  note.textContent=phase==='compressing'?t('正在壓縮照片…','Compressing photo…'):phase==='saving'?t('正在發布公用圖片…','Publishing public image…'):ready?t('公用圖片 '+g.uploaded.length+'/'+limit+' · 所有使用者同步後可見','Public images '+g.uploaded.length+'/'+limit+' · Visible to everyone after sync'):t('正在讀取公用動作庫…','Loading public catalog…');
+  button(bar,t('新增公用圖片','Add public image'),()=>file.click(),disabled);
+  file.onchange=()=>{const source=file.files[0];file.value='';if(source)save({type:'add',id:crypto.randomUUID()},source);};
+  button(bar,t('公用圖片網址','Public image URL'),()=>{const v=prompt(t('貼上 HTTPS 圖片網址（公開給所有使用者）','Enter a public HTTPS image URL'));if(v?.trim())save({type:'add',id:crypto.randomUUID(),url:v.trim()});},disabled);
+ }else if(!cloud?.isAdmin&&usableData(cloud)){
   const phase=galleryOperations.get(key);
   note.textContent=phase==='compressing'?t('正在壓縮照片…','Compressing photo…'):phase==='saving'?t('正在儲存圖片…','Saving image…'):ready?t('圖片'+items.length+(Number.isFinite(cloud.imageLimit??10)?'/'+(cloud.imageLimit??10):'')+'  (自行新增圖片僅自己可見)','Images '+items.length+(Number.isFinite(cloud.imageLimit??10)?'/'+(cloud.imageLimit??10):'')+'  (Custom images are visible only to you)'):cloud.thumbnailError||(systemGalleryError?t('預設圖片資訊讀取失敗，請重新載入網頁。','Default image list unavailable. Reload the page.'):t('正在讀取圖片設定與預設圖片資訊…','Loading private and default images…'));
   const add=url=>save({type:'add',id:crypto.randomUUID(),url});
@@ -3912,6 +3925,7 @@ window.StrengthApp={
  refreshThumbnails:()=>{renderResults();renderDetail();refreshLists();},
  refreshLists,
  systemGalleryIds:id=>systemGalleryReady?systemGallery({id}).map(x=>x.id):null,
+ publicGalleryIds:id=>galleryFor(state.exercises.find(e=>e.id===id)||{id}).pub.map(x=>x.id),
   getExercises:()=>state.exercises,
   showSearch:()=>showPage('search'),
   initialExercises:()=>migrateExercises(clone(INITIAL_DATA)),
@@ -3952,7 +3966,7 @@ document.querySelector('#restorePublicCatalog').onclick=openCatalogRestore;
 document.querySelector('#cancelCatalogRestore').onclick=()=>document.querySelector('#restoreCatalogDialog').close();
 document.querySelector('#confirmCatalogRestore').onclick=submitCatalogRestore;
 renderAll()});
-</script><script type="module" src="cloud-sync-fedb-v1.js?v=20261224-admin-dup16-2"></script><script id="cfitlog-startup-watchdog">(function(){
+</script><script type="module" src="cloud-sync-fedb-v1.js?v=20261228-public-gallery-1"></script><script id="cfitlog-startup-watchdog">(function(){
 const status=document.getElementById('cloudStatus'),button=document.getElementById('googleLogin');
 if(!status||!button)return;
 setTimeout(()=>{if(window.CloudTraining)return;
