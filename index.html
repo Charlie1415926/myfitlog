@@ -1232,7 +1232,54 @@ function matchesMuscle(e,id){
 }
 function fedbLocale(e){if(!e)return null;return window.MyFitLogFedbZh?.[e.externalSource?.id]||null;}
 function fedbHash(s){let h=2166136261;s=String(s||'');for(let i=0;i<s.length;i++)h=Math.imul(h^s.charCodeAt(i),16777619);return (h>>>0).toString(16);}
-function fedbDescription(e){const t=fedbLocale(e),original=nl(e.description||'尚未填寫');if(!t||t.originalHash!==fedbHash(e.description))return original;return '<div class="fedb-zh-description">'+nl(t.description)+'</div><div class="fedb-en-description">'+original+'</div>';}
+// Public text is resolved at display time. Canonical exercise fields stay
+// unchanged for old clients, and a member's own changed field takes precedence.
+const exerciseTextDefaultLocales=['zh-Hant','en'];
+const exerciseTextLocale=()=>document.documentElement.lang||'zh-Hant';
+const dbTextExercise=e=>e?.externalSource?.provider==='Free Exercise DB'&&String(e.id).startsWith('fedb-');
+function legacyExerciseText(e,lang){
+ const t=fedbLocale(e),name=String(e?.name||''),description=String(e?.description||'');
+ if(lang==='zh-Hant')return {name:t?.en===name?t.zh:name,description:t?.originalHash===fedbHash(description)?t.description:description};
+ if(lang==='en')return {name:t?.zh===name?t.en:name,description};
+ return {name:'',description:''};
+}
+function exerciseText(e,lang=exerciseTextLocale()){
+ if(!dbTextExercise(e))return {name:String(e?.name||''),description:String(e?.description||'')};
+ const base=window.CloudTraining?.getPublicText?.(e.id),legacy=legacyExerciseText(e,lang),custom=base?.translations?.[lang]||{};
+ const name=base&&String(e.name||'')===String(base.name||'')&&Object.hasOwn(custom,'name')?custom.name:legacy.name;
+ const description=base&&String(e.description||'')===String(base.description||'')&&Object.hasOwn(custom,'description')?custom.description:legacy.description;
+ return {name,description};
+}
+function exerciseName(e,lang=exerciseTextLocale()){return exerciseText(e,lang).name||legacyExerciseText(e,'en').name;}
+function exerciseNameMarkup(e){
+ if(!dbTextExercise(e))return esc(e?.name||'');
+ return '<span data-cfit-exercise-name="'+esc(e.id)+'" data-cfit-user-text>'+esc(exerciseName(e))+'</span>';
+}
+function exerciseSearchText(e){
+ const t=fedbLocale(e),translations=window.CloudTraining?.getPublicText?.(e.id)?.translations||{};
+ return [e.name,t?.zh,t?.en,e.description,...Object.values(translations).flatMap(x=>[x.name,x.description])];
+}
+function fedbDescription(e){
+ if(!dbTextExercise(e))return nl(e.description||'尚未填寫');
+ const desc=exerciseText(e).description;
+ return '<div data-cfit-exercise-description="'+esc(e.id)+'" data-cfit-user-text>'+nl(desc||listT('尚未填寫','Not provided'))+'</div>';
+}
+function refreshLocalizedExerciseText(){
+ const rows=new Map(state.exercises.map(e=>[String(e.id),e]));
+ document.querySelectorAll('[data-cfit-exercise-name]').forEach(node=>{
+  const e=rows.get(node.dataset.cfitExerciseName);if(e)node.textContent=exerciseName(e);
+ });
+ document.querySelectorAll('[data-cfit-exercise-description]').forEach(node=>{
+  const e=rows.get(node.dataset.cfitExerciseDescription);if(e)node.innerHTML=nl(exerciseText(e).description||listT('尚未填寫','Not provided'));
+ });
+ document.querySelectorAll('[data-cfit-exercise-search-title]').forEach(node=>{
+  const e=rows.get(node.dataset.cfitExerciseSearchTitle);if(e){node.title=exerciseName(e);node.setAttribute('aria-label',exerciseName(e)+' · '+primaryTrainingSummary(e));}
+ });
+ document.querySelectorAll('.history-entry-title[data-eid],.record-check[data-eid]').forEach(node=>{const e=rows.get(node.dataset.eid);if(e){const name=exerciseName(e),check=node.classList.contains('record-check');node.setAttribute('aria-label',check?listT('選擇 '+name+' 的訓練紀錄','Select workout for '+name):listT('查看 '+name+' 的訓練紀錄','View workout for '+name));}});
+ if(state.page==='search')renderResults();
+ if(state.page==='lists')refreshLists();
+ if(document.querySelector('#exerciseHistoryDialog[open]'))refreshExerciseHistoryDialog();
+}
 
 const LIST_ICON_KEYS=['arm','core','leg','yoga','brand'];
 const LIST_ICON_LABELS={arm:['手臂','Arms'],core:['腹部','Core'],leg:['腿部','Legs'],yoga:['瑜珈','Yoga'],brand:['其他','Other']};
@@ -1257,8 +1304,7 @@ function syncListScope(){
  }
 }
 function listExerciseMatches(e,q){
- const locale=fedbLocale(e);
- return !q||[e.name,locale?.zh,locale?.en,e.large,e.detail,e.primary,e.secondary,e.description,...equipmentsOf(e)].filter(Boolean).join(' ').toLowerCase().includes(q);
+ return !q||[...exerciseSearchText(e),e.large,e.detail,e.primary,e.secondary,...equipmentsOf(e)].filter(Boolean).join(' ').toLowerCase().includes(q);
 }
 function renderLists(){
  syncListScope();
@@ -1289,7 +1335,7 @@ function renderLists(){
  const icons=edit?'<div class="cfit-icon-choices" id="cfitInlineIcons" '+(edit.iconsOpen?'':'hidden')+'>'+LIST_ICON_KEYS.map(key=>'<button type="button" class="btn cfit-inline-choice" data-inline-icon="'+key+'" aria-pressed="'+(key===edit.icon)+'">'+listIcon(key)+'<small>'+listT(...LIST_ICON_LABELS[key])+'</small></button>').join('')+'</div>':'';
  root.innerHTML='<div class="cfit-list-head"><button type="button" class="btn small" id="cfitListsBack">‹ '+listT('我的清單','My lists')+'</button>'+(edit||folder.system?'':'<button type="button" class="btn small" id="cfitFolderEdit">'+listT('編輯清單','Edit list')+'</button>')+'</div><div class="cfit-folder-title">'+icon+'<div>'+name+'<span class="muted">'+listT(ids.length+' 個動作',ids.length+' exercises')+'</span></div></div>'+icons+toolbar+
   (ids.length?'<div class="cfit-folder-exercises">'+ids.map(eid=>{
-   const e=catalog.get(eid),desc='<span class="cfit-folder-exercise-copy"><strong>'+esc(e?.name||listT('動作已不存在','Exercise unavailable'))+'</strong>'+(e?'<small class="muted">'+esc(primaryTrainingSummary(e))+'</small>':'')+'</span>';
+   const e=catalog.get(eid),desc='<span class="cfit-folder-exercise-copy"><strong>'+(e?exerciseNameMarkup(e):esc(listT('動作已不存在','Exercise unavailable')))+'</strong>'+(e?'<small class="muted">'+esc(primaryTrainingSummary(e))+'</small>':'')+'</span>';
    const thumbnail=e?exerciseThumb(e):'';
    const content=edit?'<div class="cfit-folder-exercise-link">'+thumbnail+desc+'</div>':'<button type="button" class="cfit-folder-exercise-link" data-list-exercise="'+esc(eid)+'" aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown" '+(!e?'disabled':'')+'>'+thumbnail+desc+'</button>';
    return '<div class="cfit-folder-exercise" data-list-card="'+esc(eid)+'">'+content+(edit?'<button class="btn small danger list-remove" type="button" data-list-remove="'+esc(eid)+'" aria-label="'+esc(listT('從清單移除','Remove from list')+(e?' · '+e.name:''))+'" title="'+listT('從清單移除','Remove from list')+'">×</button>':'')+'</div>';
@@ -1460,13 +1506,13 @@ function renderFolderSearch(){
  const q=search.q.trim().toLowerCase(),results=folder.exerciseIds.map(id=>lookup.get(id)).filter(e=>e&&listExerciseMatches(e,q)&&matchesMuscle(e,search.muscle)&&(!search.equipment||equipmentsOf(e).includes(search.equipment)));
  document.getElementById('cfitListSearchTotal').textContent=listT('找到 '+results.length+' 個動作',results.length+' exercises found');
  const root=document.getElementById('cfitListSearchResults');
- root.innerHTML=results.length?results.map(e=>'<button class="cfit-folder-match" type="button" data-list-match="'+esc(e.id)+'" aria-pressed="'+(String(e.id)===search.selected)+'">'+exerciseThumb(e)+'<span><strong>'+esc(e.name)+'</strong><small class="muted">'+esc(primaryTrainingSummary(e))+'</small></span></button>').join(''):'<div class="empty">'+listT('清單內沒有符合條件的動作','No matching exercises in this list.')+'</div>';
+ root.innerHTML=results.length?results.map(e=>'<button class="cfit-folder-match" type="button" data-list-match="'+esc(e.id)+'" aria-pressed="'+(String(e.id)===search.selected)+'">'+exerciseThumb(e)+'<span><strong>'+exerciseNameMarkup(e)+'</strong><small class="muted">'+esc(primaryTrainingSummary(e))+'</small></span></button>').join(''):'<div class="empty">'+listT('清單內沒有符合條件的動作','No matching exercises in this list.')+'</div>';
  const detail=document.getElementById('cfitListSearchPreview');
  function preview(){
   const e=results.find(x=>String(x.id)===search.selected);detail.hidden=!e;
   root.querySelectorAll('[data-list-match]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.listMatch===search.selected)));
   if(!e){search.selected='';detail.replaceChildren();return;}
-  detail.innerHTML='<h4>'+esc(e.name)+'</h4><div>'+fedbDescription(e)+'</div><button type="button" class="btn small" id="cfitListOpenDetails">'+listT('開啟完整動作','Open full exercise')+'</button>';
+  detail.innerHTML='<h4>'+exerciseNameMarkup(e)+'</h4><div>'+fedbDescription(e)+'</div><button type="button" class="btn small" id="cfitListOpenDetails">'+listT('開啟完整動作','Open full exercise')+'</button>';
   detail.querySelector('button').onclick=()=>openFolderExercise(String(e.id),true);
  }
  root.querySelectorAll('[data-list-match]').forEach(b=>b.onclick=()=>{search.selected=b.dataset.listMatch;preview();detail.scrollIntoView({block:'nearest'});});
@@ -1526,7 +1572,7 @@ function renderListPicker(){
  const members=new Set(folder.exerciseIds);
  const rows=state.exercises.filter(e=>!members.has(String(e.id))&&listExerciseMatches(e,q)&&(!equipment||equipmentsOf(e).includes(equipment))&&(!muscle||simplifyMuscleIds([...(e.primaryMuscles||[]),...(e.secondaryMuscles||[])]).includes(muscle))).sort((a,b)=>a.name.localeCompare(b.name,'zh-Hant'));
  const root=document.getElementById('cfitPickerResults');
- root.innerHTML=rows.length?rows.slice(0,listPicker.limit).map(e=>'<label class="cfit-picker-row"><input type="checkbox" data-picker-eid="'+esc(e.id)+'" '+(listPicker.checked.has(String(e.id))?'checked':'')+'>'+exerciseThumb(e)+'<span><strong>'+esc(e.name)+'</strong><small class="muted">'+esc(primaryTrainingSummary(e))+'</small></span></label>').join(''):'<div class="empty">'+listT('沒有符合條件且尚未加入的動作','No matching exercises to add')+'</div>';
+ root.innerHTML=rows.length?rows.slice(0,listPicker.limit).map(e=>'<label class="cfit-picker-row"><input type="checkbox" data-picker-eid="'+esc(e.id)+'" '+(listPicker.checked.has(String(e.id))?'checked':'')+'>'+exerciseThumb(e)+'<span><strong>'+exerciseNameMarkup(e)+'</strong><small class="muted">'+esc(primaryTrainingSummary(e))+'</small></span></label>').join(''):'<div class="empty">'+listT('沒有符合條件且尚未加入的動作','No matching exercises to add')+'</div>';
  root.querySelectorAll('[data-picker-eid]').forEach(b=>b.onchange=()=>{if(b.checked)listPicker.checked.add(b.dataset.pickerEid);else listPicker.checked.delete(b.dataset.pickerEid);updateListPickerCount();});
  const more=document.getElementById('cfitPickerMore');more.hidden=rows.length<=listPicker.limit;
  document.getElementById('cfitPickerTotal').textContent=listT('找到 '+rows.length+' 個動作',rows.length+' exercises found');
@@ -1561,7 +1607,7 @@ function bindLists(){
 
 function filtered(){
  const q=state.filters.q.trim().toLowerCase();
- return state.exercises.filter(e=>matchesMuscle(e,state.filters.muscle)&&(!state.filters.equipment||equipmentsOf(e).includes(state.filters.equipment))&&(!q||[e.name,fedbLocale(e)?.zh,e.large,e.detail,e.primary,e.secondary,e.description].join(' ').toLowerCase().includes(q))).sort((a,b)=>a.name.localeCompare(b.name,'zh-Hant'));
+ return state.exercises.filter(e=>matchesMuscle(e,state.filters.muscle)&&(!state.filters.equipment||equipmentsOf(e).includes(state.filters.equipment))&&(!q||[...exerciseSearchText(e),e.large,e.detail,e.primary,e.secondary].join(' ').toLowerCase().includes(q))).sort((a,b)=>a.name.localeCompare(b.name,'zh-Hant'));
 }
 function updateMobileSearchSummary(){}
 // Navigation is in-memory only: no exercise data, schema or cloud writes.
@@ -1737,7 +1783,7 @@ function renderResults(){
  const list=filtered(),resultList=searchResultsElement();
  rememberSearchScroll();
  document.querySelector('#resultCount').textContent=`找到 ${list.length} 個動作`;
- resultList.innerHTML=list.length?list.map(x=>`<div class="cfit-folder-exercise${x.id===state.selectedId?' active':''}"><button type="button" class="cfit-folder-exercise-link" data-id="${esc(x.id)}" title="${esc(x.name)}" aria-label="${esc(x.name+' · '+primaryTrainingSummary(x))}">${exerciseThumb(x)}<span class="cfit-folder-exercise-copy"><strong>${esc(x.name)}</strong><small class="muted">${esc(primaryTrainingSummary(x))}</small></span>${x.externalSource?.provider==='Free Exercise DB'?'<span class="fedb-source" aria-label="Free Exercise DB">DB</span>':''}</button></div>`).join(''):'<div class="empty">沒有符合條件的動作</div>';
+ resultList.innerHTML=list.length?list.map(x=>`<div class="cfit-folder-exercise${x.id===state.selectedId?' active':''}"><button type="button" class="cfit-folder-exercise-link" data-id="${esc(x.id)}" data-cfit-exercise-search-title="${esc(x.id)}" title="${esc(exerciseName(x))}" aria-label="${esc(exerciseName(x)+' · '+primaryTrainingSummary(x))}">${exerciseThumb(x)}<span class="cfit-folder-exercise-copy"><strong>${exerciseNameMarkup(x)}</strong><small class="muted">${esc(primaryTrainingSummary(x))}</small></span>${x.externalSource?.provider==='Free Exercise DB'?'<span class="fedb-source" aria-label="Free Exercise DB">DB</span>':''}</button></div>`).join(''):'<div class="empty">沒有符合條件的動作</div>';
  resultList.querySelectorAll('button[data-id]').forEach(b=>b.onclick=()=>openExerciseDetail(b.dataset.id));
  restoreSearchScroll();updateMobileSearchSummary();scheduleSearchResultsFade();
 }
@@ -1875,7 +1921,7 @@ function renderThumbnailEditor(e,p){
  paint();const previous=p.querySelector('[data-exercise-gallery]');if(previous)previous.replaceWith(wrap);else head.after(wrap);if(!usableData(cloud)&&!items.length)wrap.hidden=true;
 }
 
-function renderDetail(){const e=getSelected(),p=document.querySelector('#detailPanel');if(!e){p.replaceChildren();p.hidden=true;return}p.hidden=false;const hist=[...(e.history||[])].sort(compareHistory);p.innerHTML=`<div class="card"><div class="exercise-head"><div><div class="crumb">${esc(muscleLabels(simplifyMuscleIds(e.primaryMuscles)).join("、")||e.detail||"未設定肌群")}</div><h2>${esc(e.name)}</h2><div class="muted">器材：${esc(equipmentsOf(e).join("、"))}</div></div><div class="toolbar" style="justify-content:flex-end"><button class="btn small" id="editExercise">編輯資料</button><button class="btn small" id="restoreExercise" disabled>${listT('恢復預設','Restore defaults')}</button></div></div><div class="detail-grid"><div class="detail-main"><div class="section"><h3>主要訓練部位</h3><div class="badges">${(e.primary||'未設定').split(/[、,，]/).filter(Boolean).map(x=>`<span class="badge primary">${esc(x.trim())}</span>`).join('')}</div><h3 style="margin-top:16px">次要訓練部位</h3><div class="badges">${(e.secondary||'未設定').split(/[、,，]/).filter(Boolean).map(x=>`<span class="badge secondary">${esc(x.trim())}</span>`).join('')}</div></div><div class="section description-section"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><h3>動作說明</h3></div><div id="descRead" class="pre">${fedbDescription(e)}</div></div></div><div class="detail-side"><div class="section model-section"><h3>肌群模型</h3>
+function renderDetail(){const e=getSelected(),p=document.querySelector('#detailPanel');if(!e){p.replaceChildren();p.hidden=true;return}p.hidden=false;const hist=[...(e.history||[])].sort(compareHistory);p.innerHTML=`<div class="card"><div class="exercise-head"><div><div class="crumb">${esc(muscleLabels(simplifyMuscleIds(e.primaryMuscles)).join("、")||e.detail||"未設定肌群")}</div><h2>${exerciseNameMarkup(e)}</h2><div class="muted">器材：${esc(equipmentsOf(e).join("、"))}</div></div><div class="toolbar" style="justify-content:flex-end"><button class="btn small" id="editExercise">編輯資料</button><button class="btn small" id="restoreExercise" disabled>${listT('恢復預設','Restore defaults')}</button></div></div><div class="detail-grid"><div class="detail-main"><div class="section"><h3>主要訓練部位</h3><div class="badges">${(e.primary||'未設定').split(/[、,，]/).filter(Boolean).map(x=>`<span class="badge primary">${esc(x.trim())}</span>`).join('')}</div><h3 style="margin-top:16px">次要訓練部位</h3><div class="badges">${(e.secondary||'未設定').split(/[、,，]/).filter(Boolean).map(x=>`<span class="badge secondary">${esc(x.trim())}</span>`).join('')}</div></div><div class="section description-section"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><h3>動作說明</h3></div><div id="descRead" class="pre">${fedbDescription(e)}</div></div></div><div class="detail-side"><div class="section model-section"><h3>肌群模型</h3>
 <div class="model-wrap new-model gray-static-model">${MUSCLE_MODEL_MARKUP}</div><div class="model-legend"><span><i class="dot" style="background:#e6333b"></i>主要肌群</span><span><i class="dot" style="background:#ffc247"></i>次要肌群</span><span><i class="dot" style="background:#b4b4b4"></i>未選肌群</span></div>
 </div><div class="video-column">${videoMarkup(e)}</div></div></div><div class="history-full"><div class="section"><h3>訓練紀錄</h3><div class="history-list">${hist.length?hist.map(h=>`<div class="history-item" data-record-id="${esc(h.id)}"><div class="history-date">${esc(h.date||'未標日期')}${h.time?`<div class="qh-record-time">${esc(h.time)}</div>`:''}</div><div class="history-content">${nl(h.content)}</div><span class="detail-rpe-cell" data-hid="${esc(h.id)}">${rpeField(h,'detail-rpe')}</span><div class="detail-record-actions"><button type="button" class="btn small detail-record-edit" data-hid="${esc(h.id)}">編輯</button><button type="button" class="btn small danger detail-record-delete" data-hid="${esc(h.id)}">刪除</button></div></div>`).join(''):'<div class="empty">尚無歷史紀錄</div>'}</div><div class="history-add"><div class="history-date-wrap"><span class="history-mobile-date" id="histDateShort" aria-hidden="true"></span><input type="date" class="input history-add-date" id="histDate" aria-label="訓練日期"></div><div class="history-add-editor"><textarea class="textarea history-add-content" id="histContent" rows="1" placeholder="例如：10 kg × 12 下 × 3 組" aria-label="新增訓練內容"></textarea><button type="button" class="btn small use-last-record" id="useLastHistory">↻ 帶入上次紀錄</button></div><select class="select history-add-rpe" id="histRpe" aria-label="新增紀錄 RPE 1 到 10，可留空"><option value="">RPE</option>${Array.from({length:10},(_,i)=>`<option value="${i+1}">${i+1}</option>`).join('')}</select><button class="btn primary history-add-submit" id="addHist">新增</button></div></div></div>`;applyModel(e);bindDetail(e)}
 
@@ -2879,15 +2925,54 @@ function refreshExerciseQuota(){
  const q=window.CloudTraining?.quotaInfo?.();
  el.textContent=!q?'':q.count===null?listT('正在確認自建動作數量…','Checking custom exercise count…'):Number.isFinite(q.limit)?listT('自建動作 '+q.count+' / '+q.limit+' 個','Custom exercises '+q.count+' / '+q.limit):listT('自建動作 '+q.count+' 個','Custom exercises '+q.count);
 }
+function setupPublicLanguageEditor(root,e){
+ const base=window.CloudTraining?.getPublicText?.(e.id),existing=clone(base?.translations||{});
+ const select=root.querySelector('#formTextLanguage'),name=root.querySelector('#formName'),desc=root.querySelector('#formDesc');
+ const options=[...new Set([...exerciseTextDefaultLocales,...Object.keys(existing)])],initial=new Map(),drafts=new Map();
+ const labelFor=code=>({'zh-Hant':'繁體中文','en':'English'}[code]||code);
+ function addOption(code){
+  if(!options.includes(code))options.push(code);
+  const opt=document.createElement('option');opt.value=code;opt.textContent=labelFor(code);opt.dataset.cfitUserText='';select.append(opt);
+ }
+ function defaults(code){return exerciseTextDefaultLocales.includes(code)?exerciseText(e,code):{name:existing[code]?.name||'',description:existing[code]?.description||''};}
+ for(const code of options)addOption(code);
+ let active=options.includes(exerciseTextLocale())?exerciseTextLocale():'zh-Hant';
+ function remember(){drafts.set(active,{name:name.value.trim(),description:desc.value.trim()});}
+ function show(code){active=code;select.value=code;if(!initial.has(code)){const v=defaults(code);initial.set(code,{name:String(v.name||'').trim(),description:String(v.description||'').trim()});}const v=drafts.get(code)||initial.get(code);name.value=v.name||'';desc.value=v.description||'';}
+ select.onchange=()=>{remember();show(select.value);};
+ root.querySelector('#formAddTextLanguage').onclick=()=>{
+  const input=prompt(listT('輸入語言代碼，例如 ja、ko、fr 或 zh-Hans','Enter a language code, e.g. ja, ko, fr or zh-Hans'));
+  if(!input?.trim())return;
+  let code;try{code=Intl.getCanonicalLocales(input.trim())[0];}catch{}
+  if(!code||code.length>35||!/^[A-Za-z]{2,8}(?:-[A-Za-z0-9]{1,8})*$/.test(code))return toast(listT('語言代碼無效','Invalid language code'));
+  remember();if(!options.includes(code)){if(options.length>=30)return toast(listT('每個動作最多 30 種語言','Maximum 30 languages'));addOption(code);}show(code);
+ };
+ show(active);
+ return {
+  read(){
+   remember();const changes={};
+   for(const [code,values] of drafts){
+    const prior=initial.get(code),diff={};
+    if(values.name!==prior.name){if(!values.name||values.name.length>160)throw Error(listT('動作名稱必填且不可超過 160 字：','Name is required and must be at most 160 characters: ')+labelFor(code));diff.name=values.name;}
+    if(values.description!==prior.description){if(values.description.length>20000)throw Error(listT('動作說明不可超過 20000 字：','Description must be at most 20000 characters: ')+labelFor(code));diff.description=values.description;}
+    if(Object.keys(diff).length)changes[code]=diff;
+   }
+   return Object.keys(changes).length?{expected:existing,changes}:null;
+  }
+ };
+}
 function renderForm(edit=null){
  window.MyFitLogExternal?.reset();
  const root=document.querySelector('#formRoot');
  const e=edit||{large:'',detail:'',name:'',primary:'',secondary:'',description:'',warmup:'',primaryMuscles:[],secondaryMuscles:[]};
+ const publicEdit=!!(edit&&window.CloudTraining?.isPublicEdit?.(edit.id));
+ const privateText=edit&&!publicEdit&&dbTextExercise(edit)?exerciseText(edit):null;
  const primaryIds=[...new Set(e.primaryMuscles||[])],secondaryIds=[...new Set((e.secondaryMuscles||[]).filter(id=>!primaryIds.includes(id)))];
- root.innerHTML=`<div class="card"><div class="exercise-head"><div><div class="crumb">${edit?'編輯現有動作':'建立自訂動作'}${window.CloudTraining?.configured && usableData() ? (window.CloudTraining?.isPublicEdit?.(edit?.id)?' · 共用動作庫':window.CloudTraining?.isLocal?' · 僅本機儲存':' · 僅自己的帳號') : ''}</div><h2>${edit?esc(edit.name):'新增動作'}</h2>${edit?'':'<div id="cfitExerciseQuota" role="status"></div>'}</div></div>
+ root.innerHTML=`<div class="card"><div class="exercise-head"><div><div class="crumb">${edit?'編輯現有動作':'建立自訂動作'}${window.CloudTraining?.configured && usableData() ? (window.CloudTraining?.isPublicEdit?.(edit?.id)?' · 共用動作庫':window.CloudTraining?.isLocal?' · 僅本機儲存':' · 僅自己的帳號') : ''}</div><h2>${edit?exerciseNameMarkup(edit):'新增動作'}</h2>${edit?'':'<div id="cfitExerciseQuota" role="status"></div>'}</div></div>
  <div class="form-grid">
  <div class="field full"><div class="label">使用器材（可複選）</div><div class="equipment-tags" id="formEquipments">${equipmentChecks(equipmentsOf(e))}</div><div class="muscle-text-note">例如啞鈴、訓練椅可以同時勾選，選任一種器材都能找到動作。</div></div>
- <div class="field full"><div class="label">動作名稱</div><input id="formName" class="input" value="${esc(e.name)}"></div>
+ ${publicEdit?`<div class="field full"><label class="label" for="formTextLanguage">${listT('編輯語言（名稱與說明）','Edit language (name and instructions)')}</label><div class="toolbar"><select id="formTextLanguage" class="input" style="flex:1"></select><button type="button" id="formAddTextLanguage" class="btn small">${listT('新增語言','Add language')}</button></div></div>`:''}
+ <div class="field full"><div class="label">動作名稱</div><input id="formName" class="input" value="${esc(privateText?.name??e.name)}" ${publicEdit?'maxlength="160"':''}></div>
  <div class="editor-muscle-layout">
   <div class="editor-muscle-controls">
    <div class="field"><div class="label">主要訓練部位（文字）</div><div class="muscle-text-box"><span id="formPrimaryAuto"></span><input id="formPrimaryManual" value="${esc(previousManualText(e,'primary'))}" placeholder="手動補充部位（黑字）"></div><div class="muscle-text-note">紅字由主要亮顯肌群自動帶入，黑字可自行輸入。</div></div>
@@ -2897,7 +2982,7 @@ function renderForm(edit=null){
   </div>
   <div class="editor-preview"><h3>肌群模型｜即時預覽</h3><div id="editorModelPreview"></div><div class="model-legend"><span><i class="dot" style="background:#e6333b"></i>主要肌群</span><span><i class="dot" style="background:#ffc247"></i>次要肌群</span><span><i class="dot" style="background:#b4b4b4"></i>未選肌群</span></div></div>
  </div>
- <div class="field full"><div class="label">動作說明</div><textarea id="formDesc" class="textarea">${esc(e.description)}</textarea></div>
+ <div class="field full"><div class="label">動作說明</div><textarea id="formDesc" class="textarea" ${publicEdit?'maxlength="20000"':''}>${esc(privateText?.description??e.description)}</textarea></div>
  <div class="field full"><div class="label">YouTube 教學影片（選填，可日後修改）</div><input id="formVideo" class="input" placeholder="貼上 YouTube 網址" value="${esc(getVideo(e))}"></div>
  <div class="full toolbar"><button class="btn primary" id="saveExercise">${edit?'儲存修改':'新增動作'}</button>${edit?'<button class="btn danger" id="deleteExercise">刪除這個動作</button>':''}<button class="btn" id="cancelForm">取消</button></div>
  </div></div>`;
@@ -2905,15 +2990,16 @@ function renderForm(edit=null){
  root.querySelectorAll('input[name="pm"],input[name="sm"]').forEach(n=>n.addEventListener('change',()=>syncEditorMuscleSelections(n)));
  syncEditorMuscleSelections({name:'pm',value:'',checked:false});
  installEditorModel();
- const editScope=currentListScope(),publicEdit=window.CloudTraining?.isPublicEdit?.(edit?.id);
+ const editScope=currentListScope(),isPublicEdit=window.CloudTraining?.isPublicEdit?.(edit?.id);
+ const languageEditor=publicEdit?setupPublicLanguageEditor(root,e):null;
  document.querySelector('#saveExercise').onclick=()=>{
-  if(editScope!==currentListScope()||publicEdit!==window.CloudTraining?.isPublicEdit?.(edit?.id))return toast('帳號或模式已變更，請重新開啟動作');
-  return saveExerciseForm(edit);
+  if(editScope!==currentListScope()||isPublicEdit!==window.CloudTraining?.isPublicEdit?.(edit?.id))return toast('帳號或模式已變更，請重新開啟動作');
+  return saveExerciseForm(edit,languageEditor,privateText);
  };
  document.querySelector('#cancelForm').onclick=()=>{if(edit&&detailEditId===edit.id&&getSelected()&&detailOrigin?.scope===currentListScope()){detailEditId=null;showPage('detail');}else{detailEditId=null;showPage('search');}};
  if(edit&&!window.CloudTraining?.isAdmin)document.querySelector('#deleteExercise').onclick=()=>{if((!window.CloudTraining?.configured||window.CloudTraining?.ready)&&confirm(`確定${window.CloudTraining?.configured && !window.CloudTraining?.isPublicEdit?.(edit.id) ? '只在自己的資料區隱藏／刪除' : '從共用動作庫刪除'}「${edit.name}」？`)){state.exercises=state.exercises.filter(x=>x.id!==edit.id);state.selectedId=null;if(save()===false)return;window.CloudTraining?.flushNow?.();returnFromExerciseDetail();renderAll();toast(window.CloudTraining?.isLocal?'已刪除本機動作':'已刪除，正在同步至雲端')}};
 }
-async function saveExerciseForm(edit){
+async function saveExerciseForm(edit,languageEditor=null,privateText=null){
  if(window.CloudTraining?.isAdmin&&!window.CloudTraining.isPublicEdit(edit?.id))return toast('管理員僅能編輯公用動作');
  
  if(window.CloudTraining?.configured && !usableData())return toast('請等待動作庫載入');
@@ -2923,7 +3009,10 @@ async function saveExerciseForm(edit){
   if(quota.count===null)return toast(listT('正在確認自建動作數量，請稍後再試','Checking custom exercise count; try again shortly'));
   if(quota.count>=quota.limit)return toast(listT('自建動作已達 '+quota.limit+' 個上限','Custom exercise limit reached ('+quota.limit+')'));
  }
- const name=document.querySelector('#formName').value.trim();
+ let languageEdit=null;
+ try{if(languageEditor)languageEdit=languageEditor.read();}catch(error){return toast(error.message);}
+ const enteredName=document.querySelector('#formName').value.trim();
+ const name=languageEditor||(privateText&&enteredName===privateText.name.trim())?edit.name:enteredName;
  if(!name)return toast('動作名稱為必填');
  const primaryMuscles=selectedMuscleIds('pm'),secondaryMuscles=selectedMuscleIds('sm').filter(id=>!primaryMuscles.includes(id));
  if(!primaryMuscles.length)return toast('請至少選擇一個主要肌群');
@@ -2938,15 +3027,17 @@ async function saveExerciseForm(edit){
  if(extSource&&state.exercises.some(e=>e.externalSource?.id===extSource.id))return toast('此來源動作已匯入');
  if(!edit&&state.exercises.some(e=>e.name.trim().toLowerCase()===name.toLowerCase()))return toast('已有相同名稱的動作，請使用原有動作或明確區分名稱');
  const api=window.CloudTraining,privateEdit=edit&&api?.configured&&!api.isPublicEdit(edit.id);
+ const enteredDescription=document.querySelector('#formDesc').value.trim();
+ const keepLegacyDescription=languageEditor||(privateText&&enteredDescription===privateText.description.trim());
  const obj=edit?{...edit}:{id:uid('custom'),history:[]};
  if(extSource)obj.externalSource=extSource;
- Object.assign(obj,{large,detail,name,equipments,primary,secondary,primaryManual,secondaryManual,description:document.querySelector('#formDesc').value.trim(),primaryMuscles,secondaryMuscles,videoUrl:videoVal});
+ Object.assign(obj,{large,detail,name,equipments,primary,secondary,primaryManual,secondaryManual,description:keepLegacyDescription?edit.description:enteredDescription,primaryMuscles,secondaryMuscles,videoUrl:videoVal});
  if(edit&&api?.configured){
   if(!privateEdit&&!confirm('確定發布「'+name+'」的修改到公用動作庫？'))return;
   const button=document.querySelector('#saveExercise');
   button.disabled=true;
   try{
-   if(privateEdit)await api.changePersonalDefinition(edit,obj);else await api.editPublicExercise(edit,obj);
+   if(privateEdit)await api.changePersonalDefinition(edit,obj);else {if(languageEditor&&languageEdit)languageEdit.textOnly=JSON.stringify(editableDefinition(edit))===JSON.stringify(editableDefinition(obj));await api.editPublicExercise(edit,obj,languageEdit);}
    if(button.isConnected&&state.page==='add'&&detailEditId===edit.id){
     openExerciseDetail(obj.id,detailOrigin);
     toast(!privateEdit?listT('已更新公用動作','Public exercise updated'):api.isLocal?listT('已儲存於本機','Saved on device'):listT('已儲存於個人雲端','Saved to your account'));
@@ -3179,7 +3270,7 @@ function openExerciseHistoryDialog(eid,hid,options={}){
 }
 function paintExerciseHistoryDialog(dlg,exercise){
  const en=document.documentElement.lang==='en',t=(zh,eng)=>en?eng:zh;
- dlg.querySelector('#exerciseHistoryLabel').textContent=t('訓練紀錄','Training history');dlg.querySelector('#exerciseHistoryHeading').textContent=exercise.name;
+ dlg.querySelector('#exerciseHistoryLabel').textContent=t('訓練紀錄','Training history');dlg.querySelector('#exerciseHistoryHeading').innerHTML=exerciseNameMarkup(exercise);
  dlg.querySelector('#exerciseHistoryDetailsLabel').textContent=t('動作詳情','Exercise details');
  const close=dlg.querySelector('.exercise-history-close');close.setAttribute('aria-label',t('關閉','Close'));close.title=t('關閉','Close');
  const list=dlg.querySelector('.exercise-history-dialog-list'),hist=[...(exercise.history||[])].sort(compareHistory);
@@ -3396,7 +3487,7 @@ function dayShareRows(date,entries){
  const lang=document.documentElement.lang==='en'?'en':'zh-Hant';
  return entries.map(({exercise:e,record:h})=>{
   const row=visibleRows.get(recordKey(e.id,h.id));
-  return {name:row?.querySelector('.history-entry-title')?.textContent||String(e.name||''),muscle:row?.querySelector('.history-entry-category span')?.textContent||primaryTrainingSummary(e),time:String(h.time||''),rpe:rpeValue(h),content:dayShareContent(h,true,lang),numericContent:dayShareContent(h,false,lang),imageKey:String(e.id),loadedImage:row?.querySelector('.exercise-thumb img')||null,sources:thumbnailSources(e)};
+  return {name:row?.querySelector('.history-entry-title')?.textContent||exerciseName(e),muscle:row?.querySelector('.history-entry-category span')?.textContent||primaryTrainingSummary(e),time:String(h.time||''),rpe:rpeValue(h),content:dayShareContent(h,true,lang),numericContent:dayShareContent(h,false,lang),imageKey:String(e.id),loadedImage:row?.querySelector('.exercise-thumb img')||null,sources:thumbnailSources(e)};
  });
 }
 function dayShareGroups(rows){
@@ -3489,7 +3580,7 @@ function renderOverview(){
   const canReset=!window.CloudTraining?.configured||(usableData()&&window.CloudTraining.ready);
   const shareButton=`<button type="button" class="btn small day-share-button" data-record-share-date="${esc(date)}" aria-haspopup="dialog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V3m-4 4 4-4 4 4M5 11v8a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-8"/></svg>${listT('分享','Share')}</button>`;
  const reset=hasManualOrder?`<button type="button" class="btn small history-time-sort" data-record-sort-date="${esc(date)}" ${canReset?'':'disabled'}>${listT('時間排序','Sort by time')}</button>`:'';
-  return `<div class="history-day-card" data-date="${esc(date)}"><div class="history-day-header"><div class="date">${esc(date)}</div><div class="history-day-meta">${reset}<span class="history-day-count">${entries.length} 筆訓練</span>${shareButton}</div></div><div class="history-day-entries">${entries.map(({exercise:e,record:h},idx)=>`<div class="history-day-entry record-navigate" data-eid="${esc(e.id)}" data-hid="${esc(h.id)}" title="${listT('點擊查看訓練紀錄','View training history')}"><label class="record-checkbox-cell" title="勾選此筆訓練紀錄"><input type="checkbox" aria-label="選擇 ${esc(e.name)} 的訓練紀錄" class="record-check" data-eid="${esc(e.id)}" data-hid="${esc(h.id)}" ${selectedRecordKeys.has(recordKey(e.id,h.id))?'checked':''}></label><div class="history-entry-name history-entry-with-thumb">${exerciseThumb(e)}<div class="history-entry-name-text"><span class="record-position">${String(idx+1).padStart(2,'0')}.</span> <button type="button" class="history-entry-title record-open-button" data-eid="${esc(e.id)}" data-hid="${esc(h.id)}" aria-label="查看 ${esc(e.name)} 的訓練紀錄">${esc(e.name)}</button><div class="history-entry-category"><span>${esc(primaryTrainingSummary(e))}</span>${h.time?` <span class="history-entry-time">· ${esc(h.time)}</span>`:''}</div></div></div><div class="history-entry-content">${nl(h.content)}</div><span class="record-rpe-cell" data-eid="${esc(e.id)}" data-hid="${esc(h.id)}">${rpeField(h,'overview-rpe')}</span></div>`).join('')}</div></div>`;
+  return `<div class="history-day-card" data-date="${esc(date)}"><div class="history-day-header"><div class="date">${esc(date)}</div><div class="history-day-meta">${reset}<span class="history-day-count">${entries.length} 筆訓練</span>${shareButton}</div></div><div class="history-day-entries">${entries.map(({exercise:e,record:h},idx)=>`<div class="history-day-entry record-navigate" data-eid="${esc(e.id)}" data-hid="${esc(h.id)}" title="${listT('點擊查看訓練紀錄','View training history')}"><label class="record-checkbox-cell" title="勾選此筆訓練紀錄"><input type="checkbox" aria-label="選擇 ${esc(exerciseName(e))} 的訓練紀錄" class="record-check" data-eid="${esc(e.id)}" data-hid="${esc(h.id)}" ${selectedRecordKeys.has(recordKey(e.id,h.id))?'checked':''}></label><div class="history-entry-name history-entry-with-thumb">${exerciseThumb(e)}<div class="history-entry-name-text"><span class="record-position">${String(idx+1).padStart(2,'0')}.</span> <button type="button" class="history-entry-title record-open-button" data-eid="${esc(e.id)}" data-hid="${esc(h.id)}" aria-label="查看 ${esc(exerciseName(e))} 的訓練紀錄">${exerciseNameMarkup(e)}</button><div class="history-entry-category"><span>${esc(primaryTrainingSummary(e))}</span>${h.time?` <span class="history-entry-time">· ${esc(h.time)}</span>`:''}</div></div></div><div class="history-entry-content">${nl(h.content)}</div><span class="record-rpe-cell" data-eid="${esc(e.id)}" data-hid="${esc(h.id)}">${rpeField(h,'overview-rpe')}</span></div>`).join('')}</div></div>`;
  }).join(''):'<div class="empty">尚無訓練紀錄</div>';
  root.querySelectorAll('[data-record-share-date]').forEach(btn=>btn.onclick=()=>openDayShare(btn.dataset.recordShareDate));
  root.querySelectorAll('[data-record-sort-date]').forEach(btn=>btn.onclick=()=>resetDayRecordOrder(btn.dataset.recordSortDate));
@@ -3923,6 +4014,7 @@ window.StrengthApp={
  refreshQuota:refreshExerciseQuota,
  notifySyncError:message=>toast(message),
  refreshThumbnails:()=>{renderResults();renderDetail();refreshLists();},
+ refreshPublicText:refreshLocalizedExerciseText,
  refreshLists,
  systemGalleryIds:id=>systemGalleryReady?systemGallery({id}).map(x=>x.id):null,
  publicGalleryIds:id=>galleryFor(state.exercises.find(e=>e.id===id)||{id}).pub.map(x=>x.id),
@@ -3957,7 +4049,7 @@ function download(filename,text,type='application/json'){const a=document.create
 function exportData(){if(window.CloudTraining?.isAdmin)return;download(`肌力訓練備份_${new Date().toISOString().slice(0,10)}.json`,JSON.stringify({version:1,exportedAt:new Date().toISOString(),exercises:state.exercises},null,2));toast('備份檔已匯出')}
 function importData(file){const owner=currentListScope();if(window.CloudTraining?.isAdmin)return toast('請切回個人訓練模式再匯入個人備份');const r=new FileReader();r.onload=()=>{try{if(owner!==currentListScope())throw Error('帳號已變更');const data=JSON.parse(r.result);if(!data||!Array.isArray(data.exercises))throw Error('格式錯誤');state.exercises=migrateExercises(data.exercises);state.selectedId=null;if(save()===false)return;renderAll();toast('備份資料已匯入')}catch(e){alert('無法匯入：檔案格式不正確')}};r.readAsText(file)}
 
-document.addEventListener('DOMContentLoaded',()=>{load();bindPublicSettings();bindSearchHeaderSize();document.getElementById('detailBack').onclick=returnFromExerciseDetail;let detailLanguage=document.documentElement.lang;new MutationObserver(()=>{const next=document.documentElement.lang;if(next===detailLanguage)return;detailLanguage=next;detailBackLabel();refreshExerciseHistoryDialog();document.querySelectorAll('[data-record-sort-date]').forEach(btn=>btn.textContent=listT('時間排序','Sort by time'));}).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});const muscleMapDialog=document.querySelector('#muscleMapDialog');document.querySelector('#openMuscleMap').onclick=()=>openVisualMuscleMap('main');muscleMapDialog.addEventListener('close',()=>{if(!muscleMapDialog.open)visualMuscleTarget='main';});muscleMapDialog.querySelectorAll('[data-muscle-side]').forEach(b=>b.onclick=()=>{mobileMuscleSide=b.dataset.muscleSide;renderVisualSearch();});document.querySelector('#closeMuscleMap').onclick=()=>muscleMapDialog.close();muscleMapDialog.addEventListener('click',e=>{if(e.target!==muscleMapDialog)return;const b=muscleMapDialog.getBoundingClientRect();if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)muscleMapDialog.close();});document.querySelector('#visualIncludeSecondary').onchange=()=>{resetSearchScroll();renderResults();renderVisualSearch();renderFolderSearch()};document.querySelector('#equipmentFilter').onchange=e=>applyEquipmentFilter(e.target.value);document.querySelector('#muscleFilter').onchange=e=>{state.filters.muscle=e.target.value;chosenVisualMuscle=e.target.value;resetSearchScroll();renderResults();renderVisualSearch()};document.querySelector('#keyword').oninput=e=>{state.filters.q=e.target.value;resetSearchScroll();renderResults()};bindLists();bindLegacyMigration();document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>{detailEditId=null;if(t.dataset.page==='add')renderForm();showPage(t.dataset.page)});document.querySelectorAll('[data-export]').forEach(b=>b.onclick=exportData);document.querySelectorAll('[data-import]').forEach(b=>b.onclick=()=>document.querySelector('#importFile').click());document.querySelector('#importFile').onchange=e=>{if(e.target.files[0])importData(e.target.files[0]);e.target.value=''};document.querySelector('#resetData').onclick=()=>{if(window.CloudTraining?.configured)return toast('共用動作庫不可用 Excel 一鍵重設，避免恢復已刪除動作');if(confirm('這會用 Excel 原始資料取代目前紀錄；如果已登入且連線，這些變更也會同步到雲端。請先匯出 JSON 備份。確定嗎？')){state.exercises=migrateExercises(clone(INITIAL_DATA));state.selectedId=null;save();renderAll();toast('已還原 Excel 初始資料')}};document.querySelector('#recordEditForm').addEventListener('submit',event=>{event.preventDefault();saveRecordEditor();});
+document.addEventListener('DOMContentLoaded',()=>{load();bindPublicSettings();bindSearchHeaderSize();document.getElementById('detailBack').onclick=returnFromExerciseDetail;let detailLanguage=document.documentElement.lang;new MutationObserver(()=>{const next=document.documentElement.lang;if(next===detailLanguage)return;detailLanguage=next;detailBackLabel();refreshLocalizedExerciseText();refreshExerciseHistoryDialog();document.querySelectorAll('[data-record-sort-date]').forEach(btn=>btn.textContent=listT('時間排序','Sort by time'));}).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});const muscleMapDialog=document.querySelector('#muscleMapDialog');document.querySelector('#openMuscleMap').onclick=()=>openVisualMuscleMap('main');muscleMapDialog.addEventListener('close',()=>{if(!muscleMapDialog.open)visualMuscleTarget='main';});muscleMapDialog.querySelectorAll('[data-muscle-side]').forEach(b=>b.onclick=()=>{mobileMuscleSide=b.dataset.muscleSide;renderVisualSearch();});document.querySelector('#closeMuscleMap').onclick=()=>muscleMapDialog.close();muscleMapDialog.addEventListener('click',e=>{if(e.target!==muscleMapDialog)return;const b=muscleMapDialog.getBoundingClientRect();if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)muscleMapDialog.close();});document.querySelector('#visualIncludeSecondary').onchange=()=>{resetSearchScroll();renderResults();renderVisualSearch();renderFolderSearch()};document.querySelector('#equipmentFilter').onchange=e=>applyEquipmentFilter(e.target.value);document.querySelector('#muscleFilter').onchange=e=>{state.filters.muscle=e.target.value;chosenVisualMuscle=e.target.value;resetSearchScroll();renderResults();renderVisualSearch()};document.querySelector('#keyword').oninput=e=>{state.filters.q=e.target.value;resetSearchScroll();renderResults()};bindLists();bindLegacyMigration();document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>{detailEditId=null;if(t.dataset.page==='add')renderForm();showPage(t.dataset.page)});document.querySelectorAll('[data-export]').forEach(b=>b.onclick=exportData);document.querySelectorAll('[data-import]').forEach(b=>b.onclick=()=>document.querySelector('#importFile').click());document.querySelector('#importFile').onchange=e=>{if(e.target.files[0])importData(e.target.files[0]);e.target.value=''};document.querySelector('#resetData').onclick=()=>{if(window.CloudTraining?.configured)return toast('共用動作庫不可用 Excel 一鍵重設，避免恢復已刪除動作');if(confirm('這會用 Excel 原始資料取代目前紀錄；如果已登入且連線，這些變更也會同步到雲端。請先匯出 JSON 備份。確定嗎？')){state.exercises=migrateExercises(clone(INITIAL_DATA));state.selectedId=null;save();renderAll();toast('已還原 Excel 初始資料')}};document.querySelector('#recordEditForm').addEventListener('submit',event=>{event.preventDefault();saveRecordEditor();});
 document.querySelector('#cancelRecordEdit').onclick=()=>document.querySelector('#recordEditDialog').close();const recordDialog=document.querySelector('#recordEditDialog');recordDialog.addEventListener('close',unlockRecordScroll);bindNativeReset(document.querySelector('#recordEditDate'),todayTaipei);bindNativeReset(document.querySelector('#recordEditTime'),recordTime);
 document.querySelector('#selectAllRecords').onclick=()=>{selectedRecordKeys=new Set(state.exercises.flatMap(e=>(e.history||[]).map(h=>recordKey(e.id,h.id))));renderOverview()};
 document.querySelector('#clearSelectedRecords').onclick=()=>{selectedRecordKeys.clear();renderOverview()};
@@ -3966,7 +4058,7 @@ document.querySelector('#restorePublicCatalog').onclick=openCatalogRestore;
 document.querySelector('#cancelCatalogRestore').onclick=()=>document.querySelector('#restoreCatalogDialog').close();
 document.querySelector('#confirmCatalogRestore').onclick=submitCatalogRestore;
 renderAll()});
-</script><script type="module" src="cloud-sync-fedb-v1.js?v=20261228-public-gallery-1"></script><script id="cfitlog-startup-watchdog">(function(){
+</script><script type="module" src="cloud-sync-fedb-v1.js?v=20261228-public-languages-1"></script><script id="cfitlog-startup-watchdog">(function(){
 const status=document.getElementById('cloudStatus'),button=document.getElementById('googleLogin');
 if(!status||!button)return;
 setTimeout(()=>{if(window.CloudTraining)return;
