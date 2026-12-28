@@ -74,9 +74,13 @@ function visibleBase(raw){
 // Definitions only: the member's records/settings/personalExercises are
 // never written by sharing, and her own edits/hidden markers win.
 let memberShared=new Map();
+// Shared rows are normally legacy custom exercises. The owner's personal
+// copies of public-DB exercises (marked _cfitPersonalCopy) are also shared
+// so the member keeps full definitions if the public catalog is retired.
+const sharedVisible=(id,e)=>!dbExercise(id,e)||e?._cfitPersonalCopy===true;
 function memberSharedBase(base){
  const out=new Map(base);
- for(const [id,e] of memberShared)if(!dbExercise(id,e))out.set(id,e);
+ for(const [id,e] of memberShared)if(sharedVisible(id,e))out.set(id,e);
  return out;
 }
 function effectivePersonalCatalog(){
@@ -99,7 +103,7 @@ function effectivePersonalCatalog(){
   return !raw.has(id)||dbExercise(id,raw.get(id))||refs.has(id)||!sameDefinition(raw.get(id),e);
  }));
  for(const [id,e] of memberShared){
-  if(dbExercise(id,e))continue;
+  if(!sharedVisible(id,e))continue;
   if(rows.get(id)?._cfitHidden===true)continue;
   if(!out.has(id))out.set(id,e);
  }
@@ -172,7 +176,9 @@ function customIds(catalog=currentCatalog()){
  if(!base)return null;
  return [...catalog].filter(([id,e])=>{
   if(ownerWorkspace()&&(e?._cfitPersonalCopy===true||merged(personal,pendingPersonal).get(id)?._cfitPersonalCopy===true))return true;
-  if(memberShared.has(id))return false; // shared definitions never use her quota
+  // Marked shared copies appear in her 新增動作 folder; unmarked legacy
+  // shared rows keep the old behaviour (catalog only, not the folder).
+  if(memberShared.has(id))return memberShared.get(id)?._cfitPersonalCopy===true||e?._cfitPersonalCopy===true;
   if(dbExercise(id,base.get(id)))return false;
   if(ownerWorkspace())return !base.has(id);
   // An unchanged inherited non-DB reference is not a newly created exercise.
@@ -181,6 +187,12 @@ function customIds(catalog=currentCatalog()){
  }).map(([id])=>id);
 }
 function customCount(catalog=currentCatalog()){return customIds(catalog)?.length??null;}
+// Quota counts only her own created exercises: shared definitions (incl.
+// marked personal copies in the folder) never consume her 20/100 quota.
+function quotaCount(catalog=currentCatalog()){
+ const ids=customIds(catalog);if(!ids)return null;
+ return ids.filter(id=>!memberShared.has(id)).length;
+}
 function visibleFolderRows(lists){
  return lists.filter(x=>!(x.name==='新增動作'&&!x.exerciseIds.length));
 }
@@ -198,10 +210,10 @@ function visibleLists(){
 }
 function quotaAllows(next,before=currentCatalog()){
  if(!Number.isFinite(exerciseLimit()))return true;
- const oldCount=customCount(before),newCount=customCount(next);
+ const oldCount=quotaCount(before),newCount=quotaCount(next);
  return oldCount!==null&&newCount!==null&&newCount<=Math.max(exerciseLimit(),oldCount);
 }
-function quotaInfo(){return {count:customCount(),limit:exerciseLimit()};}
+function quotaInfo(){return {count:quotaCount(),limit:exerciseLimit()};}
 async function privateSettingTransaction(ref,settingId,operation){
  if(user)return sdk.runTransaction(sdk.db,operation);
  const g=generation,k=localKey(),before=readLocal();let written=false,value;
@@ -708,7 +720,7 @@ function memberSharedListener(){
  const receive=confirmedSnapshotMap((changes,full,first)=>{
   if(!active())return;
   const result=patchSnapshotMap(memberShared,changes,full,d=>withoutHistory({...d.data(),id:d.id}));
-  memberShared=new Map([...result.next].filter(([id,e])=>validThumbnailId(id)&&!dbExercise(id,e)&&typeof e.name==='string'&&e.name.trim()&&e._cfitHidden!==true));
+  memberShared=new Map([...result.next].filter(([id,e])=>validThumbnailId(id)&&sharedVisible(id,e)&&typeof e.name==='string'&&e.name.trim()&&e._cfitHidden!==true));
   if(result.changed||first){refresh();window.StrengthApp?.refreshQuota?.();}
  });
  const unsub=sdk.onSnapshot(sdk.collection(sdk.db,'memberSharedExercises'),{includeMetadataChanges:true},
@@ -716,34 +728,46 @@ function memberSharedListener(){
   e=>{if(active()&&e?.code!=='permission-denied')console.error('Member shared catalog',e?.code||e?.message);});
  unsubs.push(unsub);
 }
+function msPublishRows(ids,catalog,personalRows,staticRows){
+ const rows=new Map();
+ for(const id of ids){
+  const personalRow=personalRows.get(id);
+  if(personalRow?._cfitHidden===true)continue;
+  const mergedRow={...(staticRows.get(id)||{}),...(catalog.get(id)||{}),...(personalRow||{})};
+  if(typeof mergedRow.name!=='string'||!mergedRow.name.trim())continue;
+  const e=withoutHistory({...mergedRow,id,_cfitPersonalCopy:true,_cfitSourceId:id});
+  delete e._cfitHidden;
+  // Legacy muscle fields come from the corrected static catalog (the
+  // owner's private copies may predate the muscle-audit migration);
+  // fedb personal copies keep the owner's current definition as-is.
+  const base=staticRows.get(id);
+  if(base&&!dbExercise(id,base))for(const k of ['primaryMuscles','secondaryMuscles','primary','secondary','detail','primaryManual','secondaryManual','large'])
+   if(Object.hasOwn(base,k))e[k]=copy(base[k]);else delete e[k];
+  rows.set(id,e);
+ }
+ return rows;
+}
 async function publishMemberShared(){
  if(!ownerWorkspace()||canManagePublic()||!isReady()||repairingPublic||writing||pendingShared.size||pendingPersonal.size||pendingRecords.size)
   throw Error('請切回日常訓練模式並等待同步完成，再同步自新增動作給會員');
  const g=generation,uid=user.uid,active=()=>g===generation&&user?.uid===uid&&ownerWorkspace()&&!canManagePublic();
  repairingPublic=true;writing=true;roleUI();
  try{
-  // Source of truth: referenced legacy definitions from the static catalog
-  // (muscle-audit corrected) overlaid with the admin's private definitions.
-  // Unreferenced legacy rows stay unpublished; fedb rows are never shared.
+  // Source of truth: exactly the owner's current 新增動作 set
+  // (customIds: own custom exercises + marked personal copies of public-DB
+  // exercises). Definitions are full copies (static/public base under the
+  // owner catalog under personal edits) so the member keeps standalone
+  // definitions if the public catalog is retired. Stale shared docs from
+  // earlier syncs are left in place, never deleted.
   const staticRows=await getPublishedCatalog();
   if(!active())throw Error('帳號已變更');
-  const refs=referencedLegacyIds(),rows=new Map();
-  for(const [id,e] of legacyCatalog(staticRows))if(refs.has(id))rows.set(id,withoutHistory({...e,id}));
-  for(const [id,e] of merged(personal,pendingPersonal)){
-   if(dbExercise(id,e)||String(id).startsWith('fedb-'))continue;
-   if(e?._cfitHidden===true)rows.delete(id);
-   else if(typeof e?.name==='string'&&e.name.trim())rows.set(id,withoutHistory({...e,id}));
-  }
-  // Muscle fields come from the corrected static catalog for legacy rows:
-  // the admin's private copies may predate the muscle-audit migration.
-  for(const [id,e] of rows){
-   delete e._cfitHidden;
-   const base=staticRows.get(id);
-   if(base&&!dbExercise(id,base))for(const k of ['primaryMuscles','secondaryMuscles','primary','secondary','detail','primaryManual','secondaryManual','large'])
-    if(Object.hasOwn(base,k))e[k]=copy(base[k]);else delete e[k];
-  }
+  const ids=customIds()||[];
+  const rows=msPublishRows(ids,ownerCatalog(),merged(personal,pendingPersonal),staticRows);
+  const missing=ids.filter(id=>!rows.has(id));
+  if(missing.length)throw Error('以下新增動作缺少完整定義，未同步：'+missing.join('、'));
   if(!rows.size)throw Error('目前沒有可同步的自新增動作');
-  if(!confirm('將 '+rows.size+' 個自新增動作同步給指定會員？\n僅該會員登入後看得到，訪客與其他帳號無法讀取；不會修改她的訓練紀錄、清單或個人修改。\n之後你刪除的動作不會自動從共享副本移除（避免她已記錄的動作定義消失）。'))return null;
+  const fedbCount=[...rows.keys()].filter(id=>String(id).startsWith('fedb-')).length;
+  if(!confirm('將目前 '+rows.size+' 個新增動作（含公用庫個人副本 '+fedbCount+' 個）複製給指定會員？\n會出現在她的「新增動作」資料夾，不佔她的自建配額；僅該會員登入後看得到，訪客與其他帳號無法讀取；不會修改她的訓練紀錄、清單或個人修改。\n之後你刪除的動作不會自動從共享副本移除（避免她已記錄的動作定義消失）。'))return null;
   let written=0;
   const entries=[...rows];
   for(let i=0;i<entries.length;i+=150){
