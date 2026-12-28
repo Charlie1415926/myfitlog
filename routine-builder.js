@@ -1,0 +1,211 @@
+/* CFitLog routine UI. Uses the existing catalog and account-scoped settings API. */
+(function(){
+  'use strict';
+  const M=window.CFitRoutineModel,root=document.getElementById('cfitRoutineRoot');
+  if(!root||!M)return;
+  const t=(zh,en)=>document.documentElement.lang==='en'?en:zh;
+  const escHtml=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const id=()=>globalThis.crypto?.randomUUID?.()||'rt-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2);
+  const cloud=()=>window.CloudTraining;
+  const byId=()=>new Map((window.StrengthApp?.getExercises?.()||[]).map(x=>[String(x.id),x]));
+  const name=e=>String(exerciseName(e)||e.name||e.id);
+  const muscleName=m=>muscleLabels([m])[0]||m;
+  const opt=(value,label,selected)=>'<option value="'+escHtml(value)+'"'+(String(value)===String(selected)?' selected':'')+'>'+escHtml(label)+'</option>';
+  const button=(action,label,cls='',extra='')=>'<button type="button" class="rt-btn '+cls+'" data-rt-action="'+action+'" '+extra+'>'+escHtml(label)+'</button>';
+  const freshSet=()=>({id:id(),type:'working',kg:null,reps:null,repsMax:null,seconds:null});
+  let draft=null,expected=null,dirty=false,busy=false,scope=null,epoch=0,dragged=null,pickerOpen=false,modelOpen=false;
+  let query='',equipment='',muscle='',limit=40,timer=null,timerJob=null;
+  let lastError='';
+  function active(){return document.documentElement.dataset.cfitPage==='routines';}
+  function stopTimer(){clearInterval(timerJob);timerJob=null;timer=null;}
+  function reset(){epoch++;draft=null;expected=null;dirty=false;busy=false;scope=null;lastError='';query=equipment=muscle='';limit=40;pickerOpen=false;modelOpen=false;dragged=null;stopTimer();root.replaceChildren();}
+  function syncScope(){const next=cloud()?.favoriteScope||null;if(next!==scope){reset();scope=next;}}
+  function ready(){return !!(cloud()?.routinesReady&&!cloud()?.isAdmin);}
+  function plans(){return cloud()?.getRoutines?.()||[];}
+  function actionError(err){lastError=err?.message||String(err);const el=root.querySelector('[data-rt-error]');if(el){el.textContent=lastError;el.hidden=false;}else render();toast(lastError);}
+  function clearError(){lastError='';const el=root.querySelector('[data-rt-error]');if(el){el.textContent='';el.hidden=true;}}
+  function showDraft(plan,revision=null){
+    stopTimer();draft=M.copy(plan);expected=revision;dirty=revision===null;pickerOpen=false;query=equipment=muscle='';limit=40;modelOpen=false;lastError='';render();
+    root.scrollIntoView({block:'start',behavior:'instant'});
+  }
+  function newPlan(){if(plans().length>=cloud().routineLimit){actionError(t('已達課表數量上限','Routine limit reached'));return;}showDraft({id:id(),title:'',items:[],revision:'',createdAt:'',updatedAt:''});}
+  function listView(){
+    const list=plans(),db=byId(),quota=cloud().routineLimit;
+    root.innerHTML='<div class="rt-heading"><div><h2>'+t('鍛鍊課表','Workout routines')+'</h2><div class="muted">'+t('建立可重複使用的訓練安排','Plan and reuse your workouts')+' · '+list.length+(Number.isFinite(quota)?' / '+quota:'')+'</div></div>'+button('new',t('＋ 建立課表','＋ New routine'),'primary',list.length>=quota?'disabled':'')+'</div>'+
+      '<div class="rt-warning" data-rt-error '+(lastError?'':'hidden')+'>'+escHtml(lastError)+'</div>'+
+      (list.length?'<div class="rt-plans">'+list.map(p=>{
+        const s=M.summary(p,db),names=p.items.slice(0,4).map(x=>db.has(x.exerciseId)?name(db.get(x.exerciseId)):x.nameSnapshot);
+        return '<article class="rt-card rt-plan"><div><h3 data-cfit-user-text>'+escHtml(p.title)+'</h3><small class="muted">'+s.exercises+' '+t('動作','exercises')+' · '+s.sets+' '+t('組','sets')+'</small></div><div class="rt-plan-preview" data-cfit-user-text>'+escHtml(names.join(' · ')+(p.items.length>4?' …':''))+'</div>'+
+          '<div class="rt-actions">'+button('edit',t('編輯','Edit'),'primary','data-plan="'+p.id+'"')+button('duplicate',t('複製','Duplicate'),'','data-plan="'+p.id+'" '+(list.length>=quota?'disabled':''))+button('delete',t('刪除','Delete'),'remove','data-plan="'+p.id+'"')+'</div></article>';
+      }).join('')+'</div>':'<div class="rt-empty">'+t('尚未建立課表。按「建立課表」開始挑選動作。','No routines yet. Create one to select exercises.')+'</div>');
+  }
+  function setRow(item,s,i){
+    const f=(field,label,step='1',max='999')=>'<input class="rt-input" type="number" inputmode="'+(step==='1'?'numeric':'decimal')+'" min="'+(field==='kg'?'0':'1')+'" max="'+max+'" step="'+step+'" aria-label="'+escHtml(label)+'" data-rt-field="'+field+'" value="'+(s[field]??'')+'" placeholder="—">';
+    const target=item.mode==='time'?f('seconds',t('秒數','Seconds'),'1','7200'):item.mode==='range'?'<div class="rt-range">'+f('reps',t('最低次數','Min reps'))+f('repsMax',t('最高次數','Max reps'))+'</div>':f('reps',t('次數','Reps'));
+    return '<div class="rt-set-row" data-set="'+s.id+'"><span class="rt-set-number">'+(i+1)+'</span><select class="rt-input" data-rt-field="type" aria-label="'+t('組別','Set type')+'">'+opt('working',t('正式','Work'),s.type)+opt('warmup',t('暖身','Warm'),s.type)+opt('drop',t('遞減','Drop'),s.type)+'</select>'+f('kg',t('重量 kg','Weight kg'),'0.1','2000')+target+button('remove-set','×','icon remove','aria-label="'+t('移除此組','Remove set')+'" '+(item.sets.length===1?'disabled':''))+'</div>';
+  }
+  function exerciseCard(item,index,db){
+    const e=db.get(item.exerciseId),n=e?name(e):item.nameSnapshot;
+    const title=e?exerciseThumb(e):'';
+    return '<article class="rt-card exercise" data-item="'+item.id+'"><div class="rt-card-top"><div class="rt-ex-name"><span class="rt-drag" draggable="true" aria-label="'+t('拖曳排序','Drag to reorder')+'" title="'+t('拖曳排序','Drag to reorder')+'">⠿</span>'+title+'<div><h3 data-cfit-user-text>'+escHtml(n)+'</h3><small>'+escHtml(e?primaryTrainingSummary(e):t('動作暫不可用，原始 ID 保留','Unavailable; original ID retained'))+'</small></div></div><div class="rt-reorder">'+button('up','↑','icon','aria-label="'+t('上移','Move up')+'" '+(index===0?'disabled':''))+button('down','↓','icon','aria-label="'+t('下移','Move down')+'" '+(index===draft.items.length-1?'disabled':''))+button('remove-item','×','icon remove','aria-label="'+t('移除動作','Remove exercise')+'"')+'</div></div>'+
+      '<div class="rt-options"><label><span class="rt-label">'+t('休息時間','Rest timer')+'</span><select class="rt-input" data-rt-field="restSeconds">'+M.restOptions.map(x=>opt(x,x?x+' '+t('秒','s'):t('關閉','Off'),item.restSeconds)).join('')+'</select></label><label><span class="rt-label">'+t('訓練目標','Target type')+'</span><select class="rt-input" data-rt-field="mode">'+opt('reps',t('固定次數','Reps'),item.mode)+opt('range',t('次數範圍','Rep range'),item.mode)+opt('time',t('持續時間','Duration'),item.mode)+'</select></label></div>'+
+      (item.restSeconds?'<div class="rt-toolbar">'+button('timer',t('試用休息計時器','Try rest timer'),'subtle')+'<span class="rt-countdown" data-timer="'+item.id+'" role="status"></span></div>':'')+
+      '<label><span class="rt-label">'+t('動作備註','Exercise notes')+'</span><textarea class="rt-input rt-note" maxlength="500" data-rt-field="note" placeholder="'+t('例如：動作節奏、注意事項','Tempo or cues')+'" data-cfit-user-text>'+escHtml(item.note)+'</textarea></label>'+
+      '<div class="rt-set-table"><div class="rt-set-row rt-set-head"><span>'+t('組','Set')+'</span><span>'+t('組別','Type')+'</span><span>KG</span><span>'+({reps:t('次數','Reps'),range:t('次數範圍','Range'),time:t('秒數','Seconds')})[item.mode]+'</span><span></span></div>'+item.sets.map((s,i)=>setRow(item,s,i)).join('')+'</div>'+
+      button('add-set',t('＋ 新增一組','＋ Add set'),'subtle rt-add-set',item.sets.length>=50?'disabled':'')+'</article>';
+  }
+  function editor(){
+    const db=byId();
+    root.innerHTML='<div class="rt-heading"><div class="rt-actions">'+button('back','← '+t('課表','Routines'))+'<h2>'+t(expected===null?'建立課表':'編輯課表',expected===null?'Create routine':'Edit routine')+'</h2></div><div class="rt-actions"><span class="muted" data-rt-dirty></span>'+button('save',t('儲存課表','Save routine'),'primary','data-rt-save')+'</div></div>'+
+      '<p class="rt-warning" data-rt-error '+(lastError?'':'hidden')+'>'+escHtml(lastError)+'</p>'+
+      '<div class="rt-layout"><div class="rt-main"><div class="rt-card"><label class="rt-label" for="rtTitle">'+t('課表標題','Routine title')+'</label><input id="rtTitle" class="rt-input rt-title" data-rt-field="title" data-cfit-user-text maxlength="80" placeholder="'+t('例如：下肢肌力 A','e.g. Lower body A')+'" value="'+escHtml(draft.title)+'"><div data-rt-summary style="margin-top:13px"></div></div>'+
+      button('picker',t('＋ 選擇動作','＋ Choose exercises'),'subtle rt-mobile-only')+
+      '<div class="rt-main" data-rt-items>'+(draft.items.length?draft.items.map((item,i)=>exerciseCard(item,i,db)).join(''):'<div class="rt-empty">'+t('從動作庫加入第一個動作。','Select your first exercise from the library.')+'</div>')+'</div>'+
+      '<div class="rt-actions">'+button('save',t('儲存課表','Save routine'),'primary','data-rt-save')+'</div></div>'+
+      '<aside class="rt-card rt-picker" data-open="'+pickerOpen+'"><div class="rt-picker-head"><h3>'+t('動作庫','Exercise library')+'</h3>'+button('custom',t('＋ 自訂動作','＋ Custom exercise'),'subtle')+'</div>'+
+      '<input class="rt-input" data-rt-filter="query" aria-label="'+t('搜尋動作','Search exercises')+'" placeholder="'+t('搜尋動作名稱','Search exercise names')+'" value="'+escHtml(query)+'"><div class="rt-search-filters"><select class="rt-input" data-rt-filter="equipment" aria-label="'+t('器材','Equipment')+'">'+opt('',t('所有器材','All equipment'),equipment)+EQUIPMENT_TYPES.map(x=>opt(x,x,equipment)).join('')+'</select><select class="rt-input" data-rt-filter="muscle" aria-label="'+t('肌群','Muscles')+'">'+opt('',t('所有肌群','All muscles'),muscle)+MUSCLES.map(x=>opt(x.id,x.label,muscle)).join('')+'</select></div>'+
+      '<div class="rt-toolbar"><span class="muted" data-rt-count></span>'+button('close-picker',t('完成選擇','Done'),'rt-mobile-only')+'</div><div class="rt-search-list" data-rt-results></div><div data-rt-more></div></aside></div>';
+    renderSummary();renderResults();refreshSave();paintTimer();
+  }
+  function renderSummary(){
+    const host=root.querySelector('[data-rt-summary]');if(!draft||!host)return;
+    const s=M.summary(draft,byId()),wasOpen=host.querySelector('details')?.open||modelOpen;
+    host.innerHTML='<div class="rt-summary"><div class="rt-metric"><b>'+s.exercises+'</b><span>'+t('動作','Exercises')+'</span></div><div class="rt-metric"><b>'+s.sets+'</b><span>'+t('總組數','Total sets')+'</span></div><div class="rt-metric"><b>'+s.muscles.length+'</b><span>'+t('主要肌群','Muscles')+'</span></div></div>'+
+      '<div class="rt-muscles">'+s.muscles.map(([m,n])=>'<span class="rt-chip">'+escHtml(muscleName(m))+' · '+n+' '+t('組','sets')+'</span>').join('')+'</div>'+
+      (s.unavailable?'<p class="rt-warning">'+s.unavailable+' '+t('個動作暫無定義，已保留原始 ID。','unavailable exercises; IDs retained.')+'</p>':'')+
+      (s.muscles.length?'<details '+(wasOpen?'open':'')+'><summary class="rt-stat-caption" style="cursor:pointer;margin-top:8px">'+t('肌群分布圖','Muscle map')+'</summary><div class="rt-model"></div></details>':'');
+    const details=host.querySelector('details');
+    const draw=()=>{
+      modelOpen=!!details?.open;if(!modelOpen||!details)return;
+      const dest=details.querySelector('.rt-model');if(dest.firstChild)return;
+      if(typeof createMuscleModel!=='function')return;
+      const svg=createMuscleModel(),prefix='rtmap-',rename=new Map();
+      svg.querySelectorAll('[id]').forEach(n=>{rename.set(n.id,prefix+n.id);n.id=prefix+n.id;});
+      svg.querySelectorAll('*').forEach(n=>{for(const attr of [...n.attributes]){
+        if(attr.name==='id')continue;
+        const v=attr.value.replace(/url\(#([^)]*)\)/g,(all,key)=>rename.has(key)?'url(#'+rename.get(key)+')':all);
+        if(v!==attr.value)n.setAttribute(attr.name,v);
+        else if(attr.value[0]==='#'&&rename.has(attr.value.slice(1)))n.setAttribute(attr.name,'#'+rename.get(attr.value.slice(1)));
+      }});
+      const primary=new Set(s.muscles.map(x=>x[0])),secondary=new Set(s.secondary);
+      svg.querySelectorAll('[data-muscle]').forEach(n=>{if(primary.has(n.dataset.muscle))n.classList.add('primary');else if(secondary.has(n.dataset.muscle))n.classList.add('secondary');});
+      dest.append(svg);
+    };
+    if(details){details.addEventListener('toggle',draw);if(details.open)draw();}
+  }
+  function renderResults(){
+    const host=root.querySelector('[data-rt-results]');if(!host||!draft)return;
+    const q=query.trim().toLowerCase(),rows=[...byId().values()].filter(e=>(!q||listExerciseMatches(e,q))&&(!equipment||equipmentsOf(e).includes(equipment))&&(!muscle||(e.primaryMuscles||[]).includes(muscle)||(e.secondaryMuscles||[]).includes(muscle)));
+    root.querySelector('[data-rt-count]').textContent=rows.length+' '+t('個動作','exercises');
+    host.innerHTML=rows.slice(0,limit).map(e=>'<button type="button" class="rt-result" data-rt-action="add-exercise" data-exercise="'+escHtml(e.id)+'" '+(draft.items.length>=80?'disabled':'')+'>'+exerciseThumb(e)+'<span class="rt-result-text"><strong data-cfit-user-text>'+escHtml(name(e))+'</strong><small>'+escHtml(primaryTrainingSummary(e))+'</small></span><span class="rt-plus">+</span></button>').join('')||'<div class="rt-empty">'+t('找不到符合條件的動作','No matching exercises')+'</div>';
+    root.querySelector('[data-rt-more]').innerHTML=rows.length>limit?button('more',t('顯示更多動作','Show more exercises'),'subtle rt-add-set'):'';
+  }
+  function refreshSave(){
+    root.querySelectorAll('[data-rt-save]').forEach(b=>b.disabled=busy||!draft?.title.trim()||!draft?.items.length);
+    const label=root.querySelector('[data-rt-dirty]');if(label)label.textContent=busy?t('儲存中…','Saving…'):dirty?t('未儲存','Unsaved'):'';
+  }
+  function paintTimer(){
+    root.querySelectorAll('[data-timer]').forEach(e=>e.textContent='');
+    if(!timer)return;
+    const secs=Math.max(0,Math.ceil((timer.end-Date.now())/1000)),el=root.querySelector('[data-timer="'+timer.item+'"]');
+    if(el)el.textContent=secs?Math.floor(secs/60)+':'+String(secs%60).padStart(2,'0'):t('休息完成','Rest complete');
+    if(!secs){clearInterval(timerJob);timerJob=null;timer=null;}
+  }
+  function render(){
+    if(!active())return;
+    syncScope();
+    if(!ready()){root.innerHTML='<div class="rt-card"><h2>'+t('鍛鍊課表','Workout routines')+'</h2><p class="muted">'+escHtml(cloud()?.routineError||t('等待個人資料同步…','Waiting for private data…'))+'</p></div>';return;}
+    if(draft)editor();else listView();
+  }
+  function refresh(){
+    if(!active())return;
+    const oldScope=scope;syncScope();
+    if(!draft||oldScope!==scope||!root.querySelector('[data-rt-items]')||!ready()){render();return;}
+    // Sync must never replace current input elements while typing.
+    renderResults();renderSummary();refreshSave();
+  }
+  function changed(){dirty=true;clearError();refreshSave();}
+  function structural(){changed();editor();}
+  function rowOf(target){return draft?.items.find(x=>x.id===target.closest('[data-item]')?.dataset.item);}
+  async function save(){
+    if(!draft||busy||!ready())return;
+    const runEpoch=epoch,oldScope=scope;
+    try{
+      const normalized=M.normalize(draft,{strict:true});
+      busy=true;refreshSave();clearError();
+      await cloud().mutateRoutines({type:'save',id:normalized.id,plan:normalized,expectedRevision:expected,revision:id()});
+      if(epoch!==runEpoch||scope!==oldScope)return;
+      draft=null;dirty=false;expected=null;stopTimer();toast(t('課表已儲存','Routine saved'));
+    }catch(err){if(epoch===runEpoch&&scope===oldScope)actionError(err);}
+    finally{if(epoch===runEpoch&&scope===oldScope){busy=false;if(!draft)render();else refreshSave();}}
+  }
+  async function removePlan(plan){
+    if(!plan||busy||!confirm(t('確定刪除這份課表？不會刪除訓練紀錄。','Delete this routine? Training records will not be deleted.')))return;
+    const run=epoch;busy=true;
+    try{await cloud().mutateRoutines({type:'delete',id:plan.id,expectedRevision:plan.revision});if(run===epoch)toast(t('課表已刪除','Routine deleted'));}
+    catch(err){if(run===epoch)actionError(err);}
+    finally{if(run===epoch){busy=false;render();}}
+  }
+  root.addEventListener('input',e=>{
+    if(!draft||busy)return;const el=e.target,filter=el.dataset.rtFilter,field=el.dataset.rtField;
+    if(filter){if(filter==='query'){query=el.value;limit=40;renderResults();}return;}
+    if(field==='title'){draft.title=el.value;changed();return;}
+    const item=rowOf(el);if(!item)return;
+    if(field==='note'){item.note=el.value;changed();return;}
+    if(['kg','reps','repsMax','seconds'].includes(field)){
+      const set=item.sets.find(s=>s.id===el.closest('[data-set]')?.dataset.set);if(!set)return;
+      set[field]=el.value===''?null:el.valueAsNumber;changed();
+    }
+  });
+  root.addEventListener('change',e=>{
+    if(!draft||busy)return;const el=e.target,filter=el.dataset.rtFilter,field=el.dataset.rtField;
+    if(filter==='equipment'||filter==='muscle'){if(filter==='equipment')equipment=el.value;else muscle=el.value;limit=40;renderResults();return;}
+    const item=rowOf(el);if(!item)return;
+    if(field==='mode'){item.mode=el.value;structural();}
+    if(field==='restSeconds'){item.restSeconds=Number(el.value);if(timer?.item===item.id)stopTimer();structural();}
+    if(field==='type'){const s=item.sets.find(s=>s.id===el.closest('[data-set]')?.dataset.set);if(s){s.type=el.value;changed();}}
+  });
+  root.addEventListener('click',e=>{
+    const b=e.target.closest('[data-rt-action]');if(!b||busy||!ready())return;
+    const action=b.dataset.rtAction,plan=plans().find(p=>p.id===b.dataset.plan);
+    if(action==='new'){newPlan();return;}
+    if(action==='edit'&&plan){showDraft(plan,plan.revision);return;}
+    if(action==='duplicate'&&plan){
+      if(plans().length>=cloud().routineLimit)return;
+      const suffix=t('（副本）',' (copy)');const duplicate=M.copy(plan);duplicate.id=id();duplicate.title=plan.title.slice(0,80-suffix.length)+suffix;duplicate.revision='';duplicate.createdAt='';duplicate.updatedAt='';
+      showDraft(duplicate);return;
+    }
+    if(action==='delete'){void removePlan(plan);return;}
+    if(!draft)return;
+    if(action==='save'){void save();return;}
+    if(action==='back'){
+      if(dirty&&!confirm(t('捨棄未儲存的課表變更？','Discard unsaved changes?')))return;
+      draft=null;dirty=false;expected=null;lastError='';stopTimer();render();return;
+    }
+    if(action==='custom'){showPage('add');return;}
+    if(action==='picker'||action==='close-picker'){pickerOpen=action==='picker';root.querySelector('.rt-picker').dataset.open=String(pickerOpen);if(pickerOpen)root.querySelector('.rt-picker').scrollIntoView({block:'start'});else root.querySelector('.rt-main').scrollIntoView({block:'start'});return;}
+    if(action==='more'){limit+=40;renderResults();return;}
+    if(action==='add-exercise'){
+      const x=byId().get(b.dataset.exercise);if(!x||draft.items.length>=80)return;
+      const scroll=root.querySelector('[data-rt-results]')?.scrollTop||0;
+      draft.items.push({id:id(),exerciseId:String(x.id),nameSnapshot:name(x).slice(0,240),note:'',restSeconds:0,mode:'reps',sets:[freshSet()]});
+      structural();root.querySelector('[data-rt-results]').scrollTop=scroll;toast(t('已加入 '+name(x),'Added '+name(x)));return;
+    }
+    const item=rowOf(b);if(!item)return;
+    if(action==='add-set'&&item.sets.length<50){const last=item.sets.at(-1);item.sets.push({...last,id:id()});structural();}
+    else if(action==='remove-set'&&item.sets.length>1){item.sets=item.sets.filter(s=>s.id!==b.closest('[data-set]')?.dataset.set);structural();}
+    else if(action==='remove-item'){if(timer?.item===item.id)stopTimer();draft.items=draft.items.filter(x=>x!==item);structural();}
+    else if(action==='up'||action==='down'){
+      const at=draft.items.indexOf(item),to=at+(action==='up'?-1:1);if(to>=0&&to<draft.items.length){[draft.items[at],draft.items[to]]=[draft.items[to],draft.items[at]];structural();}
+    }else if(action==='timer'&&item.restSeconds){stopTimer();timer={item:item.id,end:Date.now()+item.restSeconds*1000};timerJob=setInterval(paintTimer,250);paintTimer();}
+  });
+  root.addEventListener('dragstart',e=>{if(!e.target.closest('.rt-drag')||busy){return;}dragged=rowOf(e.target)?.id;if(dragged){e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',dragged);}});
+  root.addEventListener('dragover',e=>{const card=e.target.closest('[data-item]');if(!dragged||!card||card.dataset.item===dragged)return;e.preventDefault();root.querySelectorAll('.rt-drag-over').forEach(n=>n.classList.remove('rt-drag-over'));card.classList.add('rt-drag-over');});
+  root.addEventListener('drop',e=>{const card=e.target.closest('[data-item]');if(!dragged||!card||!draft)return;e.preventDefault();const from=draft.items.findIndex(x=>x.id===dragged),to=draft.items.findIndex(x=>x.id===card.dataset.item);dragged=null;if(from>=0&&to>=0&&from!==to){const [item]=draft.items.splice(from,1);draft.items.splice(to,0,item);structural();}});
+  root.addEventListener('dragend',()=>{dragged=null;root.querySelectorAll('.rt-drag-over').forEach(n=>n.classList.remove('rt-drag-over'));});
+  window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue='';}});
+  function syncTabLanguage(){const tab=document.querySelector('.tab[data-page=routines]');if(tab){tab.setAttribute('aria-label',t('鍛鍊課表','Workout routines'));tab.title=t('鍛鍊課表','Workout routines');}}
+  syncTabLanguage();
+  new MutationObserver(()=>{syncTabLanguage();if(active())render();}).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
+  window.CFitRoutines={open:render,refresh,reset,leave:()=>{stopTimer();}};
+})();
