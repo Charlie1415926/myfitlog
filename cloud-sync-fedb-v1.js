@@ -37,6 +37,14 @@ function overlayCatalog(base,overrides){
 }
 function overlayMutation(base,id,value){
  if(value===null)return base.has(id)?{id,_cfitHidden:true}:null;
+ // Personal-library copies keep their full definition (incl. localizedText)
+ // and marker even when identical to the public base, so the owner's
+ // trained exercises stay independent if the public catalog is retired.
+ if(value._cfitPersonalCopy===true){
+  const row=withoutHistory({...value,id});
+  delete row._cfitHidden;
+  return row;
+ }
  const row=privateDefinition({...value,id});
  delete row._cfitHidden;
  return base.has(id)&&sameDefinition(base.get(id),row)?null:row;
@@ -163,6 +171,7 @@ function customIds(catalog=currentCatalog()){
  const base=!user?shared:ownerWorkspace()?ownerPublicBase():quotaBase;
  if(!base)return null;
  return [...catalog].filter(([id,e])=>{
+  if(ownerWorkspace()&&(e?._cfitPersonalCopy===true||merged(personal,pendingPersonal).get(id)?._cfitPersonalCopy===true))return true;
   if(memberShared.has(id))return false; // shared definitions never use her quota
   if(dbExercise(id,base.get(id)))return false;
   if(ownerWorkspace())return !base.has(id);
@@ -600,6 +609,7 @@ function roleUI(){
  const memberShare=$('#cfitMemberShare');if(memberShare){memberShare.hidden=!ownerWorkspace()||canManagePublic();memberShare.disabled=repairingPublic||writing||!isReady();}
  const legacyCheck=$('#cfitLegacyCheck');if(legacyCheck){legacyCheck.hidden=!ownerWorkspace()||canManagePublic();legacyCheck.disabled=repairingPublic||writing||!isReady();}
  const admDup=$('#cfitAdminDupMigrate');if(admDup){admDup.hidden=!ownerWorkspace()||canManagePublic();admDup.disabled=repairingPublic||writing||!isReady();}
+ const personalLib=$('#cfitPersonalLibrary');if(personalLib){personalLib.hidden=!ownerWorkspace()||canManagePublic();personalLib.disabled=repairingPublic||writing||!isReady();}
  const legacyRun=$('#cfitLegacyMigrate');if(legacyRun){const pending=Boolean(user&&!isAdmin&&legacyPlanState?.plan&&legacyPlanState?.status?.state!=='done');legacyRun.hidden=!pending;legacyRun.disabled=writing||!isReady();}
  const archived=$('#cfitOldPreviewExport');if(archived)archived.hidden=canManagePublic()||!ownerAccount(authenticatedUser)||!oldPreviewData().length;
  const role=$('#cfitAccountRole');if(role)role.textContent=label+(previewMode==='guest'?startupT('（本機測試）',' (local preview)'):previewMode?startupT('（共用個人雲端）',' (shared personal cloud)'):'');
@@ -1491,6 +1501,147 @@ async function admExecuteDup16(active,uid){
   return {done:true,report};
  }finally{writing=false;roleUI();}
 }
+
+/* Personal library consolidation (owner daily mode only): copy every
+ * exercise the owner has ever trained into users/{uid}/personalExercises
+ * under its ORIGINAL id, so the definitions survive public-catalog
+ * retirement. Preview is read-only; execution needs explicit confirm,
+ * writes a verified backup first, never overwrites an existing personal
+ * doc, and never touches records or other members. Owner quota is
+ * unlimited (exerciseLimit()===Infinity), so no quota change is made. */
+const PERSONAL_LIBRARY_BACKUP_ID='personal-library-v1-backup';
+// ---- pure planning helper (unit-tested) ----
+// records/personal/catalog: Maps. Hidden markers count as existing.
+function plPlan(records,personal,catalog){
+ const trained=[],alreadyPersonal=[],planned=[],missing=[];
+ let totalEntries=0;
+ for(const [id,history] of records){
+  const count=Array.isArray(history)?history.length:0;
+  if(!count)continue;
+  totalEntries+=count;
+  trained.push(id);
+  if(personal.has(id)){alreadyPersonal.push(id);continue;}
+  const def=catalog.get(id);
+  if(def&&typeof def.name==='string'&&def.name.trim())planned.push({id,name:def.name,entries:count});
+  else missing.push({id,entries:count});
+ }
+ const byName=(a,b)=>String(a.name||a.id).localeCompare(String(b.name||b.id),'zh-Hant');
+ planned.sort(byName);missing.sort(byName);
+ return {trained,alreadyPersonal,planned,missing,totalEntries};
+}
+function plDefinitionCopy(id,def){
+ const row=withoutHistory({...copy(def),id});
+ delete row._cfitHidden;
+ row._cfitPersonalCopy=true;
+ row._cfitSourceId=id;
+ return row;
+}
+async function personalLibraryRun(){
+ if(!ownerWorkspace()||canManagePublic()||!isReady()||repairingPublic||writing||pendingShared.size||pendingPersonal.size||pendingRecords.size)
+  throw Error('請切回日常訓練模式並等待同步完成，再整理個人動作庫');
+ const g=generation,uid=user.uid,active=()=>g===generation&&user?.uid===uid&&ownerWorkspace()&&!canManagePublic();
+ const catalog=new Map([...merged(shared,pendingShared),...ownerCatalog()]);
+ const personalNow=merged(personal,pendingPersonal);
+ const plan=plPlan(merged(records,pendingRecords),personalNow,catalog);
+ const listHtml=rows=>rows.length
+  ?'<div style="max-height:38vh;overflow:auto;border:1px solid #edf0f5;border-radius:10px;padding:8px">'
+   +rows.map(r=>'<div style="display:flex;justify-content:space-between;gap:12px;padding:3px 2px"><span><strong>'+lcEsc(r.name||r.id)+'</strong> <small class="muted">'+lcEsc(r.id)+'</small></span><small class="muted">'+r.entries+' 筆紀錄</small></div>').join('')
+   +'</div>'
+  :'<p class="muted">（無）</p>';
+ const dlg=lcDialog('整理個人動作庫（訓練過的動作）',
+  '<p>掃描全部歷史紀錄（不限日期）：曾訓練 <strong>'+plan.trained.length+'</strong> 個動作、共 '+plan.totalEntries+' 筆紀錄；'
+  +'已在個人動作庫 <strong>'+plan.alreadyPersonal.length+'</strong> 個（不覆蓋）；'
+  +'預計新增 <strong>'+plan.planned.length+'</strong> 個到「新增動作」，保留原始 ID 與完整定義，'
+  +'之後舊公用庫下架仍可獨立使用。訓練紀錄、重量／組數／次數／RPE／時間與其他會員資料都不會修改。</p>'
+  +'<p class="muted">目前自新增動作 '+customCount()+' 個；你的帳號配額為無上限，不需調整配額。'
+  +'執行前會先寫入備份（settings/'+PERSONAL_LIBRARY_BACKUP_ID+'）並讀回驗證，失敗即中止。</p>'
+  +'<h4 style="margin:12px 0 6px">預計新增（'+plan.planned.length+'）</h4>'+listHtml(plan.planned)
+  +(plan.missing.length?'<h4 style="margin:12px 0 6px">找不到動作定義、無法新增（'+plan.missing.length+'，紀錄保留不動）</h4>'+listHtml(plan.missing):'')
+  +'<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px">'
+  +'<button type="button" class="btn small primary" data-pl-run '+(plan.planned.length?'':'disabled')+'>備份並加入個人動作庫</button>'
+  +'<button type="button" class="btn small" data-pl-close>取消</button></div>');
+ dlg.body.querySelector('[data-pl-close]').onclick=()=>dlg.close();
+ const runBtn=dlg.body.querySelector('[data-pl-run]');
+ if(!runBtn||!plan.planned.length)return {planned:0,trained:plan.trained.length,missing:plan.missing.length};
+ return await new Promise(resolve=>{
+  runBtn.onclick=async()=>{
+   runBtn.disabled=true;
+   try{resolve(await plExecute(plan,catalog,active,uid,dlg));}
+   catch(e){status('整理個人動作庫未完成：'+errorText(e));window.StrengthApp?.notifySyncError?.(e.message);resolve(null);}
+  };
+ });
+}
+async function plExecute(plan,catalog,active,uid,dlg){
+ repairingPublic=true;writing=true;roleUI();
+ try{
+  if(!active())throw Error('帳號已變更');
+  // Backup first (never overwrite an existing backup on rerun).
+  const backupRef=sdk.doc(sdk.db,'users',uid,'settings',PERSONAL_LIBRARY_BACKUP_ID);
+  const existingBackup=await serverDoc(backupRef);
+  let backupNote='備份已寫入並驗證';
+  if(existingBackup.exists()){
+   backupNote='沿用先前備份（'+(existingBackup.data()?.createdAt||'時間不明')+'），未覆寫';
+  }else{
+   const perId={};
+   for(const [id,history] of merged(records,pendingRecords))if(Array.isArray(history)&&history.length)perId[id]=history.length;
+   const payload={version:'personal-library-v1',createdAt:new Date().toISOString(),
+    plannedIds:plan.planned.map(r=>r.id),
+    existingPersonalIds:[...merged(personal,pendingPersonal).keys()],
+    recordsSummary:{perId,totalEntries:plan.totalEntries,trainedCount:plan.trained.length}};
+   if(new TextEncoder().encode(JSON.stringify(payload)).length>950000)
+    throw Error('備份超過 950KB 安全上限，已中止，未寫入任何個人動作');
+   await sdk.setDoc(backupRef,payload);
+   const verify=await serverDoc(backupRef);
+   if(!verify.exists()||JSON.stringify(verify.data()?.plannedIds)!==JSON.stringify(payload.plannedIds))
+    throw Error('備份讀回驗證失敗，已中止，未寫入任何個人動作');
+  }
+  if(!active())throw Error('帳號已變更');
+  // Transaction batches of <=35; existing personal doc wins (skip).
+  let added=0;const skipped=[];
+  const rows=plan.planned;
+  for(let i=0;i<rows.length;i+=35){
+   if(!active())throw Error('帳號已變更，已加入 '+added+' 個，可重新執行續完');
+   const chunk=rows.slice(i,i+35);
+   const result=await sdk.runTransaction(sdk.db,async tx=>{
+    const refs=chunk.map(r=>sdk.doc(sdk.db,'users',uid,'personalExercises',r.id));
+    const snaps=await Promise.all(refs.map(ref=>tx.get(ref)));
+    let n=0;const skip=[];
+    chunk.forEach((r,j)=>{
+     if(snaps[j].exists()){skip.push(r.id);return;}
+     tx.set(refs[j],plDefinitionCopy(r.id,catalog.get(r.id)));n++;
+    });
+    return {n,skip};
+   });
+   added+=result.n;skipped.push(...result.skip);
+   status('整理個人動作庫中：'+Math.min(i+35,rows.length)+'／'+rows.length);
+  }
+  // Verify from server: planned present, record entry total unchanged.
+  const [personalSnap,recordSnap]=await Promise.all([
+   serverDocs(sdk.collection(sdk.db,'users',uid,'personalExercises')),
+   serverDocs(sdk.collection(sdk.db,'users',uid,'records'))]);
+  const serverPersonal=new Set(personalSnap.docs.map(d=>d.id));
+  const absent=rows.map(r=>r.id).filter(id=>!serverPersonal.has(id));
+  const serverEntries=recordSnap.docs.reduce((sum,d)=>sum+(Array.isArray(d.data()?.history)?d.data().history.length:0),0);
+  for(const r of rows)if(serverPersonal.has(r.id)&&!personal.has(r.id))personal.set(r.id,plDefinitionCopy(r.id,catalog.get(r.id)));
+  refresh();roleUI();
+  const report={added,skipped,absent,missing:plan.missing.map(r=>r.id),
+   recordsBefore:plan.totalEntries,recordsAfter:serverEntries};
+  dlg.close();
+  const ok=!absent.length&&serverEntries===plan.totalEntries;
+  const done=lcDialog('整理個人動作庫完成',
+   '<p>'+lcEsc(backupNote)+'。</p>'
+   +'<p>新增 <strong>'+added+'</strong> 個；已存在而略過 '+skipped.length+' 個；'
+   +'找不到定義 '+plan.missing.length+' 個（紀錄保留）。</p>'
+   +'<p>驗證：預計新增動作在伺服器上'+(absent.length?'缺少 '+absent.length+' 個（'+lcEsc(absent.join('、'))+'）':'全部存在')
+   +'；訓練紀錄總筆數 '+plan.totalEntries+' → '+serverEntries+(serverEntries===plan.totalEntries?'（未變）':'（不一致，請勿繼續操作並回報）')+'。</p>'
+   +(ok?'<p class="muted">這些動作已出現在「新增動作」資料夾，保留原始 ID；重複執行不會再新增。</p>':'')
+   +'<div style="margin-top:12px"><button type="button" class="btn small primary" data-pl-done>關閉</button></div>');
+  done.body.querySelector('[data-pl-done]').onclick=()=>done.close();
+  status('個人動作庫整理完成：新增 '+added+' 個，紀錄 '+serverEntries+' 筆未變');
+  return report;
+ }finally{repairingPublic=false;writing=false;roleUI();}
+}
+
 async function adminDup16Run(){
  if(!ownerWorkspace()||canManagePublic()||!isReady()||repairingPublic||writing||pendingShared.size||pendingPersonal.size||pendingRecords.size)
   throw Error('請切回日常訓練模式並等待同步完成，再執行');
@@ -1914,6 +2065,7 @@ function collectChanges(hint){
    }else pendingPersonal.set(id,overlayMode?overlayMutation(overlayBase,id,next):next);
   };
   for(const [id,e] of live){const next=privateDefinition(e),original=source.get(id);
+   if(original?._cfitPersonalCopy===true&&next._cfitPersonalCopy!==true){next._cfitPersonalCopy=true;next._cfitSourceId=original._cfitSourceId||id;if(original.localizedText&&!next.localizedText)next.localizedText=copy(original.localizedText);}
    const displayed=original?privateDefinition(isAdmin?displayedDefinition(id,original):original):original;
    if(overlayMode||isAdmin?!sameDefinition(next,displayed):!same(next,displayed))queue(id,next);
   }
@@ -2717,6 +2869,7 @@ async function startCloud(loadModules=loadFirebaseModules){
   const muscleAuditBtn=$('#cfitMuscleAudit');if(muscleAuditBtn)muscleAuditBtn.onclick=async()=>{try{const r=await migratePublicMuscleAudit();if(r)window.StrengthApp?.notifySyncError?.('肌肉部位修正完成，更新 '+r.updated+' 筆');}catch(e){status('肌肉部位修正未完成：'+errorText(e));window.StrengthApp?.notifySyncError?.(e.message);}};
   const archived=$('#cfitOldPreviewExport');if(archived)archived.onclick=exportOldPreviews;
   const admDupBtn=$('#cfitAdminDupMigrate');if(admDupBtn)admDupBtn.onclick=async()=>{try{await adminDup16Run();}catch(e){status('16 個重複自新增遷移未完成：'+errorText(e));window.StrengthApp?.notifySyncError?.(e.message);}};
+  const personalLibBtn=$('#cfitPersonalLibrary');if(personalLibBtn)personalLibBtn.onclick=async()=>{try{await personalLibraryRun();}catch(e){status('整理個人動作庫未完成：'+errorText(e));window.StrengthApp?.notifySyncError?.(e.message);}};
   const legacyCheckBtn=$('#cfitLegacyCheck');if(legacyCheckBtn)legacyCheckBtn.onclick=async()=>{try{await legacyCleanupAdmin();}catch(e){status('檢查隱藏舊動作未完成：'+errorText(e));window.StrengthApp?.notifySyncError?.(e.message);}};
   const legacyRunBtn=$('#cfitLegacyMigrate');if(legacyRunBtn)legacyRunBtn.onclick=async()=>{try{const r=await legacyCleanupMemberRun();if(r?.done)window.StrengthApp?.notifySyncError?.('舊動作整理完成，紀錄已保留');}catch(e){status('舊動作整理未完成：'+errorText(e));window.StrengthApp?.notifySyncError?.(e.message);}};
   const memberShareBtn=$('#cfitMemberShare');if(memberShareBtn)memberShareBtn.onclick=async()=>{try{const r=await publishMemberShared();if(r)window.StrengthApp?.notifySyncError?.('已同步 '+r.published+' 個自新增動作給指定會員');}catch(e){status('同步給會員未完成：'+errorText(e));window.StrengthApp?.notifySyncError?.(e.message);}};
