@@ -320,5 +320,17 @@
   syncTabLanguage();
   let lastLang=document.documentElement.lang;
   new MutationObserver(()=>{const next=document.documentElement.lang;if(next===lastLang)return;lastLang=next;syncTabLanguage();if(active())render();}).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
+
+  function syncPickerFixed(){
+    const picker=root.querySelector('.rt-layout .rt-picker');
+    if(!picker)return;
+    if(window.innerWidth<=790){picker.style.cssText='';return;}
+    const layout=picker.parentElement,lr=layout.getBoundingClientRect();
+    const w=(lr.width-18)/2.65,left=lr.right-w;
+    picker.style.position='fixed';picker.style.top='154px';picker.style.left=left+'px';picker.style.width=w+'px';picker.style.height='calc(100dvh - 168px)';picker.style.zIndex='33';
+  }
+  window.addEventListener('resize',()=>requestAnimationFrame(syncPickerFixed));
+  new MutationObserver(()=>requestAnimationFrame(syncPickerFixed)).observe(root,{childList:true,subtree:false});
+  requestAnimationFrame(syncPickerFixed);
   window.CFitRoutines={open:render,refresh,reset,leave:()=>{stopTimer();window.CFitWorkoutUI?.pause();}};
 })();
