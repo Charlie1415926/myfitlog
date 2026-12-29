@@ -4265,6 +4265,9 @@ const observer=new MutationObserver(sync);observer.observe(cloudUser,{childList:
   if(!dlg||!dlg.open)return;
   const head=dlg.querySelector('.exercise-history-dialog-head');if(!head)return;
   const hr=head.getBoundingClientRect(),top=hr.top,bottom=hr.bottom+48;
+  const scrollers=[dlg,...dlg.querySelectorAll('*')].filter(el=>el.scrollHeight>el.clientHeight+1);
+  const scrolled=scrollers.some(el=>el.scrollTop>1);
+  if(!scrolled){dlg.querySelectorAll('.history-item').forEach(node=>{node.style.webkitMaskImage='';node.style.maskImage='';node.style.visibility='';node.style.opacity='';});return;}
   dlg.querySelectorAll('.history-item').forEach(node=>{
    const r=node.getBoundingClientRect();
    if(r.top>=bottom){node.style.webkitMaskImage='';node.style.maskImage='';node.style.visibility='';node.style.opacity='';return;}
