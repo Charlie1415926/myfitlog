@@ -2248,17 +2248,19 @@ function recordTime(){return new Date().toLocaleTimeString('en-GB',{timeZone:'As
 
 function mergedSetLines(contents){
  const groups=[];
+ const structuredBase=/^(?:[+\-−]?\d+(?:\.\d+)?\s*(?:kg|公斤|lbs?|磅)\s*[×xX]\s*)?\d+\s*(?:下|次|秒)(?:\s*[/／]\s*側)?$|^[+\-−]?\d+(?:\.\d+)?\s*(?:kg|公斤|lbs?|磅)$/i;
  for(const content of contents||[])for(const raw of String(content||'').split('\n')){
   const line=raw.trim();if(!line)continue;
   let side='',rest=line;
   let m=rest.match(/^(右側|左側)\s*[×xX]\s*(.+)$/);if(m){side=m[1];rest=m[2].trim();}
   m=rest.match(/^(.+?)[（(](右側|左側)[）)]$/);if(m){rest=m[1].trim();side=m[2];}
   m=rest.match(/^(.+?)\s*[×xX]\s*(\d+)\s*組$/);
-  if(!m){const g=groups.find(x=>x.raw===line);if(g)g.n++;else groups.push({raw:line,n:1});continue;}
+  // Manual free-text lines are preserved verbatim, in order, never merged.
+  if(!m||!structuredBase.test(m[1].trim())){groups.push({raw:line});continue;}
   const base=m[1].trim(),key=base+'|'+side,g=groups.find(x=>x.key===key);
   if(g)g.n+=Number(m[2]);else groups.push({key,base,side,n:Number(m[2])});
  }
- return groups.map(g=>g.raw?(g.n>1?g.raw+' × '+g.n:g.raw):g.base+' × '+g.n+' 組'+(g.side?'（'+g.side+'）':''));
+ return groups.map(g=>g.raw!==undefined?g.raw:g.base+' × '+g.n+' 組'+(g.side?'（'+g.side+'）':''));
 }
 function sessionRecordGroups(hist){
  const groups=[],seen=new Map();
@@ -3246,6 +3248,29 @@ let currentRecordEdit=null;
 function recordKey(eid,hid){return JSON.stringify([String(eid),String(hid)])}
 function findRecord(eid,hid){const exercise=state.exercises.find(e=>String(e.id)===String(eid));return {exercise,record:(exercise?.history||[]).find(h=>String(h.id)===String(hid))}}
 function updateRecordSelectionToolbar(){const count=selectedRecordKeys.size;const n=document.querySelector('#selectedRecordCount');if(n)n.textContent=`已選 ${count} 筆`;const button=document.querySelector('#deleteSelectedRecords');if(button)button.disabled=!count;}
+function sessionEditRecord(records,first,rpeRecord){
+ const fallback={...first,content:records.map(h=>h.content||'').filter(Boolean).join('\n'),workout:undefined,notesInline:undefined,notesBetween:undefined,rpe:rpeValue(rpeRecord)||undefined};
+ if(!records.every(h=>h.workout&&Array.isArray(h.workout.blocks)&&h.workout.blocks.length))return fallback;
+ const blocks=[],noteSlots=[[]];
+ for(const h of records){
+  const start=blocks.length;
+  for(const b of h.workout.blocks){const n=Math.max(1,Number(b.sets)||1);for(let i=0;i<n;i++){blocks.push({...b,sets:1});noteSlots.push([]);}}
+  let seen=0;
+  for(const raw of String(h.content||'').split('\n')){
+   const line=raw.trim();if(!line)continue;
+   if(parseQuickRecord({content:line})){seen++;continue;}
+   noteSlots[Math.min(start+seen,blocks.length)].push(line);
+  }
+ }
+ const hasNotes=noteSlots.some(x=>x.length);
+ const notesBetween=noteSlots.map((lines,i)=>{
+  if(!lines.length)return '';
+  const text=lines.join('\n');
+  return (i>0?'\n':'')+text+(i<blocks.length?'\n':'');
+ });
+ const w=records[0].workout;
+ return {...fallback,workout:{side:w.side,unit:w.unit,...(w.weightUnit?{weightUnit:w.weightUnit}:{}),blocks},...(hasNotes?{notesInline:true,notesBetween}:{})};
+}
 function showRecordEditor(eid,hid,hids){
  if(!usableData()||!window.CloudTraining?.ready)return toast('請先登入並等待雲端同步');
  const exercise=state.exercises.find(e=>String(e.id)===String(eid));
@@ -3253,7 +3278,7 @@ function showRecordEditor(eid,hid,hids){
  const records=ids.map(id=>(exercise?.history||[]).find(h=>String(h.id)===id)).filter(Boolean);
  if(!exercise||!records.length)return toast('找不到該筆紀錄');
  const first=records[0],rpeRecord=sessionRpeRecord(records);
- const record=records.length===1?first:{...first,content:records.map(h=>h.content||'').filter(Boolean).join('\n'),workout:undefined,notesInline:undefined,notesBetween:undefined,rpe:rpeValue(rpeRecord)||undefined};
+ const record=records.length===1?first:sessionEditRecord(records,first,rpeRecord);
  currentRecordEdit={eid,hid:String(first.id),hids:records.map(h=>String(h.id))};
  document.querySelector('#recordEditDate').value=first.date||'';
  document.querySelector('#recordEditTime').value=first.time||'';
@@ -3276,12 +3301,20 @@ function saveRecordEditor(){
  const time=document.querySelector('#recordEditTime').value;
  if(records.length>1){
   const rows=(v.rows||[]).filter(quickHasValue);
+  const sessionNotes=Array.isArray(data.notesBetween)?data.notesBetween:[];
+  let noteCursor=0;const noteRanges=(v.blocks||[]).map(b=>{const n=Math.max(1,Number(b.sets)||1),r=[noteCursor,noteCursor+n-1];noteCursor+=n;return r;});
   const updated=rows.length?rows.map((row,i)=>{
    const base=records[i]?{...records[i]}:{id:uid('hist'),createdAt:new Date().toISOString()};
    if(base.date!==date)delete base.sequence;
    base.date=date;if(time)base.time=time;else delete base.time;
    delete base.weightKg;delete base.reps;delete base.sets;delete base.notesInline;delete base.notesBetween;delete base.noteBreakOffsets;delete base.noteBefore;delete base.noteAfter;
-   base.content=quickContent({...v,blocks:[{...row,sets:'1'}]});
+   const gi=noteRanges.findIndex(r=>i>=r[0]&&i<=r[1]);
+   let prefix='',suffix='';
+   if(gi>=0&&i===noteRanges[gi][0])prefix=sessionNotes[gi]||'';
+   if(gi>=0&&i===noteRanges[gi][1])suffix=sessionNotes[gi+1]||'';
+   if(prefix&&!prefix.endsWith('\n'))prefix+='\n';
+   if(suffix&&!suffix.startsWith('\n'))suffix='\n'+suffix;
+   base.content=prefix+quickContent({...v,blocks:[{...row,sets:'1'}]})+suffix;
    base.workout=quickPayload({...v,blocks:[{...row,sets:'1'}]});
    if(i===rows.length-1&&rpe!=='')base.rpe=Number(rpe);else delete base.rpe;
    return base;
