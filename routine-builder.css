@@ -175,3 +175,11 @@ html[data-cfit-bg] .rt-plan-ex{background:transparent}
 .rt-plan-menu-list{position:absolute;right:0;top:calc(100% + 6px);z-index:40;display:grid;gap:6px;min-width:132px;padding:8px;border:1px solid var(--line);border-radius:12px;background:var(--card);box-shadow:0 12px 32px rgba(0,0,0,.22)}
 .rt-plan-menu-list .rt-btn{width:100%;text-align:left}
 .rt-plan .rt-actions .rt-btn.primary{flex:1 1 auto}
+
+/* Workout page glass + visible RPE selection */
+.wk-header-box{display:grid;gap:10px}
+.wk-header-box .rt-heading{margin-bottom:0}
+.wk-view .wk-rpe-grid button[aria-pressed=true]{background:var(--brand)!important;color:#fff!important;border-color:var(--brand)!important}
+html[data-cfit-bg][data-theme=light] body main .wk-view.wk-view .rt-card.rt-card{background:rgba(255,255,255,calc(.18 + var(--cfit-bg-overlay,.35)*.75))!important;backdrop-filter:blur(18px) saturate(140%)!important;-webkit-backdrop-filter:blur(18px) saturate(140%)!important;border:1px solid rgba(255,145,56,.45)!important;border-radius:16px!important}
+html[data-cfit-bg][data-theme=dark] body main .wk-view.wk-view .rt-card.rt-card{background:rgba(0,0,0,calc(.18 + var(--cfit-bg-overlay,.35)*.75))!important;backdrop-filter:blur(18px) saturate(140%)!important;-webkit-backdrop-filter:blur(18px) saturate(140%)!important;border:1px solid rgba(255,145,56,.45)!important;border-radius:16px!important}
+html[data-cfit-bg][data-theme] body main .wk-view.wk-view .wk-rpe-grid button[aria-pressed=true]{background:var(--brand)!important;background-image:none!important;color:#fff!important;border-color:var(--brand)!important;backdrop-filter:none!important}
