@@ -7,7 +7,7 @@
   'use strict';
   const copy=x=>JSON.parse(JSON.stringify(x));
   const validId=x=>typeof x==='string'&&/^[A-Za-z0-9_-]{1,180}$/.test(x);
-  const modes=['reps','range','time'],types=['working','warmup','drop'];
+  const modes=['reps','range','time'],types=['working','warmup','drop'],sides=['normal','right','left'];
   const restOptions=[0,15,30,45,60,90,120,150,180,240,300];
   const fail=message=>{throw Error(message);};
   const str=(x,n)=>typeof x==='string'&&x.length<=n?x:fail('課表文字格式錯誤');
@@ -27,16 +27,17 @@
       if(!item||!validId(item.id)||ids.has(item.id)||!validId(item.exerciseId))fail('動作 ID 格式錯誤');
       ids.add(item.id);
       if(!Array.isArray(item.sets)||!item.sets.length||item.sets.length>50)fail('每個動作須有 1 至 50 組');
-      if(!modes.includes(item.mode)||!restOptions.includes(item.restSeconds))fail('組數模式或休息時間不正確');
+      if(!modes.includes(item.mode)||!Number.isInteger(item.restSeconds)||item.restSeconds<0||item.restSeconds>3600)fail('組數模式或休息時間不正確');
       const setIds=new Set();
       const sets=item.sets.map(set=>{
-        if(!set||!validId(set.id)||setIds.has(set.id)||!types.includes(set.type))fail('組別格式錯誤');
+        if(!set||!validId(set.id)||setIds.has(set.id))fail('組別格式錯誤');
+        const type=types.includes(set.type)?set.type:'working',side=sides.includes(set.side)?set.side:'normal';
         setIds.add(set.id);
         const kg=num(set.kg,0,2000),reps=item.mode==='time'?null:num(set.reps,1,999,true);
         const repsMax=item.mode==='range'?num(set.repsMax,1,999,true):null;
         const seconds=item.mode==='time'?num(set.seconds,1,7200,true):null;
         if(repsMax!==null&&reps!==null&&repsMax<reps)fail('次數上限不得小於下限');
-        return {id:set.id,type:set.type,kg,reps,repsMax,seconds};
+        return {id:set.id,type,side,kg,reps,repsMax,seconds};
       });
       return {id:item.id,exerciseId:item.exerciseId,nameSnapshot:str(item.nameSnapshot,240),note:str(item.note,500),restSeconds:item.restSeconds,mode:item.mode,sets};
     });
@@ -76,5 +77,5 @@
     }
     return {exercises:plan.items.length,sets,muscles:[...muscles].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0])),secondary:[...secondary].filter(m=>!muscles.has(m)),unavailable};
   }
-  return Object.freeze({copy,validId,modes,types,restOptions,normalize,read,apply,summary});
+  return Object.freeze({copy,validId,modes,types,sides,restOptions,normalize,read,apply,summary});
 });

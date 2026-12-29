@@ -47,7 +47,7 @@ html[data-theme=dark] .rt-btn.primary{color:#17100b}
 .rt-options{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}
 .rt-note{min-height:58px;resize:vertical}
 .rt-set-table{display:grid;gap:5px;margin-top:10px}
-.rt-set-row{display:grid;grid-template-columns:32px minmax(62px,1fr) minmax(55px,.9fr) minmax(58px,1.2fr) 32px;gap:6px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}
+.rt-set-row{display:grid;grid-template-columns:32px minmax(55px,.9fr) minmax(58px,1.2fr) minmax(62px,1fr) 32px;gap:6px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}
 .rt-set-row .rt-input{padding:8px 5px;text-align:center;font-size:13px}
 .rt-set-row .rt-btn{min-height:32px;min-width:32px;padding:0;font-size:18px}
 .rt-set-head{color:var(--muted);font-size:11px;font-weight:700;border-bottom:1px solid var(--line)}
@@ -86,7 +86,7 @@ html[data-theme=dark] .rt-btn.primary{color:#17100b}
  .rt-card-top{gap:6px}
  .rt-ex-name .exercise-thumb,.rt-result .exercise-thumb{width:40px;height:40px;flex-basis:40px}
  .rt-reorder{gap:2px}
- .rt-set-row{grid-template-columns:23px minmax(50px,.85fr) minmax(45px,.8fr) minmax(54px,1.3fr) 28px;gap:4px}
+ .rt-set-row{grid-template-columns:23px minmax(45px,.8fr) minmax(54px,1.3fr) minmax(50px,.85fr) 28px;gap:4px}
  .rt-set-row .rt-input{padding:8px 3px}
  .rt-set-row .rt-btn{min-width:28px}
 }
@@ -224,3 +224,5 @@ html[data-theme] body main .wk-view.wk-view button[data-wk-action="complete"]:di
 html[data-theme] body main .wk-view.wk-view button[data-wk-action="complete"][data-wk-action="complete"]{background:#ff7900!important;background-image:none!important;color:#fff!important;border:1px solid #ff7900!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
 html[data-theme=dark] body main .wk-view.wk-view button[data-wk-action="finish"][data-wk-action="finish"]{background:#ff7900!important;background-image:none!important;color:#fff!important;border:1px solid #ff7900!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
 html[data-theme=light] body main .wk-view.wk-view button[data-wk-action="finish"][data-wk-action="finish"]{background:rgba(255,255,255,calc(.18 + var(--cfit-bg-overlay,.35)*.75))!important;background-image:none!important;color:#000!important;border:1px solid rgba(255,121,0,.55)!important;backdrop-filter:blur(18px) saturate(140%)!important;-webkit-backdrop-filter:blur(18px) saturate(140%)!important}
+
+.rt-set-row input::-webkit-outer-spin-button,.rt-set-row input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}.rt-set-row input[type=number]{-moz-appearance:textfield;appearance:textfield}

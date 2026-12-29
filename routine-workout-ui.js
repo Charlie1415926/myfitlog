@@ -27,7 +27,7 @@
   if(step.mode!=='time'&&step.reps!==null)g.push(step.reps+(step.repsMax!==null&&step.repsMax!==step.reps?'–'+step.repsMax:'')+' '+t('次','reps'));
   return g.length?g.join(' · '):t('依實際訓練填寫','Enter actual performance');
  }
- const kind=step=>({working:t('正式組','Working set'),warmup:t('暖身組','Warm-up'),drop:t('遞減組','Drop set')})[step.type];
+ const kind=step=>step.side==='right'?t('右側','Right'):step.side==='left'?t('左側','Left'):'';
  function paintRest(){
   const box=root.querySelector('[data-wk-rest]'),s=get();
   if(!box||!s)return;

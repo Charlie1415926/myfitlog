@@ -12,7 +12,9 @@
   const muscleName=m=>muscleLabels([m])[0]||m;
   const opt=(value,label,selected)=>'<option value="'+escHtml(value)+'"'+(String(value)===String(selected)?' selected':'')+'>'+escHtml(label)+'</option>';
   const button=(action,label,cls='',extra='')=>'<button type="button" class="rt-btn '+cls+'" data-rt-action="'+action+'" '+extra+'>'+escHtml(label)+'</button>';
-  const freshSet=()=>({id:id(),type:'working',kg:null,reps:null,repsMax:null,seconds:null});
+  const freshSet=()=>({id:id(),type:'working',side:'normal',kg:null,reps:null,repsMax:null,seconds:null});
+  const fmtRest=v=>v?Math.floor(v/60)+':'+String(v%60).padStart(2,'0'):'';
+  const parseRest=v=>{v=String(v).trim();if(!v||v==='0')return 0;const m=v.match(/^(\d+)(?::([0-5]?\d))?$/);if(!m)return NaN;return m[2]===undefined?Number(m[1]):Number(m[1])*60+Number(m[2]);};
   let draft=null,expected=null,dirty=false,busy=false,scope=null,epoch=0,dragged=null,pickerOpen=false,modelOpen=false;
   let query='',equipment='',muscle='',source='',limit=40,timer=null,timerJob=null;
   let lastError='';const expandedPlans=new Set();
@@ -37,12 +39,12 @@
 
   function setLine(item){
     const groups=[];
-    for(const st of item.sets){const key=[st.type,st.kg,st.reps,st.repsMax,st.seconds].join('|');const g=groups.find(x=>x.key===key);if(g)g.n++;else groups.push({key,st,n:1});}
+    for(const st of item.sets){const key=[st.type,st.side,st.kg,st.reps,st.repsMax,st.seconds].join('|');const g=groups.find(x=>x.key===key);if(g)g.n++;else groups.push({key,st,n:1});}
     return groups.map(({st,n})=>{
       const type=st.type==='warmup'?t('暖身 ','Warm-up '):st.type==='drop'?t('遞減 ','Drop '):'';
       const kg=st.kg==null?'':st.kg+' kg × ';
       const reps=item.mode==='time'?(st.seconds??'—')+' '+t('秒','sec'):item.mode==='range'?((st.reps??'—')+'–'+(st.repsMax??'—')+' '+t('下','reps')):((st.reps??'—')+' '+t('下','reps'));
-      return type+kg+reps+' × '+n+' '+t('組','sets');
+      const side=st.side==='right'?t('右側 ','Right '):st.side==='left'?t('左側 ','Left '):'';return side+type+kg+reps+' × '+n+' '+t('組','sets');
     });
   }
   function planThumbs(p,db){
@@ -76,18 +78,18 @@
     updateMarkup(host,cards);
   }
   function setRow(item,s,i){
-    const f=(field,label,step='1',max='999')=>'<input class="rt-input" type="number" inputmode="'+(step==='1'?'numeric':'decimal')+'" min="'+(field==='kg'?'0':'1')+'" max="'+max+'" step="'+step+'" aria-label="'+escHtml(label)+'" data-rt-field="'+field+'" value="'+(s[field]??'')+'" placeholder="—">';
+    const f=(field,label,step='1',max='999')=>'<input class="rt-input" type="text" inputmode="'+(step==='1'?'numeric':'decimal')+'" aria-label="'+escHtml(label)+'" data-rt-field="'+field+'" value="'+(s[field]??'')+'" placeholder="—">';
     const target=item.mode==='time'?f('seconds',t('秒數','Seconds'),'1','7200'):item.mode==='range'?'<div class="rt-range">'+f('reps',t('最低次數','Min reps'))+f('repsMax',t('最高次數','Max reps'))+'</div>':f('reps',t('次數','Reps'));
-    return '<div class="rt-set-row" data-set="'+s.id+'"><span class="rt-set-number">'+(i+1)+'</span><select class="rt-input" data-rt-field="type" aria-label="'+t('組別','Set type')+'">'+opt('working',t('正式','Work'),s.type)+opt('warmup',t('暖身','Warm'),s.type)+opt('drop',t('遞減','Drop'),s.type)+'</select>'+f('kg',t('重量 kg','Weight kg'),'0.1','2000')+target+button('remove-set','×','icon remove','aria-label="'+t('移除此組','Remove set')+'" '+(item.sets.length===1?'disabled':''))+'</div>';
+    return '<div class="rt-set-row" data-set="'+s.id+'"><span class="rt-set-number">'+(i+1)+'</span>'+f('kg',t('重量 kg','Weight kg'),'0.1','2000')+target+'<select class="rt-input" data-rt-field="side" aria-label="'+t('側別','Side')+'">'+opt('normal',t('一般','General'),s.side||'normal')+opt('right',t('右側','Right'),s.side)+opt('left',t('左側','Left'),s.side)+'</select>'+button('remove-set','×','icon remove','aria-label="'+t('移除此組','Remove set')+'" '+(item.sets.length===1?'disabled':''))+'</div>';
   }
   function exerciseCard(item,index,db){
     const e=db.get(item.exerciseId),n=e?name(e):item.nameSnapshot;
     const title=e?exerciseThumb(e):'';
     return '<article class="rt-card exercise" data-item="'+item.id+'"><div class="rt-card-top"><div class="rt-ex-name"><span class="rt-drag" draggable="true" aria-label="'+t('拖曳排序','Drag to reorder')+'" title="'+t('拖曳排序','Drag to reorder')+'">⠿</span>'+title+'<div><h3 data-cfit-user-text>'+escHtml(n)+'</h3><small>'+escHtml(e?primaryTrainingSummary(e):t('動作暫不可用，原始 ID 保留','Unavailable; original ID retained'))+'</small></div></div><div class="rt-reorder">'+button('up','↑','icon','aria-label="'+t('上移','Move up')+'" '+(index===0?'disabled':''))+button('down','↓','icon','aria-label="'+t('下移','Move down')+'" '+(index===draft.items.length-1?'disabled':''))+button('remove-item','×','icon remove','aria-label="'+t('移除動作','Remove exercise')+'"')+'</div></div>'+
-      '<div class="rt-options"><label><span class="rt-label">'+t('休息時間','Rest timer')+'</span><select class="rt-input" data-rt-field="restSeconds">'+M.restOptions.map(x=>opt(x,x?x+' '+t('秒','s'):t('關閉','Off'),item.restSeconds)).join('')+'</select></label><label><span class="rt-label">'+t('訓練目標','Target type')+'</span><select class="rt-input" data-rt-field="mode">'+opt('reps',t('固定次數','Reps'),item.mode)+opt('range',t('次數範圍','Rep range'),item.mode)+opt('time',t('持續時間','Duration'),item.mode)+'</select></label></div>'+
+      '<div class="rt-options"><label><span class="rt-label">'+t('休息時間（分:秒）','Rest (m:ss)')+'</span><input class="rt-input" type="text" data-rt-field="restSeconds" value="'+fmtRest(item.restSeconds)+'" placeholder="'+t('關閉','Off')+'"></label><label><span class="rt-label">'+t('訓練目標','Target type')+'</span><select class="rt-input" data-rt-field="mode">'+opt('reps',t('固定次數','Reps'),item.mode)+opt('range',t('次數範圍','Rep range'),item.mode)+opt('time',t('持續時間','Duration'),item.mode)+'</select></label></div>'+
       (item.restSeconds?'<div class="rt-toolbar">'+button('timer',t('試用休息計時器','Try rest timer'),'subtle')+'<span class="rt-countdown" data-timer="'+item.id+'" role="status"></span></div>':'')+
       '<label><span class="rt-label">'+t('動作備註','Exercise notes')+'</span><textarea class="rt-input rt-note" maxlength="500" data-rt-field="note" placeholder="'+t('例如：動作節奏、注意事項','Tempo or cues')+'" data-cfit-user-text>'+escHtml(item.note)+'</textarea></label>'+
-      '<div class="rt-set-table"><div class="rt-set-row rt-set-head"><span>'+t('組','Set')+'</span><span>'+t('組別','Type')+'</span><span>KG</span><span>'+({reps:t('次數','Reps'),range:t('次數範圍','Range'),time:t('秒數','Seconds')})[item.mode]+'</span><span></span></div>'+item.sets.map((s,i)=>setRow(item,s,i)).join('')+'</div>'+
+      '<div class="rt-set-table"><div class="rt-set-row rt-set-head"><span>'+t('組','Set')+'</span><span>KG</span><span>'+({reps:t('次數','Reps'),range:t('次數範圍','Range'),time:t('秒數','Seconds')})[item.mode]+'</span><span>'+t('側別','Side')+'</span><span></span></div>'+item.sets.map((s,i)=>setRow(item,s,i)).join('')+'</div>'+
       button('add-set',t('＋ 新增一組','＋ Add set'),'subtle rt-add-set',item.sets.length>=50?'disabled':'')+'</article>';
   }
   function editor(){
@@ -257,7 +259,7 @@
     if(field==='note'){item.note=el.value;changed();return;}
     if(['kg','reps','repsMax','seconds'].includes(field)){
       const set=item.sets.find(s=>s.id===el.closest('[data-set]')?.dataset.set);if(!set)return;
-      set[field]=el.validity.badInput?NaN:el.value===''?null:el.valueAsNumber;changed();
+      set[field]=el.value.trim()===''?null:Number(el.value);changed();
     }
   });
   root.addEventListener('change',e=>{
@@ -265,8 +267,8 @@
     if(filter==='source'||filter==='equipment'||filter==='muscle'){if(filter==='source')source=el.value;else if(filter==='equipment')equipment=el.value;else muscle=el.value;limit=40;renderResults();return;}
     const item=rowOf(el);if(!item)return;
     if(field==='mode'){item.mode=el.value;structural();}
-    if(field==='restSeconds'){item.restSeconds=Number(el.value);if(timer?.item===item.id)stopTimer();structural();}
-    if(field==='type'){const s=item.sets.find(s=>s.id===el.closest('[data-set]')?.dataset.set);if(s){s.type=el.value;changed();}}
+    if(field==='restSeconds'){item.restSeconds=parseRest(el.value);if(timer?.item===item.id)stopTimer();structural();}
+    if(field==='side'){const s=item.sets.find(s=>s.id===el.closest('[data-set]')?.dataset.set);if(s){s.side=el.value;changed();}}
   });
   root.addEventListener('click',e=>{
     const b=e.target.closest('[data-rt-action]');if(!b||b.disabled)return;
