@@ -121,5 +121,30 @@
   }else return;
   if(action==='complete'||action==='skip'||action==='finish')void operate(op);
  });
+
+ // Global floating in-progress banner: fixed overlay, does not affect layout.
+ const banner=document.createElement('div');banner.id='cfitWkBanner';banner.hidden=true;
+ banner.innerHTML='<span data-bn-text></span><button type="button" data-bn="resume"></button><button type="button" data-bn="end"></button>';
+ const bnStyle=document.createElement('style');bnStyle.textContent='#cfitWkBanner{position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:99999;display:flex;align-items:center;gap:8px;max-width:min(92vw,560px);padding:6px 10px;border-radius:999px;border:1px solid rgba(255,145,56,.55);background:rgba(255,255,255,calc(.18 + var(--cfit-bg-overlay,.35)*.75));backdrop-filter:blur(18px) saturate(140%);-webkit-backdrop-filter:blur(18px) saturate(140%);box-shadow:0 8px 28px rgba(0,0,0,.18);font-size:13px;white-space:nowrap}html[data-theme=dark] #cfitWkBanner{background:rgba(0,0,0,calc(.18 + var(--cfit-bg-overlay,.35)*.75));color:#fff}#cfitWkBanner[hidden]{display:none}#cfitWkBanner [data-bn-text]{overflow:hidden;text-overflow:ellipsis;font-weight:600}#cfitWkBanner button{border:0;border-radius:999px;padding:5px 12px;font-weight:700;cursor:pointer;background:rgba(255,121,0,.92);color:#fff}#cfitWkBanner button[data-bn=end]{background:transparent;color:inherit;border:1px solid rgba(255,145,56,.6)}@media(max-width:560px){#cfitWkBanner{font-size:12px;gap:6px;padding:5px 8px}}';
+ document.head.appendChild(bnStyle);document.body.appendChild(banner);
+ let bnSig='';
+ function paintBanner(){
+  const s=get(),show=s?.status==='active'&&!(opened&&current());
+  if(!show){banner.hidden=true;bnSig='';return;}
+  const all=W.steps(s.plan),done=s.results.filter(r=>r.state==='complete').length;
+  const sig=s.id+':'+done+':'+all.length+':'+document.documentElement.lang;
+  banner.hidden=false;
+  if(sig===bnSig)return;bnSig=sig;
+  banner.querySelector('[data-bn-text]').textContent='▶ '+s.plan.title+' · '+done+'/'+all.length+' '+t('組','sets');
+  banner.querySelector('[data-bn=resume]').textContent=t('繼續','Resume');
+  banner.querySelector('[data-bn=end]').textContent=t('結束','End');
+ }
+ banner.addEventListener('click',async ev=>{
+  const b=ev.target.closest('[data-bn]');if(!b||busy)return;const s=get();if(s?.status!=='active')return;
+  if(b.dataset.bn==='resume'){showPage('routines');open(()=>window.CFitRoutines?.refresh?.());paintBanner();return;}
+  if(!confirm(t('結束本次訓練？已完成組別保留，剩餘組別不會新增紀錄。','End workout? Completed sets are kept; unfinished sets are not logged.')))return;
+  busy=true;try{await cloud().mutateWorkoutSession({type:'finish',sessionId:s.id,expectedCount:s.results.length});}catch(err){alert(err?.message||err);}finally{busy=false;bnSig='';paintBanner();window.CFitRoutines?.refresh?.();}
+ });
+ setInterval(paintBanner,800);paintBanner();
  window.CFitWorkoutUI={open,start,reset,pause,refresh:render,get opened(){return opened;}};
 })();
