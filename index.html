@@ -3268,14 +3268,24 @@ function sessionEditRecord(records,first,rpeRecord){
    noteSlots[Math.min(start+seen,blocks.length)].push(line);
   }
  }
- const hasNotes=noteSlots.some(x=>x.length);
- const notesBetween=noteSlots.map((lines,i)=>{
+ // Merge identical consecutive sets so notesBetween slots align with the
+ // merged blocks the editor widget produces; otherwise restore drops notes.
+ const merged=[],mergedSlots=[noteSlots[0].slice()];
+ for(let i=0;i<blocks.length;i++){
+  const b=blocks[i],last=merged.at(-1);
+  const same=last&&['weightKg','reps','direction','weightLb','weightEntered'].every(k=>String(last[k]??'')===String(b[k]??''));
+  if(same){last.sets+=1;mergedSlots[mergedSlots.length-1].push(...noteSlots[i]);}
+  else{merged.push({...b});if(i>0)mergedSlots.push(noteSlots[i].slice());}
+ }
+ mergedSlots.push(noteSlots[blocks.length].slice());
+ const hasNotes=mergedSlots.some(x=>x.length);
+ const notesBetween=mergedSlots.map((lines,i)=>{
   if(!lines.length)return '';
   const text=lines.join('\n');
-  return (i>0?'\n':'')+text+(i<blocks.length?'\n':'');
+  return (i>0?'\n':'')+text+(i<merged.length?'\n':'');
  });
  const w=records[0].workout;
- return {...fallback,workout:{side:w.side,unit:w.unit,...(w.weightUnit?{weightUnit:w.weightUnit}:{}),blocks},...(hasNotes?{notesInline:true,notesBetween}:{})};
+ return {...fallback,workout:{side:w.side,unit:w.unit,...(w.weightUnit?{weightUnit:w.weightUnit}:{}),blocks:merged},...(hasNotes?{notesInline:true,notesBetween}:{})};
 }
 function showRecordEditor(eid,hid,hids){
  if(!usableData()||!window.CloudTraining?.ready)return toast('請先登入並等待雲端同步');
