@@ -70,8 +70,8 @@
     const cards=(list.length?'<div class="rt-plans">'+list.map(p=>{
         const s=M.summary(p,db),names=p.items.slice(0,4).map(x=>db.has(x.exerciseId)?name(db.get(x.exerciseId)):x.nameSnapshot),disabled=busy?' disabled':'';
         const open=expandedPlans.has(p.id);
-        return '<article class="rt-card rt-plan'+(open?' rt-plan-open':'')+'"><div class="rt-plan-head"><div><h3 data-cfit-user-text>'+escHtml(p.title)+'</h3><small class="muted">'+s.exercises+' '+t('動作','exercises')+' · '+s.sets+' '+t('組','sets')+'</small></div>'+button('toggle-plan',open?t('收合 ▴','Collapse ▴'):t('展開 ▾','Expand ▾'),'subtle','data-plan="'+p.id+'" aria-expanded="'+open+'"')+'</div>'+(open?planDetail(p,db):planThumbs(p,db)+'<div class="rt-plan-preview" data-cfit-user-text>'+escHtml(names.join(' · ')+(p.items.length>4?' …':''))+'</div>')+
-          '<div class="rt-actions">'+button('start',t('▶ 開始訓練','▶ Start workout'),'primary','data-plan="'+p.id+'" '+(busy||!cloud().workoutSessionReady||session?.status==='active'||s.sets>300?'disabled':''))+button('edit',t('編輯','Edit'),'','data-plan="'+p.id+'"'+disabled)+button('duplicate',t('複製','Duplicate'),'','data-plan="'+p.id+'" '+(busy||list.length>=quota?'disabled':''))+button('delete',t('刪除','Delete'),'remove','data-plan="'+p.id+'"'+disabled)+'</div></article>';
+        return '<article class="rt-card rt-plan'+(open?' rt-plan-open':'')+'"><div class="rt-plan-head"><div><h3 data-cfit-user-text>'+escHtml(p.title)+'</h3><small class="muted">'+s.exercises+' '+t('動作','exercises')+' · '+s.sets+' '+t('組','sets')+'</small></div>'+'<div class="rt-plan-head-btns">'+button('toggle-plan',open?t('收合 ▴','Collapse ▴'):t('展開 ▾','Expand ▾'),'subtle','data-plan="'+p.id+'" aria-expanded="'+open+'"')+'<details class="rt-plan-menu"><summary aria-label="'+t('更多操作','More actions')+'" title="'+t('更多操作','More actions')+'">⋯</summary><div class="rt-plan-menu-list">'+button('edit',t('編輯','Edit'),'','data-plan="'+p.id+'"'+disabled)+button('duplicate',t('複製','Duplicate'),'','data-plan="'+p.id+'" '+(busy||list.length>=quota?'disabled':''))+button('delete',t('刪除','Delete'),'remove','data-plan="'+p.id+'"'+disabled)+'</div></details></div></div>'+(open?planDetail(p,db):planThumbs(p,db)+'<div class="rt-plan-preview" data-cfit-user-text>'+escHtml(names.join(' · ')+(p.items.length>4?' …':''))+'</div>')+
+          '<div class="rt-actions">'+button('start',t('▶ 開始訓練','▶ Start workout'),'primary','data-plan="'+p.id+'" '+(busy||!cloud().workoutSessionReady||session?.status==='active'||s.sets>300?'disabled':''))+'</div></article>';
       }).join('')+'</div>':'<div class="rt-empty">'+t('尚未建立課表。按「建立課表」開始挑選動作。','No routines yet. Create one to select exercises.')+'</div>');
     updateMarkup(host,cards);
   }
@@ -152,11 +152,13 @@
     updateMarkup(host,markup);
     updateMarkup(root.querySelector('[data-rt-more]'),rows.length>limit?button('more',t('顯示更多動作','Show more exercises'),'subtle rt-add-set'):'');
   }
+  const normName=v=>String(v||'').trim().replace(/\s+/g,' ').toLowerCase();
+  function uniqueTitle(base){const taken=new Set(plans().map(x=>normName(x.title)));let suffix=t('（副本）',' (copy)'),title=base.slice(0,80-suffix.length)+suffix,n=2;while(taken.has(normName(title))){suffix=t('（副本'+n+'）',' (copy '+n+')');title=base.slice(0,80-suffix.length)+suffix;n++;}return title;}
   function saveIssues(){
     if(!draft)return [];
     const issues=[];
     const add=(message,target)=>issues.push({message,target});
-    if(!draft.title.trim())add(t('請輸入課表標題','Enter a routine title'),root.querySelector('#rtTitle'));
+    if(!draft.title.trim())add(t('請輸入課表標題','Enter a routine title'),root.querySelector('#rtTitle'));else if(plans().some(x=>x.id!==draft.id&&normName(x.title)===normName(draft.title)&&(expected===null||normName(x.title)!==normName(plans().find(y=>y.id===draft.id)?.title))))add(t('已有相同名稱的課表，請換一個名稱','A routine with this name already exists'),root.querySelector('#rtTitle'));
     if(!draft.items.length)add(t('請至少加入一個動作','Add at least one exercise'),root.querySelector('[data-rt-action=picker]'));
     // Planned weight, reps and duration are optional; blank targets can be
     // filled in during a workout. Only invalid entered values block saving.
@@ -282,7 +284,7 @@
     if(action==='edit'&&plan){showDraft(plan,plan.revision);return;}
     if(action==='duplicate'&&plan){
       if(plans().length>=cloud().routineLimit)return;
-      const suffix=t('（副本）',' (copy)');const duplicate=M.copy(plan);duplicate.id=id();duplicate.title=plan.title.slice(0,80-suffix.length)+suffix;duplicate.revision='';duplicate.createdAt='';duplicate.updatedAt='';
+      const duplicate=M.copy(plan);duplicate.id=id();duplicate.title=uniqueTitle(plan.title);duplicate.revision='';duplicate.createdAt='';duplicate.updatedAt='';
       showDraft(duplicate);return;
     }
     if(action==='delete'){void removePlan(plan);return;}

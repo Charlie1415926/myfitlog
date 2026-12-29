@@ -167,3 +167,11 @@ html[data-cfit-bg] .rt-plan-ex{background:transparent}
 @media(max-width:550px){.rt-plan .rt-actions{gap:6px}.rt-plan .rt-actions .rt-btn{padding:9px 2px;font-size:14px}}
 #cfitRoutineRoot{padding-top:0}
 .rt-header-box{margin-top:2px}
+
+.rt-plan-head-btns{display:flex;gap:8px;align-items:flex-start;flex:none}
+.rt-plan-menu{position:relative}
+.rt-plan-menu summary{list-style:none;cursor:pointer;min-width:40px;min-height:40px;display:grid;place-items:center;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);font-weight:900}
+.rt-plan-menu summary::-webkit-details-marker{display:none}
+.rt-plan-menu-list{position:absolute;right:0;top:calc(100% + 6px);z-index:40;display:grid;gap:6px;min-width:132px;padding:8px;border:1px solid var(--line);border-radius:12px;background:var(--card);box-shadow:0 12px 32px rgba(0,0,0,.22)}
+.rt-plan-menu-list .rt-btn{width:100%;text-align:left}
+.rt-plan .rt-actions .rt-btn.primary{flex:1 1 auto}
