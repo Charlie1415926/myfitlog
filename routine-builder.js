@@ -147,7 +147,7 @@
     if(source.startsWith('list:')&&!folder)options+=opt(source,t('清單暫不可用','List unavailable'),source);
     updateMarkup(select,options);
     if(select.value!==source)select.value=source;
-    const db=byId(),pool=source?(folder?.exerciseIds||[]).map(id=>db.get(String(id))).filter(Boolean):[...db.values()];
+    const db=byId(),libraryIds=cloud()?.getCustomIds?.(),pool=source?(folder?.exerciseIds||[]).map(id=>db.get(String(id))).filter(Boolean):(Array.isArray(libraryIds)?libraryIds.map(id=>db.get(String(id))).filter(Boolean):[...db.values()].filter(e=>!e._cfitMissingDefinition));
     const q=query.trim().toLowerCase(),rows=pool.filter(e=>(!q||listExerciseMatches(e,q))&&(!equipment||equipmentsOf(e).includes(equipment))&&(!muscle||(e.primaryMuscles||[]).includes(muscle)||(e.secondaryMuscles||[]).includes(muscle)));
     setText(root.querySelector('[data-rt-count]'),rows.length+' '+t('個動作','exercises'));
     const markup=rows.slice(0,limit).map(e=>'<button type="button" class="rt-result" data-rt-action="add-exercise" data-exercise="'+escHtml(e.id)+'" '+(draft.items.length>=80?'disabled':'')+'>'+exerciseThumb(e)+'<span class="rt-result-text"><strong data-cfit-user-text>'+escHtml(name(e))+'</strong><small>'+escHtml(primaryTrainingSummary(e))+'</small></span><span class="rt-plus">+</span></button>').join('')||'<div class="rt-empty">'+(source&&!cloud()?.listsReady?t('正在同步你的動作清單…','Syncing your exercise lists…'):source.startsWith('list:')&&!folder?t('此清單暫不可用，請選擇其他來源。','This list is unavailable; choose another source.'):t('找不到符合條件的動作','No matching exercises'))+'</div>';

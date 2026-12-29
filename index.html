@@ -1695,7 +1695,7 @@ function renderListPicker(){
  const folder=listById(listPicker.id);if(!folder)return;
  const q=document.getElementById('cfitPickerQuery').value.trim().toLowerCase(),equipment=document.getElementById('cfitPickerEquipment').value,muscle=document.getElementById('cfitPickerMuscle').value;
  const members=new Set(folder.exerciseIds);
- const rows=state.exercises.filter(e=>!members.has(String(e.id))&&listExerciseMatches(e,q)&&(!equipment||equipmentsOf(e).includes(equipment))&&(!muscle||simplifyMuscleIds([...(e.primaryMuscles||[]),...(e.secondaryMuscles||[])]).includes(muscle))).sort((a,b)=>a.name.localeCompare(b.name,'zh-Hant'));
+ const rows=libraryExercises().filter(e=>!members.has(String(e.id))&&listExerciseMatches(e,q)&&(!equipment||equipmentsOf(e).includes(equipment))&&(!muscle||simplifyMuscleIds([...(e.primaryMuscles||[]),...(e.secondaryMuscles||[])]).includes(muscle))).sort((a,b)=>a.name.localeCompare(b.name,'zh-Hant'));
  const root=document.getElementById('cfitPickerResults');
  root.innerHTML=rows.length?rows.slice(0,listPicker.limit).map(e=>'<label class="cfit-picker-row"><input type="checkbox" data-picker-eid="'+esc(e.id)+'" '+(listPicker.checked.has(String(e.id))?'checked':'')+'>'+exerciseThumb(e)+'<span><strong>'+exerciseNameMarkup(e)+'</strong><small class="muted">'+esc(primaryTrainingSummary(e))+'</small></span></label>').join(''):'<div class="empty">'+listT('沒有符合條件且尚未加入的動作','No matching exercises to add')+'</div>';
  root.querySelectorAll('[data-picker-eid]').forEach(b=>b.onchange=()=>{if(b.checked)listPicker.checked.add(b.dataset.pickerEid);else listPicker.checked.delete(b.dataset.pickerEid);updateListPickerCount();});
@@ -1731,9 +1731,18 @@ function bindLists(){
  let last=document.documentElement.lang;new MutationObserver(()=>{const next=document.documentElement.lang;if(next!==last){last=next;refreshLists();if(picker.open)renderListPicker();if(search.open)fillFolderSearchFields();}}).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
 }
 
+function libraryExercises(){
+ // Search/pickers show exactly the 新增動作 folder set (customIds).
+ // Referenced placeholders and unmarked fedb edits stay in state.exercises
+ // only so history/routines resolve; they are not library entries.
+ const ids=window.CloudTraining?.getCustomIds?.();
+ if(!Array.isArray(ids))return state.exercises.filter(e=>!e._cfitMissingDefinition);
+ const set=new Set(ids.map(String));
+ return state.exercises.filter(e=>set.has(String(e.id)));
+}
 function filtered(){
  const q=state.filters.q.trim().toLowerCase();
- return state.exercises.filter(e=>matchesMuscle(e,state.filters.muscle)&&(!state.filters.equipment||equipmentsOf(e).includes(state.filters.equipment))&&(!q||[...exerciseSearchText(e),e.large,e.detail,e.primary,e.secondary].join(' ').toLowerCase().includes(q))).sort((a,b)=>a.name.localeCompare(b.name,'zh-Hant'));
+ return libraryExercises().filter(e=>matchesMuscle(e,state.filters.muscle)&&(!state.filters.equipment||equipmentsOf(e).includes(state.filters.equipment))&&(!q||[...exerciseSearchText(e),e.large,e.detail,e.primary,e.secondary].join(' ').toLowerCase().includes(q))).sort((a,b)=>a.name.localeCompare(b.name,'zh-Hant'));
 }
 function updateMobileSearchSummary(){}
 // Navigation is in-memory only: no exercise data, schema or cloud writes.
@@ -4399,7 +4408,7 @@ document.querySelector('#restorePublicCatalog').onclick=openCatalogRestore;
 document.querySelector('#cancelCatalogRestore').onclick=()=>document.querySelector('#restoreCatalogDialog').close();
 document.querySelector('#confirmCatalogRestore').onclick=submitCatalogRestore;
 renderAll()});
-</script><script src="routine-model.js?v=20261229-sidemerge1"></script><script src="workout-session.js?v=20261229-sessionsep1"></script><script src="routine-workout-ui.js?v=20261229-sidebadge1"></script><script src="routine-builder.js?v=20261229-direction1"></script><script type="module" src="cloud-sync-fedb-v1.js?v=20261229-nopublic1"></script><script id="cfitlog-startup-watchdog">(function(){
+</script><script src="routine-model.js?v=20261229-sidemerge1"></script><script src="workout-session.js?v=20261229-sessionsep1"></script><script src="routine-workout-ui.js?v=20261229-sidebadge1"></script><script src="routine-builder.js?v=20261229-search85-1"></script><script type="module" src="cloud-sync-fedb-v1.js?v=20261229-nopublic1"></script><script id="cfitlog-startup-watchdog">(function(){
 const status=document.getElementById('cloudStatus'),button=document.getElementById('googleLogin');
 if(!status||!button)return;
 setTimeout(()=>{if(window.CloudTraining)return;
