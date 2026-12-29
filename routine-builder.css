@@ -214,3 +214,8 @@ html[data-cfit-bg][data-theme=dark] body main .rt-layout .rt-input.rt-input,html
  .rt-layout .rt-picker{top:142px;height:calc(100dvh - 154px);max-height:calc(100dvh - 154px);overflow:hidden}
  .rt-layout .rt-picker .rt-search-list{flex:1 1 auto;min-height:0;max-height:none;overflow-y:auto}
 }
+
+/* workout inner boxes + orange actions 20261229 */
+html[data-theme] body main .wk-view.wk-view :is(button,input,select,textarea,.wk-set-type,.rt-warning){border:1px solid rgba(255,145,56,.55)!important}
+html[data-theme] body main .wk-view.wk-view button[data-wk-action="complete"],html[data-theme] body main .wk-view.wk-view button[data-wk-action="finish"]{background:var(--brand)!important;background-image:none!important;color:#fff!important;border:1px solid var(--brand)!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+html[data-theme] body main .wk-view.wk-view button[data-wk-action="complete"]:disabled{opacity:.55!important}
