@@ -157,3 +157,6 @@ html[data-theme=dark] .rt-btn.primary{color:#17100b}
 .rt-plan-sets{display:grid;gap:2px;text-align:left;font-size:14px;font-variant-numeric:tabular-nums;margin-top:10px}
 @media(max-width:550px){.rt-plan-thumb{width:72px;height:72px;flex-basis:72px}.rt-plan-thumb .exercise-thumb{width:72px;height:72px}.rt-plan-ex .exercise-thumb{width:72px;height:72px;flex-basis:72px}}
 html[data-cfit-bg] .rt-plan-ex{background:transparent}
+.rt-header-box{margin-bottom:16px}
+.rt-header-box .rt-heading{margin-bottom:0}
+.rt-header-box .wk-resume{margin:14px 0 0}

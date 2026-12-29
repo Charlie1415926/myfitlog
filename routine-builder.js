@@ -57,7 +57,7 @@
     // The create button is intentionally outside the replaceable plan-card region.
     // Reuse the existing CFitLog "新增清單" style, including theme overrides.
     if(!root.querySelector('[data-rt-list]')){
-      root.innerHTML='<div class="rt-heading" data-rt-list><div><h2 data-rt-list-title></h2><div class="muted" data-rt-list-count></div></div><button type="button" class="btn primary small" data-rt-action="new"></button></div><div class="rt-warning" role="status" data-rt-error hidden></div><div data-rt-list-content></div>';
+      root.innerHTML='<div class="rt-header-box"><div class="rt-heading" data-rt-list><div><h2 data-rt-list-title></h2><div class="muted" data-rt-list-count></div></div><button type="button" class="btn primary small" data-rt-action="new"></button></div><div data-rt-resume></div></div><div class="rt-warning" role="status" data-rt-error hidden></div><div data-rt-list-content></div>';
     }
     setText(root.querySelector('[data-rt-list-title]'),t('鍛鍊課表','Workout routines'));
     setText(root.querySelector('[data-rt-list-count]'),t('建立可重複使用的訓練安排','Plan and reuse your workouts')+' · '+list.length+(Number.isFinite(quota)?' / '+quota:''));
@@ -67,14 +67,14 @@
     create.title=list.length>=quota?t('已達課表數量上限','Routine limit reached'):'';
     const error=root.querySelector('[data-rt-error]');setText(error,lastError);error.hidden=!lastError;
     const db=list.length?byId():new Map(),host=root.querySelector('[data-rt-list-content]');
-    const cards=(session?'<div class="rt-card wk-resume"><div><strong data-cfit-user-text>'+escHtml(session.plan.title)+'</strong><small class="muted">'+(session.status==='active'?t('進行中的訓練 · ','Active workout · '):t('上次訓練 · ','Previous workout · '))+session.results.filter(r=>r.state==='complete').length+' '+t('組完成','sets completed')+'</small></div>'+button('resume',session.status==='active'?t('繼續訓練','Resume workout'):t('查看結果','View results'),'primary',busy?'disabled':'')+'</div>':'')+
-      (list.length?'<div class="rt-plans">'+list.map(p=>{
+    const resumeHtml=(session?'<div class="rt-card wk-resume"><div><strong data-cfit-user-text>'+escHtml(session.plan.title)+'</strong><small class="muted">'+(session.status==='active'?t('進行中的訓練 · ','Active workout · '):t('上次訓練 · ','Previous workout · '))+session.results.filter(r=>r.state==='complete').length+' '+t('組完成','sets completed')+'</small></div>'+button('resume',session.status==='active'?t('繼續訓練','Resume workout'):t('查看結果','View results'),'primary',busy?'disabled':'')+'</div>':'');
+    const cards=(list.length?'<div class="rt-plans">'+list.map(p=>{
         const s=M.summary(p,db),names=p.items.slice(0,4).map(x=>db.has(x.exerciseId)?name(db.get(x.exerciseId)):x.nameSnapshot),disabled=busy?' disabled':'';
         const open=expandedPlans.has(p.id);
         return '<article class="rt-card rt-plan'+(open?' rt-plan-open':'')+'"><div class="rt-plan-head"><div><h3 data-cfit-user-text>'+escHtml(p.title)+'</h3><small class="muted">'+s.exercises+' '+t('動作','exercises')+' · '+s.sets+' '+t('組','sets')+'</small></div>'+button('toggle-plan',open?t('收合 ▴','Collapse ▴'):t('展開 ▾','Expand ▾'),'subtle','data-plan="'+p.id+'" aria-expanded="'+open+'"')+'</div>'+(open?planDetail(p,db):planThumbs(p,db)+'<div class="rt-plan-preview" data-cfit-user-text>'+escHtml(names.join(' · ')+(p.items.length>4?' …':''))+'</div>')+
           '<div class="rt-actions">'+button('start',t('▶ 開始訓練','▶ Start workout'),'primary','data-plan="'+p.id+'" '+(busy||!cloud().workoutSessionReady||session?.status==='active'||s.sets>300?'disabled':''))+button('edit',t('編輯','Edit'),'','data-plan="'+p.id+'"'+disabled)+button('duplicate',t('複製','Duplicate'),'','data-plan="'+p.id+'" '+(busy||list.length>=quota?'disabled':''))+button('delete',t('刪除','Delete'),'remove','data-plan="'+p.id+'"'+disabled)+'</div></article>';
       }).join('')+'</div>':'<div class="rt-empty">'+t('尚未建立課表。按「建立課表」開始挑選動作。','No routines yet. Create one to select exercises.')+'</div>');
-    updateMarkup(host,cards);
+    updateMarkup(root.querySelector('[data-rt-resume]'),resumeHtml);updateMarkup(host,cards);
   }
   function setRow(item,s,i){
     const f=(field,label,step='1',max='999')=>'<input class="rt-input" type="number" inputmode="'+(step==='1'?'numeric':'decimal')+'" min="'+(field==='kg'?'0':'1')+'" max="'+max+'" step="'+step+'" aria-label="'+escHtml(label)+'" data-rt-field="'+field+'" value="'+(s[field]??'')+'" placeholder="—">';
