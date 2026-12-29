@@ -4264,13 +4264,13 @@ const observer=new MutationObserver(sync);observer.observe(cloudUser,{childList:
   const dlg=document.getElementById('exerciseHistoryDialog');
   if(!dlg||!dlg.open)return;
   const head=dlg.querySelector('.exercise-history-dialog-head');if(!head)return;
-  const hr=head.getBoundingClientRect(),top=hr.top,bottom=hr.bottom;
+  const hr=head.getBoundingClientRect(),top=hr.top,bottom=hr.bottom+48;
   dlg.querySelectorAll('.history-item').forEach(node=>{
    const r=node.getBoundingClientRect();
    if(r.top>=bottom){node.style.webkitMaskImage='';node.style.maskImage='';node.style.visibility='';node.style.opacity='';return;}
    if(r.bottom<=top){node.style.visibility='hidden';return;}
    node.style.visibility='';
-   const cut=Math.max(0,top-r.top),solid=Math.max(cut+1,bottom-r.top);
+   const cut=Math.max(0,(bottom-48)-r.top),solid=Math.max(cut+1,bottom-r.top);
    const g='linear-gradient(to bottom,transparent '+cut+'px,#000 '+solid+'px)';
    node.style.webkitMaskImage=g;node.style.maskImage=g;
    node.style.webkitMaskRepeat='no-repeat';node.style.maskRepeat='no-repeat';
