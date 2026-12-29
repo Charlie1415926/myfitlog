@@ -2246,21 +2246,36 @@ function createQuickWidget({initial,onChange}={}){
 
 function recordTime(){return new Date().toLocaleTimeString('en-GB',{timeZone:'Asia/Taipei',hour:'2-digit',minute:'2-digit',hour12:false});}
 
+function inlineStructuredLine(line){
+ let side='',rest=String(line||'').trim();
+ let m=rest.match(/^(右側|左側)\s*[×xX]\s*(.+)$/);if(m){side=m[1];rest=m[2].trim();}
+ const weight='[+\\-−]?\\d+(?:\\.\\d+)?\\s*(?:kg|公斤|lbs?|磅)',reps='\\d+\\s*(?:下|次|秒)(?:\\s*[/／]\\s*側)?';
+ m=rest.match(new RegExp('^(.*?)\\s*((?:'+weight+'\\s*[×xX]\\s*)?'+reps+'|'+weight+')\\s*[×xX]\\s*(\\d+)\\s*組(?:\\s*[（(](右側|左側)[）)])?(.*)$','i'));
+ if(!m)return null;
+ const prefix=m[1].trim(),base=m[2].trim(),sets=Number(m[3]),suffix=m[5].trim();
+ if(m[4])side=m[4];
+ if(prefix&&/[×xX*＊]$/.test(prefix))return null;
+ if(suffix&&/^[×xX*＊\d]/.test(suffix))return null;
+ const structured=base+' × '+sets+' 組'+(side?'（'+side+'）':'');
+ return {prefix,suffix,structured,base,side,sets};
+}
+function splitNoteSlot(slot,offset){
+ const text=String(slot??'');
+ const at=Number.isInteger(offset)&&text[offset]==='\n'?offset:text.indexOf('\n');
+ return at<0?[text,'']:[text.slice(0,at),text.slice(at+1)];
+}
 function mergedSetLines(contents){
  const groups=[];
- const structuredBase=/^(?:[+\-−]?\d+(?:\.\d+)?\s*(?:kg|公斤|lbs?|磅)\s*[×xX]\s*)?\d+\s*(?:下|次|秒)(?:\s*[/／]\s*側)?$|^[+\-−]?\d+(?:\.\d+)?\s*(?:kg|公斤|lbs?|磅)$/i;
  for(const content of contents||[])for(const raw of String(content||'').split('\n')){
   const line=raw.trim();if(!line)continue;
-  let side='',rest=line;
-  let m=rest.match(/^(右側|左側)\s*[×xX]\s*(.+)$/);if(m){side=m[1];rest=m[2].trim();}
-  m=rest.match(/^(.+?)[（(](右側|左側)[）)]$/);if(m){rest=m[1].trim();side=m[2];}
-  m=rest.match(/^(.+?)\s*[×xX]\s*(\d+)\s*組$/);
+  const parsed=inlineStructuredLine(line);
   // Manual free-text lines are preserved verbatim, in order, never merged.
-  if(!m||!structuredBase.test(m[1].trim())){groups.push({raw:line});continue;}
-  const base=m[1].trim(),key=base+'|'+side,g=groups.find(x=>x.key===key);
-  if(g)g.n+=Number(m[2]);else groups.push({key,base,side,n:Number(m[2])});
+  if(!parsed){groups.push({raw:line});continue;}
+  const key=parsed.base+'|'+parsed.side,g=groups.find(x=>x.key===key);
+  if(g){g.n+=parsed.sets;if(!g.prefix&&parsed.prefix)g.prefix=parsed.prefix;if(!g.suffix&&parsed.suffix)g.suffix=parsed.suffix;}
+  else groups.push({key,base:parsed.base,side:parsed.side,n:parsed.sets,prefix:parsed.prefix,suffix:parsed.suffix});
  }
- return groups.map(g=>g.raw!==undefined?g.raw:g.base+' × '+g.n+' 組'+(g.side?'（'+g.side+'）':''));
+ return groups.map(g=>g.raw!==undefined?g.raw:(g.prefix?g.prefix+' ':'')+g.base+' × '+g.n+' 組'+(g.side?'（'+g.side+'）':'')+(g.suffix?' '+g.suffix:''));
 }
 function recordSessionKey(h){
  if(h&&h.sessionId)return 's:'+h.sessionId;
@@ -3263,16 +3278,21 @@ function sessionEditRecord(records,first,rpeRecord){
   const start=blocks.length;
   for(const b of h.workout.blocks){const n=Math.max(1,Number(b.sets)||1);for(let i=0;i<n;i++){blocks.push({...b,sets:1});noteSlots.push([]);}}
   let seen=0;const contrib=new Map();
+  const pushNote=(slot,text,inline)=>{if(!text)return;if(!contrib.has(slot))contrib.set(slot,[]);contrib.get(slot).push({text,inline});};
   for(const raw of String(h.content||'').split('\n')){
    const line=raw.trim();if(!line)continue;
+   const parsed=inlineStructuredLine(line);
+   if(parsed&&parseQuickRecord({content:parsed.structured})){
+    pushNote(Math.min(start+seen,blocks.length),parsed.prefix,'before');seen++;
+    pushNote(Math.min(start+seen,blocks.length),parsed.suffix,'after');continue;
+   }
    if(parseQuickRecord({content:line})){seen++;continue;}
-   const slot=Math.min(start+seen,blocks.length);
-   if(!contrib.has(slot))contrib.set(slot,[]);
-   contrib.get(slot).push(line);
+   pushNote(Math.min(start+seen,blocks.length),line,null);
   }
   // Heal records saved by the old double-assignment: the slot between two
   // records was stored as both the previous suffix and the next prefix.
-  if(prevAfter&&prevAfter.length&&contrib.get(start)?.join('\n')===prevAfter.join('\n'))contrib.delete(start);
+  const texts=entries=>(entries||[]).map(e=>e.text).join('\n');
+  if(prevAfter&&prevAfter.length&&texts(contrib.get(start))===texts(prevAfter))contrib.delete(start);
   prevAfter=seen?contrib.get(Math.min(start+seen,blocks.length))||null:null;
   for(const [slot,lines] of contrib)noteSlots[slot].push(...lines);
  }
@@ -3287,10 +3307,19 @@ function sessionEditRecord(records,first,rpeRecord){
  }
  mergedSlots.push(noteSlots[blocks.length].slice());
  const hasNotes=mergedSlots.some(x=>x.length);
- const notesBetween=mergedSlots.map((lines,i)=>{
-  if(!lines.length)return '';
-  const text=lines.join('\n');
-  return (i>0?'\n':'')+text+(i<merged.length?'\n':'');
+ // Slot text is exact layout: no trailing newline = note stays on the same
+ // line as the following structured row; no leading newline = same line as
+ // the preceding row. Middle slots are suffix + '\n' + prefix.
+ const notesBetween=mergedSlots.map((entries,i)=>{
+  if(!entries.length)return i>0&&i<merged.length?'\n':'';
+  const before=entries.filter(e=>e.inline==='before').map(e=>e.text);
+  const after=entries.filter(e=>e.inline==='after').map(e=>e.text);
+  const own=entries.filter(e=>!e.inline).map(e=>e.text);
+  if(i===0){let text='';for(const t of [...own,...after])text+=t+'\n';if(before.length)text+=before.join(' ')+' ';return text;}
+  if(i===merged.length){let text='';if(after.length)text+=' '+after.join(' ');for(const t of [...own,...before])text+='\n'+t;return text;}
+  let suffixPart='';if(after.length)suffixPart+=' '+after.join(' ');for(const t of own)suffixPart+='\n'+t;
+  const prefixPart=before.length?before.join(' ')+' ':'';
+  return suffixPart+'\n'+prefixPart;
  });
  const w=records[0].workout;
  return {...fallback,workout:{side:w.side,unit:w.unit,...(w.weightUnit?{weightUnit:w.weightUnit}:{}),blocks:merged},...(hasNotes?{notesInline:true,notesBetween}:{})};
@@ -3335,10 +3364,12 @@ function saveRecordEditor(){
    delete base.weightKg;delete base.reps;delete base.sets;delete base.notesInline;delete base.notesBetween;delete base.noteBreakOffsets;delete base.noteBefore;delete base.noteAfter;
    const gi=noteRanges.findIndex(r=>i>=r[0]&&i<=r[1]);
    let prefix='',suffix='';
-   if(gi>=0&&i===noteRanges[gi][0])prefix=sessionNotes[gi]||'';
-   if(gi>=0&&gi===noteRanges.length-1&&i===noteRanges[gi][1])suffix=sessionNotes[gi+1]||''; // each note slot stored once: as next group's prefix, final slot as suffix
-   if(prefix&&!prefix.endsWith('\n'))prefix+='\n';
-   if(suffix&&!suffix.startsWith('\n'))suffix='\n'+suffix;
+   const offsets=data.noteBreakOffsets||[];
+   // Each middle slot is split at its row-break: suffix part stays with the
+   // previous group, prefix part with the next, so same-line notes keep
+   // their line and nothing is stored twice.
+   if(gi>=0&&i===noteRanges[gi][0])prefix=gi===0?(sessionNotes[0]||''):splitNoteSlot(sessionNotes[gi],offsets[gi-1])[1];
+   if(gi>=0&&i===noteRanges[gi][1])suffix=gi===noteRanges.length-1?(sessionNotes[gi+1]||''):splitNoteSlot(sessionNotes[gi+1],offsets[gi])[0];
    base.content=prefix+quickContent({...v,blocks:[{...row,sets:'1'}]})+suffix;
    base.workout=quickPayload({...v,blocks:[{...row,sets:'1'}]});
    if(i===rows.length-1&&rpe!=='')base.rpe=Number(rpe);else delete base.rpe;
