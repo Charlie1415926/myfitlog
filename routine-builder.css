@@ -219,3 +219,8 @@ html[data-cfit-bg][data-theme=dark] body main .rt-layout .rt-input.rt-input,html
 html[data-theme] body main .wk-view.wk-view :is(button,input,select,textarea,.wk-set-type,.rt-warning){border:1px solid rgba(255,145,56,.55)!important}
 html[data-theme] body main .wk-view.wk-view button[data-wk-action="complete"],html[data-theme] body main .wk-view.wk-view button[data-wk-action="finish"]{background:var(--brand)!important;background-image:none!important;color:#fff!important;border:1px solid var(--brand)!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
 html[data-theme] body main .wk-view.wk-view button[data-wk-action="complete"]:disabled{opacity:.55!important}
+
+/* logo orange actions 20261229 */
+html[data-theme] body main .wk-view.wk-view button[data-wk-action="complete"][data-wk-action="complete"]{background:#ff7900!important;background-image:none!important;color:#fff!important;border:1px solid #ff7900!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+html[data-theme=dark] body main .wk-view.wk-view button[data-wk-action="finish"][data-wk-action="finish"]{background:#ff7900!important;background-image:none!important;color:#fff!important;border:1px solid #ff7900!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+html[data-theme=light] body main .wk-view.wk-view button[data-wk-action="finish"][data-wk-action="finish"]{background:rgba(255,255,255,calc(.18 + var(--cfit-bg-overlay,.35)*.75))!important;background-image:none!important;color:#000!important;border:1px solid rgba(255,145,56,.55)!important;backdrop-filter:blur(18px) saturate(140%)!important;-webkit-backdrop-filter:blur(18px) saturate(140%)!important}
