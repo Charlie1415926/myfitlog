@@ -160,3 +160,10 @@ html[data-cfit-bg] .rt-plan-ex{background:transparent}
 .rt-header-box{margin-bottom:16px}
 .rt-header-box .rt-heading{margin-bottom:0}
 .rt-header-box .wk-resume{margin:14px 0 0}
+
+.rt-plan .rt-actions{flex-wrap:nowrap;justify-content:flex-start;gap:8px}
+.rt-plan .rt-actions .rt-btn{flex:1 1 0;min-width:0;padding:9px 6px}
+.rt-plan .rt-actions .rt-btn.primary{flex:1.6 1 0}
+@media(max-width:550px){.rt-plan .rt-actions{gap:6px}.rt-plan .rt-actions .rt-btn{padding:9px 2px;font-size:14px}}
+#cfitRoutineRoot{padding-top:0}
+.rt-header-box{margin-top:2px}
