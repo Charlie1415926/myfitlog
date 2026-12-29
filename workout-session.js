@@ -35,7 +35,7 @@
   const p=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Taipei',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date(result.at));
   const part=k=>p.find(x=>x.type===k).value,unit=step.mode==='time'?'seconds':'reps';
   return {id:'rt-'+session.id+'-'+index,date:part('year')+'-'+part('month')+'-'+part('day'),time:part('hour')+':'+part('minute'),createdAt:result.at,
-   content:[...(step.side==='right'?['右側']:step.side==='left'?['左側']:[]),...(a.kg?[a.kg+' kg']:[]),a.count+(unit==='seconds'?' 秒':' 下'),'1 組'].join(' × '),
+   content:[...(a.kg?[a.kg+' kg']:[]),a.count+(unit==='seconds'?' 秒':' 下'),'1 組'+(step.side==='right'?'（右側）':step.side==='left'?'（左側）':'')].join(' × '),
    workout:{side:step.side||'normal',unit,blocks:[{weightKg:a.kg??0,reps:a.count,sets:1,...(a.kg===0?{weightEntered:true}:{})}]},...(a.rpe===null?{}:{rpe:a.rpe})};
  }
  function apply(stored,op,{plan=null,now=new Date().toISOString()}={}){

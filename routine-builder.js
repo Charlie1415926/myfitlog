@@ -44,7 +44,7 @@
       const type=st.type==='warmup'?t('暖身 ','Warm-up '):st.type==='drop'?t('遞減 ','Drop '):'';
       const kg=st.kg==null?'':st.kg+' kg × ';
       const reps=item.mode==='time'?(st.seconds??'—')+' '+t('秒','sec'):item.mode==='range'?((st.reps??'—')+'–'+(st.repsMax??'—')+' '+t('下','reps')):((st.reps??'—')+' '+t('下','reps'));
-      const side=st.side==='right'?t('右側 ','Right '):st.side==='left'?t('左側 ','Left '):'';return side+type+kg+reps+' × '+n+' '+t('組','sets');
+      const side=st.side==='right'?t('（右側）',' (Right)'):st.side==='left'?t('（左側）',' (Left)'):'';return type+kg+reps+' × '+n+' '+t('組','sets')+side;
     });
   }
   function planThumbs(p,db){
