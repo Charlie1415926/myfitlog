@@ -53,10 +53,29 @@ const server=http.createServer((req,res)=>{
  const errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>d.accept());
  await page.goto(url);await page.waitForFunction(()=>window.CFitRoutines&&window.CloudTraining&&StrengthApp.getExercises().length===3);
  await page.locator('.tab[data-page="routines"]').click();
- await page.locator('[data-rt-action=new]').click();await page.locator('#rtTitle').fill('全身肌力 A');
+ // A sync between press and release must not detach the create button.
+ async function clickDuringSync(selector){
+  const button=page.locator(selector);
+  await button.scrollIntoViewIfNeeded();
+  await button.evaluate(el=>{window.__pressedRoutineNode=el;});
+  const rect=await button.boundingBox();
+  assert.ok(rect,'button must be laid out');
+  await page.mouse.move(rect.x+rect.width/2,rect.y+rect.height/2);
+  await page.mouse.down();
+  await page.evaluate(async()=>{
+   for(let i=0;i<5;i++)StrengthApp.refreshRoutines();
+   document.documentElement.lang=document.documentElement.lang;
+   await Promise.resolve();
+  });
+  assert.equal(await button.evaluate(el=>el===window.__pressedRoutineNode&&el.isConnected),true,'sync must preserve the pressed button');
+  await page.mouse.up();
+ }
+ assert.equal(await page.locator('[data-rt-action=new]').getAttribute('class'),'btn primary small');
+ await clickDuringSync('[data-rt-action=new]');
+ await page.locator('#rtTitle').fill('全身肌力 A');
  await page.locator('[data-rt-filter=query]').fill('槓鈴臥推');
  assert.equal(await page.locator('[data-rt-action=add-exercise]').count(),1);
- await page.locator('[data-exercise=fixture-chest]').click();
+ await clickDuringSync('[data-exercise=fixture-chest]');
  await page.locator('[data-rt-filter=query]').fill('');
  await page.locator('[data-rt-filter=equipment]').selectOption('啞鈴');
  assert.equal(await page.locator('[data-rt-action=add-exercise]').count(),1);
@@ -124,8 +143,12 @@ const server=http.createServer((req,res)=>{
  await page.evaluate(()=>__switchFixture('fixture-b'));
  await page.locator('.tab[data-page=routines]').click();
  assert.equal(await page.locator('[data-rt-action=edit]').count(),0);assert.equal(await page.locator('[data-rt-action=resume]').count(),0);
+ // The same race must not block opening a routine on the narrow mobile layout.
+ await clickDuringSync('[data-rt-action=new]');
+ await page.locator('#rtTitle').waitFor({state:'visible'});
+ assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+2),false);
  assert.deepEqual(await page.evaluate(()=>__routineWrites()),['save','save','save','delete']);
  assert.deepEqual(errors.filter(e=>/routine|rt-|CFitRoutine|workout|CFitWorkout/i.test(e)),[]);
- console.log('Browser: desktop and mobile, library filters, set edits, order, muscle map, save/reopen, duplicate/delete and account isolation passed.');
+ console.log('Browser: stable create and picker buttons during background sync, desktop and mobile, library filters, set edits, order, muscle map, save/reopen, duplicate/delete and account isolation passed.');
  }finally{await browser.close();server.close();}
 })().catch(e=>{console.error(e);server.close();process.exit(1);});
