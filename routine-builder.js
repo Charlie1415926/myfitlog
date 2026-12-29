@@ -80,7 +80,7 @@
   function setRow(item,s,i){
     const f=(field,label,step='1',max='999')=>'<input class="rt-input" type="text" inputmode="'+(step==='1'?'numeric':'decimal')+'" aria-label="'+escHtml(label)+'" data-rt-field="'+field+'" value="'+(s[field]??'')+'" placeholder="—">';
     const target=item.mode==='time'?f('seconds',t('秒數','Seconds'),'1','7200'):item.mode==='range'?'<div class="rt-range">'+f('reps',t('最低次數','Min reps'))+f('repsMax',t('最高次數','Max reps'))+'</div>':f('reps',t('次數','Reps'));
-    return '<div class="rt-set-row" data-set="'+s.id+'"><span class="rt-set-number">'+(i+1)+'</span>'+f('kg',t('重量 kg','Weight kg'),'0.1','2000')+target+'<select class="rt-input" data-rt-field="side" aria-label="'+t('側別','Side')+'">'+opt('normal',t('一般','General'),s.side||'normal')+opt('right',t('右側','Right'),s.side)+opt('left',t('左側','Left'),s.side)+'</select>'+button('remove-set','×','icon remove','aria-label="'+t('移除此組','Remove set')+'" '+(item.sets.length===1?'disabled':''))+'</div>';
+    return '<div class="rt-set-row" data-set="'+s.id+'"><span class="rt-set-number">'+(i+1)+'</span>'+f('kg',t('重量 kg','Weight kg'),'0.1','2000')+target+'<select class="rt-input" data-rt-field="side" aria-label="'+t('方向','Side')+'">'+opt('normal',t('一般','General'),s.side||'normal')+opt('right',t('右側','Right'),s.side)+opt('left',t('左側','Left'),s.side)+'</select>'+button('remove-set','×','icon remove','aria-label="'+t('移除此組','Remove set')+'" '+(item.sets.length===1?'disabled':''))+'</div>';
   }
   function exerciseCard(item,index,db){
     const e=db.get(item.exerciseId),n=e?name(e):item.nameSnapshot;
@@ -89,7 +89,7 @@
       '<div class="rt-options"><label><span class="rt-label">'+t('休息時間（分:秒）','Rest (m:ss)')+'</span><input class="rt-input" type="text" data-rt-field="restSeconds" value="'+fmtRest(item.restSeconds)+'" placeholder="'+t('關閉','Off')+'"></label><label><span class="rt-label">'+t('訓練目標','Target type')+'</span><select class="rt-input" data-rt-field="mode">'+opt('reps',t('固定次數','Reps'),item.mode)+opt('range',t('次數範圍','Rep range'),item.mode)+opt('time',t('持續時間','Duration'),item.mode)+'</select></label></div>'+
       (item.restSeconds?'<div class="rt-toolbar">'+button('timer',t('試用休息計時器','Try rest timer'),'subtle')+'<span class="rt-countdown" data-timer="'+item.id+'" role="status"></span></div>':'')+
       '<label><span class="rt-label">'+t('動作備註','Exercise notes')+'</span><textarea class="rt-input rt-note" maxlength="500" data-rt-field="note" placeholder="'+t('例如：動作節奏、注意事項','Tempo or cues')+'" data-cfit-user-text>'+escHtml(item.note)+'</textarea></label>'+
-      '<div class="rt-set-table"><div class="rt-set-row rt-set-head"><span>'+t('組','Set')+'</span><span>KG</span><span>'+({reps:t('次數','Reps'),range:t('次數範圍','Range'),time:t('秒數','Seconds')})[item.mode]+'</span><span>'+t('側別','Side')+'</span><span></span></div>'+item.sets.map((s,i)=>setRow(item,s,i)).join('')+'</div>'+
+      '<div class="rt-set-table"><div class="rt-set-row rt-set-head"><span>'+t('組','Set')+'</span><span>KG</span><span>'+({reps:t('次數','Reps'),range:t('次數範圍','Range'),time:t('秒數','Seconds')})[item.mode]+'</span><span>'+t('方向','Side')+'</span><span></span></div>'+item.sets.map((s,i)=>setRow(item,s,i)).join('')+'</div>'+
       button('add-set',t('＋ 新增一組','＋ Add set'),'subtle rt-add-set',item.sets.length>=50?'disabled':'')+'</article>';
   }
   function editor(){

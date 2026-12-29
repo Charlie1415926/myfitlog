@@ -2109,25 +2109,25 @@ function quickConvertWeight(b,from,to){
  return {...b,kg:quickWeightString(kg/(to==='lb'?QUICK_LB_KG:1)),canonicalKg:kg};
 }
 function quickEntered(value){return value!=null&&String(value).trim()!==''&&Number.isFinite(Number(value));}
-function quickHasValue(b){return ['kg','reps','sets'].some(k=>quickEntered(b[k]));}
+function quickHasValue(b){return ['kg','reps'].some(k=>quickEntered(b[k]));}
 function quickCountValid(value){return value==null||String(value).trim()===''||(Number.isSafeInteger(Number(value))&&Number(value)>0);}
 function quickValid(v){return v.blocks.length>0&&v.blocks.every(b=>quickHasValue(b)&&(!String(b.kg??'').trim()||quickEntered(b.kg)&&Number.isFinite(quickWeightKg(v,b)))&&quickCountValid(b.reps)&&quickCountValid(b.sets));}
 function quickPayload(v){
  const lb=quickWeightUnit(v)==='lb';
  return {side:v.side,unit:v.unit,...(lb?{weightUnit:'lb'}:{}),blocks:v.blocks.map(b=>({
-  weightKg:quickWeightKg(v,b),reps:quickEntered(b.reps)?Number(b.reps):null,sets:quickEntered(b.sets)?Number(b.sets):null,
+  weightKg:quickWeightKg(v,b),reps:quickEntered(b.reps)?Number(b.reps):null,sets:quickEntered(b.sets)?Number(b.sets):1,direction:['right','left'].includes(b.direction)?b.direction:'normal',
   ...(lb?{weightLb:quickEntered(b.kg)?Number(b.kg):0}:{}),
   ...(quickEntered(b.kg)&&Number(b.kg)===0?{weightEntered:true}:{})
  }))};
 }
 function quickContent(v){
- const w=quickWeightUnit(v);
- return v.blocks.map(b=>{
-  const parts=[],reps=quickEntered(b.reps),sets=quickEntered(b.sets);
-  // Keep the original no-weight display for unweighted reps/sets.
-  if(quickEntered(b.kg)&&(Number(b.kg)!==0||!reps&&!sets))parts.push(Number(b.kg)+' '+w);
+ const w=quickWeightUnit(v),groups=[];
+ for(const b of v.blocks){const key=[b.kg,b.reps,b.direction||'normal'].join('|'),g=groups.find(x=>x.key===key);if(g)g.n+=quickEntered(b.sets)?Number(b.sets):1;else groups.push({key,b,n:quickEntered(b.sets)?Number(b.sets):1});}
+ return groups.map(({b,n})=>{
+  const parts=[],reps=quickEntered(b.reps);
+  if(quickEntered(b.kg)&&(Number(b.kg)!==0||!reps))parts.push(Number(b.kg)+' '+w);
   if(reps)parts.push(Number(b.reps)+(v.unit==='seconds'?' 秒':' 下')+(v.side==='single'?'/側':''));
-  if(sets)parts.push(Number(b.sets)+' 組');
+  parts.push(n+' 組'+(b.direction==='right'?'（右側）':b.direction==='left'?'（左側）':''));
   return parts.join(' × ');
  }).join('\n');
 }
@@ -2139,21 +2139,22 @@ function parseQuickRecord(h){
   const v={side:structured.side,unit:structured.unit,...(weightUnit==='lb'?{weightUnit}:{}),blocks:structured.blocks.map(b=>{
    const kg=Number(b.weightKg),lb=b.weightLb!=null&&Number.isFinite(Number(b.weightLb))?String(b.weightLb):quickWeightString(kg/QUICK_LB_KG);
    const entered=b.weightEntered===true||kg!==0||weightUnit==='lb'&&Number(lb)!==0;
-   return {kg:entered?(weightUnit==='lb'?lb:String(b.weightKg??'')):'',reps:String(b.reps??''),sets:String(b.sets??''),...(weightUnit==='lb'&&entered&&Number.isFinite(kg)?{canonicalKg:kg}:{})};
+   return {kg:entered?(weightUnit==='lb'?lb:String(b.weightKg??'')):'',reps:String(b.reps??''),sets:String(b.sets??''),direction:['right','left'].includes(b.direction)?b.direction:'normal',...(weightUnit==='lb'&&entered&&Number.isFinite(kg)?{canonicalKg:kg}:{})};
   })};
   if(quickValid(v))return v;
  }
  if(h.notesInline===true&&!structured)return null;
  const lines=String(h.content||'').trim().split(/[\n、；;]+/).filter(x=>x.trim());
  let side,unit,weightUnit;const blocks=[];
- for(const line of lines){
-  // Strictly recognize only the numeric group grammar (never absorb a note).
-  const m=line.trim().match(/^(?:([+\-−]?\d+(?:\.\d+)?)\s*(kg|公斤|lbs?|磅)(?:\s*[×xX*＊]\s*|$))?(?:(\d+)\s*(下|次|秒)(\s*[/／]\s*側)?(?:\s*[×xX*＊]\s*|$))?(?:(\d+)\s*組)?$/i);
+ for(const rawLine of lines){
+  let direction='normal',line=rawLine.trim(),dm=line.match(/^(右側|左側)\s*[×xX]\s*(.+)$/);if(dm){direction=dm[1]==='右側'?'right':'left';line=dm[2].trim();}
+  dm=line.match(/^(.+?)[（(](右側|左側)[）)]$/);if(dm){line=dm[1].trim();direction=dm[2]==='右側'?'right':'left';}
+  const m=line.match(/^(?:([+\-−]?\d+(?:\.\d+)?)\s*(kg|公斤|lbs?|磅)(?:\s*[×xX*＊]\s*|$))?(?:(\d+)\s*(下|次|秒)(\s*[/／]\s*側)?(?:\s*[×xX*＊]\s*|$))?(?:(\d+)\s*組)?$/i);
   if(!m||!m[1]&&!m[3]&&!m[6]||/[×xX*＊]\s*$/.test(line))return null;
   const a=m[3]?(m[5]?'single':'normal'):null,u=m[4]?(m[4]==='秒'?'seconds':'reps'):null,w=m[2]?(/^(lbs?|磅)$/i.test(m[2])?'lb':'kg'):null;
   if(side&&a&&side!==a||unit&&u&&unit!==u||w&&weightUnit&&w!==weightUnit)return null;
   if(a)side=a;if(u)unit=u;if(w)weightUnit=w;
-  blocks.push({kg:(m[1]||'').replace('−','-'),reps:m[3]||'',sets:m[6]||''});
+  blocks.push({kg:(m[1]||'').replace('−','-'),reps:m[3]||'',sets:m[6]||'',direction});
  }
  const v={side:side||'normal',unit:unit||'reps',...(weightUnit==='lb'?{weightUnit}:{}),blocks};return quickValid(v)?v:null;
 }
@@ -2166,7 +2167,7 @@ function createQuickWidget({initial,onChange}={}){
  // an existing single-sided workout or restoring an older single-sided draft.
  let active=null,side='normal',weightUnit='kg',loading=false;
  const readRow=row=>{
-  const b={...Object.fromEntries(Array.from(row.querySelectorAll('input')).map(i=>[i.dataset.field,i.value])),blockId:row.dataset.blockId};
+  const b={...Object.fromEntries(Array.from(row.querySelectorAll('input,select')).map(i=>[i.dataset.field,i.value])),sets:'1',blockId:row.dataset.blockId};
   if(b.kg!==''&&row._canonicalText===b.kg&&Number.isFinite(row._canonicalKg))b.canonicalKg=row._canonicalKg;
   return b;
  };
@@ -2179,7 +2180,8 @@ function createQuickWidget({initial,onChange}={}){
   // Keep pending only for an actually invalid browser input, never require
   // every field or an explicit confirmation.
   const pending=[...rows.children].filter(row=>[...row.querySelectorAll('input')].some(i=>i.validity?.badInput)).map(row=>({...readRow(row),dirty:true}));
-  return {side,unit:unit.value,weightUnit,blocks:list.filter(quickHasValue),pending,rows:list};
+  const merged=[];for(const b of list.filter(quickHasValue)){const key=[b.kg,b.reps,b.direction||'normal'].join('|'),g=merged.find(x=>x._key===key);if(g)g.sets=String(Number(g.sets)+1);else merged.push({...b,_key:key});}merged.forEach(g=>delete g._key);
+  return {side,unit:unit.value,weightUnit,blocks:merged,pending,rows:list};
  };
  function selectRow(row){active=row;for(const r of rows.children)r.dataset.active=String(r===active);}
  function refresh(){
@@ -2197,14 +2199,14 @@ function createQuickWidget({initial,onChange}={}){
  }
  function append(b={},after=null){
   const row=document.createElement('div');row.className='qh-row';row.dataset.blockId=b.blockId||uid('block');
-  for(const [key,label] of [['kg','重量 '+weightUnit],['reps','次數'],['sets','組數']]){
+  for(const [key,label] of [['kg','重量 '+weightUnit],['reps','次數'],['direction','方向']]){
    const cell=document.createElement('div');cell.className='qh-cell';const lab=document.createElement('label'),caption=document.createElement('span');caption.textContent=label;if(key==='reps')caption.className='qh-unit-label';if(key==='kg')caption.className='qh-weight-label';lab.append(caption);
-   const input=document.createElement('input');input.className='input';input.type='number';if(key!=='kg'){input.inputMode='numeric';input.min='1';}input.step=key==='kg'?'any':'1';input.dataset.field=key;input.value=b[key]??'';lab.append(input);cell.append(lab);
+   let input;if(key==='direction'){input=document.createElement('select');input.className='select';input.innerHTML='<option value="normal">一般</option><option value="right">右側</option><option value="left">左側</option>';input.value=['right','left'].includes(b.direction)?b.direction:'normal';}else{input=document.createElement('input');input.className='input';input.type='number';if(key!=='kg'){input.inputMode='numeric';input.min='1';}input.step=key==='kg'?'any':'1';input.value=b[key]??'';}input.dataset.field=key;lab.append(input);cell.append(lab);
    const changed=()=>{
     if(key==='kg'&&row._canonicalText!==input.value){row._canonicalKg=undefined;row._canonicalText=undefined;}
     selectRow(row);refresh();
    };
-   input.addEventListener('input',changed);row.append(cell);
+   input.addEventListener('input',changed);input.addEventListener('change',changed);row.append(cell);
   }
   const note=document.createElement('div');note.className='qh-assist';row.append(note);
   if(after&&rows.contains(after))rows.insertBefore(row,after.nextSibling);else rows.append(row);
@@ -2215,9 +2217,10 @@ function createQuickWidget({initial,onChange}={}){
  function load(v){
   loading=true;side=v?.side==='single'?'single':'normal';unit.value=v?.unit||'reps';weightUnit=quickWeightUnit(v);weight.value=weightUnit;rows.replaceChildren();active=null;
   // Current row values take precedence over older confirmed snapshots.
-  if(Array.isArray(v?.rows)&&v.rows.length)v.rows.forEach(b=>append(b));
+  const expand=b=>{const n=Math.min(50,Math.max(1,Number(b.sets)||1));for(let i=0;i<n;i++)append(i?{...b,blockId:undefined}:b);};
+  if(Array.isArray(v?.rows)&&v.rows.length)v.rows.forEach(expand);
   else{
-   if(v?.blocks?.length)v.blocks.forEach(b=>append(b));
+   if(v?.blocks?.length)v.blocks.forEach(expand);
    if(Array.isArray(v?.pending))v.pending.forEach(b=>append(b.dirty?b:{blockId:b.blockId}));
   }
   if(!rows.children.length)append();
@@ -2997,7 +3000,7 @@ function bindQuickHistory(e,prior){
   setOpen(entry.hidden);
  };
  setOpen(quickEntryState?.key===key?quickEntryState.open:saved);
- submit.onclick=()=>{if(window.CloudTraining?.configured&&(!usableData()||!window.CloudTraining?.ready))return toast('請先登入並等待雲端同步');const date=dateInput.value,v=widget.value(),rating=rpe.value.trim();if(!date||!quickDraftValid(v)||!rpeValid(rating))return toast('請填日期及有效數值；次數、組數須為正整數，RPE 限 1～10');const data=unified.result(v);if(!data.content)return toast('請輸入訓練數值或文字');if(draft.key!==workoutDraftKey(e.id))return toast('帳號已變更，請重新開啟動作');e.history=e.history||[];e.history.push({id:uid('hist'),date,time:time.value||recordTime(),createdAt:new Date().toISOString(),...data,...(rating===''?{}:{rpe:Number(rating)})});if(save({recordIds:[String(e.id)]})===false)return toast('尚未儲存，草稿仍保留');draft.clear();quickEntryState=null;renderDetail();toast('已新增一筆紀錄，等待雲端確認');};
+ submit.onclick=()=>{if(window.CloudTraining?.configured&&(!usableData()||!window.CloudTraining?.ready))return toast('請先登入並等待雲端同步');const date=dateInput.value,v=widget.value(),rating=rpe.value.trim();if(!date||!quickDraftValid(v)||!rpeValid(rating))return toast('請填日期及有效數值；次數須為正整數，RPE 限 1～10');const data=unified.result(v);if(!data.content)return toast('請輸入訓練數值或文字');if(draft.key!==workoutDraftKey(e.id))return toast('帳號已變更，請重新開啟動作');e.history=e.history||[];e.history.push({id:uid('hist'),date,time:time.value||recordTime(),createdAt:new Date().toISOString(),...data,...(rating===''?{}:{rpe:Number(rating)})});if(save({recordIds:[String(e.id)]})===false)return toast('尚未儲存，草稿仍保留');draft.clear();quickEntryState=null;renderDetail();toast('已新增一筆紀錄，等待雲端確認');};
 }
 function setupQuickRecordEditor(record){
  const text=document.querySelector('#recordEditContent'),label=text.closest('label');document.querySelector('#recordEditQuickHost')?.remove();
@@ -3236,7 +3239,7 @@ function recordKey(eid,hid){return JSON.stringify([String(eid),String(hid)])}
 function findRecord(eid,hid){const exercise=state.exercises.find(e=>String(e.id)===String(eid));return {exercise,record:(exercise?.history||[]).find(h=>String(h.id)===String(hid))}}
 function updateRecordSelectionToolbar(){const count=selectedRecordKeys.size;const n=document.querySelector('#selectedRecordCount');if(n)n.textContent=`已選 ${count} 筆`;const button=document.querySelector('#deleteSelectedRecords');if(button)button.disabled=!count;}
 function showRecordEditor(eid,hid){if(!usableData()||!window.CloudTraining?.ready)return toast('請先登入並等待雲端同步');const {exercise,record}=findRecord(eid,hid);if(!exercise||!record)return toast('找不到該筆紀錄');currentRecordEdit={eid,hid};document.querySelector('#recordEditDate').value=record.date||'';document.querySelector('#recordEditTime').value=record.time||'';document.querySelector('#recordEditContent').value=record.content||'';document.querySelector('#recordEditRpe').value=rpeValue(record);setupQuickRecordEditor(record);const dlg=document.querySelector('#recordEditDialog');lockRecordScroll();try{dlg.showModal();document.querySelector('#recordEditHeading').focus({preventScroll:true});dlg.scrollTop=0;}catch(error){unlockRecordScroll();throw error;}}
-function saveRecordEditor(){if(!currentRecordEdit||!editQuickWidget)return false;const {exercise,record}=findRecord(currentRecordEdit.eid,currentRecordEdit.hid);if(!exercise||!record)return false;const date=document.querySelector('#recordEditDate').value,rpe=document.querySelector('#recordEditRpe').value.trim(),v=editQuickWidget.value();if(!quickDraftValid(v)){toast('次數、組數須為正整數；重量可留空');return false;}const data=editQuickWidget.result(v);if(!date||!data.content||!rpeValid(rpe)){toast('請填日期、訓練內容，總 RPE 限 1～10 或留空');return false;}if(record.date!==date)delete record.sequence;record.date=date;const time=document.querySelector('#recordEditTime').value;if(time)record.time=time;else delete record.time;delete record.workout;delete record.weightKg;delete record.reps;delete record.sets;Object.assign(record,data);if(rpe==='')delete record.rpe;else record.rpe=Number(rpe);if(save({recordIds:[String(exercise.id)]})===false)return false;document.querySelector('#recordEditDialog').close();currentRecordEdit=null;editQuickWidget=null;renderDetail();renderOverview();toast(window.CloudTraining?.isLocal?'紀錄已修改，儲存於本機':'已送出紀錄修改，等待雲端確認');return true;}
+function saveRecordEditor(){if(!currentRecordEdit||!editQuickWidget)return false;const {exercise,record}=findRecord(currentRecordEdit.eid,currentRecordEdit.hid);if(!exercise||!record)return false;const date=document.querySelector('#recordEditDate').value,rpe=document.querySelector('#recordEditRpe').value.trim(),v=editQuickWidget.value();if(!quickDraftValid(v)){toast('次數須為正整數；重量可留空');return false;}const data=editQuickWidget.result(v);if(!date||!data.content||!rpeValid(rpe)){toast('請填日期、訓練內容，總 RPE 限 1～10 或留空');return false;}if(record.date!==date)delete record.sequence;record.date=date;const time=document.querySelector('#recordEditTime').value;if(time)record.time=time;else delete record.time;delete record.workout;delete record.weightKg;delete record.reps;delete record.sets;Object.assign(record,data);if(rpe==='')delete record.rpe;else record.rpe=Number(rpe);if(save({recordIds:[String(exercise.id)]})===false)return false;document.querySelector('#recordEditDialog').close();currentRecordEdit=null;editQuickWidget=null;renderDetail();renderOverview();toast(window.CloudTraining?.isLocal?'紀錄已修改，儲存於本機':'已送出紀錄修改，等待雲端確認');return true;}
 function removeRecords(keys){let deleted=0;const perExercise=new Map();for(const value of keys){const [eid,hid]=JSON.parse(value);if(!perExercise.has(eid))perExercise.set(eid,new Set());perExercise.get(eid).add(hid);}for(const e of state.exercises){const ids=perExercise.get(String(e.id));if(!ids)continue;const before=(e.history||[]).length;e.history=(e.history||[]).filter(h=>!ids.has(String(h.id)));deleted+=before-e.history.length;}if(deleted){save({recordIds:[...perExercise.keys()].filter(id=>state.exercises.some(e=>String(e.id)===id))});selectedRecordKeys.clear();renderAll();}return deleted;}
 function openExerciseFromRecord(eid,hid){
  openExerciseHistoryDialog(eid,hid);
@@ -4244,7 +4247,7 @@ document.querySelector('#restorePublicCatalog').onclick=openCatalogRestore;
 document.querySelector('#cancelCatalogRestore').onclick=()=>document.querySelector('#restoreCatalogDialog').close();
 document.querySelector('#confirmCatalogRestore').onclick=submitCatalogRestore;
 renderAll()});
-</script><script src="routine-model.js?v=20261229-sidemerge1"></script><script src="workout-session.js?v=20261229-sidemerge1"></script><script src="routine-workout-ui.js?v=20261229-sidemerge1"></script><script src="routine-builder.js?v=20261229-sidemerge1"></script><script type="module" src="cloud-sync-fedb-v1.js?v=20261228-workout-v2"></script><script id="cfitlog-startup-watchdog">(function(){
+</script><script src="routine-model.js?v=20261229-sidemerge1"></script><script src="workout-session.js?v=20261229-sidemerge1"></script><script src="routine-workout-ui.js?v=20261229-sidemerge1"></script><script src="routine-builder.js?v=20261229-direction1"></script><script type="module" src="cloud-sync-fedb-v1.js?v=20261228-workout-v2"></script><script id="cfitlog-startup-watchdog">(function(){
 const status=document.getElementById('cloudStatus'),button=document.getElementById('googleLogin');
 if(!status||!button)return;
 setTimeout(()=>{if(window.CloudTraining)return;
