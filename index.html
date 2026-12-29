@@ -4256,5 +4256,31 @@ $('cfitLanguageClose').addEventListener('click',()=>language.close());
 language.querySelectorAll('[data-cfit-language]').forEach(option=>option.addEventListener('click',()=>{const next=option.dataset.cfitLanguage;if(next!==(en()?'en':'zh-Hant'))legacy.click();sync();language.close();}));
 
 const observer=new MutationObserver(sync);observer.observe(cloudUser,{childList:true,characterData:true,subtree:true});observer.observe(logout,{attributes:true,attributeFilter:['hidden']});let lastLanguage=document.documentElement.lang;new MutationObserver(()=>{const next=document.documentElement.lang;if(next!==lastLanguage){lastLanguage=next;sync();}}).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});document.addEventListener('DOMContentLoaded',sync,{once:true});sync();
-})();</script></body></html>
+})();</script><script id="cfit-dialog-fade-robust">
+(function(){
+ let raf=0;
+ function update(){
+  raf=0;
+  const dlg=document.getElementById('exerciseHistoryDialog');
+  if(!dlg||!dlg.open)return;
+  const head=dlg.querySelector('.exercise-history-dialog-head');if(!head)return;
+  const hr=head.getBoundingClientRect(),top=hr.top,bottom=hr.bottom;
+  dlg.querySelectorAll('.history-item').forEach(node=>{
+   const r=node.getBoundingClientRect();
+   if(r.top>=bottom){node.style.webkitMaskImage='';node.style.maskImage='';node.style.visibility='';node.style.opacity='';return;}
+   if(r.bottom<=top){node.style.visibility='hidden';return;}
+   node.style.visibility='';
+   const cut=Math.max(0,top-r.top),solid=Math.max(cut+1,bottom-r.top);
+   const g='linear-gradient(to bottom,transparent '+cut+'px,#000 '+solid+'px)';
+   node.style.webkitMaskImage=g;node.style.maskImage=g;
+   node.style.webkitMaskRepeat='no-repeat';node.style.maskRepeat='no-repeat';
+  });
+ }
+ function schedule(){if(!raf)raf=requestAnimationFrame(update);}
+ document.addEventListener('scroll',schedule,{capture:true,passive:true});
+ window.addEventListener('resize',schedule);
+ new MutationObserver(schedule).observe(document.body,{childList:true,subtree:true});
+ setInterval(schedule,500);
+})();
+</script></body></html>
 
