@@ -78,9 +78,15 @@
  }
  async function start(plan,onExit){
   if(busy)return;
-  if(get()?.status==='active'){open(onExit);return;}
+  const cur=get();
+  if(cur?.status==='active'&&cur.plan?.id===plan.id){open(onExit);return;}
   const run=epoch;busy=true;
-  try{await cloud().mutateWorkoutSession({type:'start',sessionId:newId(),planId:plan.id,revision:plan.revision});if(run!==epoch)return;busy=false;error='';open(onExit);}
+  try{
+   if(cur?.status==='active'){
+    if(!confirm(t('已有進行中的訓練「'+cur.plan.title+'」，結束它並開始「'+plan.title+'」？已完成組別保留。','A workout "'+cur.plan.title+'" is in progress. End it and start "'+plan.title+'"? Completed sets are kept.')))return;
+    await cloud().mutateWorkoutSession({type:'finish',sessionId:cur.id,expectedCount:cur.results.length});if(run!==epoch)return;
+   }
+   await cloud().mutateWorkoutSession({type:'start',sessionId:newId(),planId:plan.id,revision:plan.revision});if(run!==epoch)return;busy=false;error='';open(onExit);}
   finally{if(run===epoch)busy=false;}
  }
  root.addEventListener('input',ev=>{
