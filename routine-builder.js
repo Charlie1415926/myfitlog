@@ -15,7 +15,7 @@
   const freshSet=()=>({id:id(),type:'working',kg:null,reps:null,repsMax:null,seconds:null});
   let draft=null,expected=null,dirty=false,busy=false,scope=null,epoch=0,dragged=null,pickerOpen=false,modelOpen=false;
   let query='',equipment='',muscle='',source='',limit=40,timer=null,timerJob=null;
-  let lastError='';
+  let lastError='';const expandedPlans=new Set();
   const renderedMarkup=new WeakMap();
   // Keep the actual interactive DOM nodes when a background sync returns identical data.
   // Replacing a button between pointerdown and pointerup cancels the click on touch/desktop.
@@ -34,6 +34,24 @@
     root.scrollIntoView({block:'start',behavior:'auto'});
   }
   function newPlan(){if(plans().length>=cloud().routineLimit){actionError(t('已達課表數量上限','Routine limit reached'));return;}showDraft({id:id(),title:'',items:[],revision:'',createdAt:'',updatedAt:''});}
+
+  function setLine(item){
+    const groups=[];
+    for(const st of item.sets){const key=[st.type,st.kg,st.reps,st.repsMax,st.seconds].join('|');const g=groups.find(x=>x.key===key);if(g)g.n++;else groups.push({key,st,n:1});}
+    return groups.map(({st,n})=>{
+      const type=st.type==='warmup'?t('暖身 ','Warm-up '):st.type==='drop'?t('遞減 ','Drop '):'';
+      const kg=st.kg==null?'':st.kg+' kg × ';
+      const reps=item.mode==='time'?(st.seconds??'—')+' '+t('秒','sec'):item.mode==='range'?((st.reps??'—')+'–'+(st.repsMax??'—')+' '+t('下','reps')):((st.reps??'—')+' '+t('下','reps'));
+      return type+kg+reps+' × '+n+' '+t('組','sets');
+    });
+  }
+  function planThumbs(p,db){
+    return '<div class="rt-plan-thumbs">'+p.items.map(x=>{const e=db.get(x.exerciseId);return '<span class="rt-plan-thumb" title="'+escHtml(e?name(e):x.nameSnapshot)+'">'+(e?exerciseThumb(e):'<span class="exercise-thumb"></span>')+'<small>'+x.sets.length+' '+t('組','sets')+'</small></span>';}).join('')+'</div>';
+  }
+  function planDetail(p,db){
+    return '<div class="rt-plan-detail">'+p.items.map((x,i)=>{const e=db.get(x.exerciseId);const equip=e&&typeof equipmentsOf==='function'?equipmentsOf(e).join('、'):'';
+      return '<div class="rt-plan-ex">'+(e?exerciseThumb(e):'<span class="exercise-thumb"></span>')+'<div class="rt-plan-ex-main"><span class="rt-plan-ex-no">'+String(i+1).padStart(2,'0')+'.</span><strong data-cfit-user-text>'+escHtml(e?name(e):x.nameSnapshot)+'</strong><small>'+escHtml(e?primaryTrainingSummary(e):t('動作暫不可用','Unavailable'))+(equip?' · '+escHtml(equip):'')+'</small>'+(x.note?'<small class="rt-plan-note" data-cfit-user-text>'+escHtml(x.note)+'</small>':'')+'</div><div class="rt-plan-sets">'+setLine(x).map(l=>'<span>'+escHtml(l)+'</span>').join('')+'</div></div>';}).join('')+'</div>';
+  }
   function listView(){
     const list=plans(),quota=cloud().routineLimit,session=cloud().getWorkoutSession?.();
     // The create button is intentionally outside the replaceable plan-card region.
@@ -52,7 +70,8 @@
     const cards=(session?'<div class="rt-card wk-resume"><div><strong data-cfit-user-text>'+escHtml(session.plan.title)+'</strong><small class="muted">'+(session.status==='active'?t('進行中的訓練 · ','Active workout · '):t('上次訓練 · ','Previous workout · '))+session.results.filter(r=>r.state==='complete').length+' '+t('組完成','sets completed')+'</small></div>'+button('resume',session.status==='active'?t('繼續訓練','Resume workout'):t('查看結果','View results'),'primary',busy?'disabled':'')+'</div>':'')+
       (list.length?'<div class="rt-plans">'+list.map(p=>{
         const s=M.summary(p,db),names=p.items.slice(0,4).map(x=>db.has(x.exerciseId)?name(db.get(x.exerciseId)):x.nameSnapshot),disabled=busy?' disabled':'';
-        return '<article class="rt-card rt-plan"><div><h3 data-cfit-user-text>'+escHtml(p.title)+'</h3><small class="muted">'+s.exercises+' '+t('動作','exercises')+' · '+s.sets+' '+t('組','sets')+'</small></div><div class="rt-plan-preview" data-cfit-user-text>'+escHtml(names.join(' · ')+(p.items.length>4?' …':''))+'</div>'+
+        const open=expandedPlans.has(p.id);
+        return '<article class="rt-card rt-plan'+(open?' rt-plan-open':'')+'"><div class="rt-plan-head"><div><h3 data-cfit-user-text>'+escHtml(p.title)+'</h3><small class="muted">'+s.exercises+' '+t('動作','exercises')+' · '+s.sets+' '+t('組','sets')+'</small></div>'+button('toggle-plan',open?t('收合 ▴','Collapse ▴'):t('展開 ▾','Expand ▾'),'subtle','data-plan="'+p.id+'" aria-expanded="'+open+'"')+'</div>'+(open?planDetail(p,db):planThumbs(p,db)+'<div class="rt-plan-preview" data-cfit-user-text>'+escHtml(names.join(' · ')+(p.items.length>4?' …':''))+'</div>')+
           '<div class="rt-actions">'+button('start',t('▶ 開始訓練','▶ Start workout'),'primary','data-plan="'+p.id+'" '+(busy||!cloud().workoutSessionReady||session?.status==='active'||s.sets>300?'disabled':''))+button('edit',t('編輯','Edit'),'','data-plan="'+p.id+'"'+disabled)+button('duplicate',t('複製','Duplicate'),'','data-plan="'+p.id+'" '+(busy||list.length>=quota?'disabled':''))+button('delete',t('刪除','Delete'),'remove','data-plan="'+p.id+'"'+disabled)+'</div></article>';
       }).join('')+'</div>':'<div class="rt-empty">'+t('尚未建立課表。按「建立課表」開始挑選動作。','No routines yet. Create one to select exercises.')+'</div>');
     updateMarkup(host,cards);
@@ -253,6 +272,7 @@
     if(busy){toast(t('請等待目前操作完成','Please wait for the current operation'));return;}
     if(!ready()){actionError(cloud()?.routineError||t('個人資料同步中，請稍候再試','Private data is syncing; try again shortly'));return;}
     const action=b.dataset.rtAction,plan=plans().find(p=>p.id===b.dataset.plan);
+    if(action==='toggle-plan'&&plan){expandedPlans.has(plan.id)?expandedPlans.delete(plan.id):expandedPlans.add(plan.id);render();return;}
     if(action==='resume'){window.CFitWorkoutUI.open(render);return;}
     if(action==='start'&&plan){
       const run=epoch;busy=true;listView();
