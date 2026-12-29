@@ -3258,15 +3258,23 @@ function sessionEditRecord(records,first,rpeRecord){
  const fallback={...first,content:records.map(h=>h.content||'').filter(Boolean).join('\n'),workout:undefined,notesInline:undefined,notesBetween:undefined,rpe:rpeValue(rpeRecord)||undefined};
  if(!records.every(h=>h.workout&&Array.isArray(h.workout.blocks)&&h.workout.blocks.length))return fallback;
  const blocks=[],noteSlots=[[]];
+ let prevAfter=null;
  for(const h of records){
   const start=blocks.length;
   for(const b of h.workout.blocks){const n=Math.max(1,Number(b.sets)||1);for(let i=0;i<n;i++){blocks.push({...b,sets:1});noteSlots.push([]);}}
-  let seen=0;
+  let seen=0;const contrib=new Map();
   for(const raw of String(h.content||'').split('\n')){
    const line=raw.trim();if(!line)continue;
    if(parseQuickRecord({content:line})){seen++;continue;}
-   noteSlots[Math.min(start+seen,blocks.length)].push(line);
+   const slot=Math.min(start+seen,blocks.length);
+   if(!contrib.has(slot))contrib.set(slot,[]);
+   contrib.get(slot).push(line);
   }
+  // Heal records saved by the old double-assignment: the slot between two
+  // records was stored as both the previous suffix and the next prefix.
+  if(prevAfter&&prevAfter.length&&contrib.get(start)?.join('\n')===prevAfter.join('\n'))contrib.delete(start);
+  prevAfter=seen?contrib.get(Math.min(start+seen,blocks.length))||null:null;
+  for(const [slot,lines] of contrib)noteSlots[slot].push(...lines);
  }
  // Merge identical consecutive sets so notesBetween slots align with the
  // merged blocks the editor widget produces; otherwise restore drops notes.
@@ -3328,7 +3336,7 @@ function saveRecordEditor(){
    const gi=noteRanges.findIndex(r=>i>=r[0]&&i<=r[1]);
    let prefix='',suffix='';
    if(gi>=0&&i===noteRanges[gi][0])prefix=sessionNotes[gi]||'';
-   if(gi>=0&&i===noteRanges[gi][1])suffix=sessionNotes[gi+1]||'';
+   if(gi>=0&&gi===noteRanges.length-1&&i===noteRanges[gi][1])suffix=sessionNotes[gi+1]||''; // each note slot stored once: as next group's prefix, final slot as suffix
    if(prefix&&!prefix.endsWith('\n'))prefix+='\n';
    if(suffix&&!suffix.startsWith('\n'))suffix='\n'+suffix;
    base.content=prefix+quickContent({...v,blocks:[{...row,sets:'1'}]})+suffix;
