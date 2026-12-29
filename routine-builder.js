@@ -49,8 +49,8 @@
     return '<div class="rt-plan-thumbs">'+p.items.map(x=>{const e=db.get(x.exerciseId);return '<span class="rt-plan-thumb" title="'+escHtml(e?name(e):x.nameSnapshot)+'">'+(e?exerciseThumb(e):'<span class="exercise-thumb"></span>')+'<small>'+x.sets.length+' '+t('組','sets')+'</small></span>';}).join('')+'</div>';
   }
   function planDetail(p,db){
-    return '<div class="rt-plan-detail">'+p.items.map((x,i)=>{const e=db.get(x.exerciseId);const equip=e&&typeof equipmentsOf==='function'?equipmentsOf(e).join('、'):'';
-      return '<div class="rt-plan-ex">'+(e?exerciseThumb(e):'<span class="exercise-thumb"></span>')+'<div class="rt-plan-ex-main"><span class="rt-plan-ex-no">'+String(i+1).padStart(2,'0')+'.</span><strong data-cfit-user-text>'+escHtml(e?name(e):x.nameSnapshot)+'</strong><small>'+escHtml(e?primaryTrainingSummary(e):t('動作暫不可用','Unavailable'))+(equip?' · '+escHtml(equip):'')+'</small>'+(x.note?'<small class="rt-plan-note" data-cfit-user-text>'+escHtml(x.note)+'</small>':'')+'</div><div class="rt-plan-sets">'+setLine(x).map(l=>'<span>'+escHtml(l)+'</span>').join('')+'</div></div>';}).join('')+'</div>';
+    return '<div class="rt-plan-detail">'+p.items.map((x,i)=>{const e=db.get(x.exerciseId);
+      return '<div class="rt-plan-ex">'+(e?exerciseThumb(e):'<span class="exercise-thumb"></span>')+'<div class="rt-plan-ex-main"><span class="rt-plan-ex-no">'+String(i+1).padStart(2,'0')+'.</span><strong data-cfit-user-text>'+escHtml(e?name(e):x.nameSnapshot)+'</strong><small>'+escHtml(e?primaryTrainingSummary(e):t('動作暫不可用','Unavailable'))+'</small>'+(x.note?'<small class="rt-plan-note" data-cfit-user-text>'+escHtml(x.note)+'</small>':'')+'<div class="rt-plan-sets">'+setLine(x).map(l=>'<span>'+escHtml(l)+'</span>').join('')+'</div></div></div>';}).join('')+'</div>';
   }
   function listView(){
     const list=plans(),quota=cloud().routineLimit,session=cloud().getWorkoutSession?.();
