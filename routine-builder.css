@@ -54,6 +54,10 @@ html[data-theme=dark] .rt-btn.primary{color:#17100b}
 .rt-set-number{text-align:center;font-variant-numeric:tabular-nums;color:var(--muted)}
 .rt-range{display:grid;grid-template-columns:1fr 1fr;gap:4px}
 .rt-add-set{width:100%;margin-top:10px}
+.rt-source{display:block;min-width:0}
+.rt-save-footer{display:grid;gap:8px}
+.rt-save-hint{margin:0;color:var(--brand2);font-size:13px;font-weight:700;line-height:1.55;overflow-wrap:anywhere}
+.rt-input[aria-invalid=true]{border-color:var(--brand2)}
 .rt-search-filters{display:grid;grid-template-columns:1fr 1fr;gap:7px}
 .rt-search-list{display:grid;gap:6px;margin-top:3px;max-height:min(55vh,560px);overflow-y:auto;overscroll-behavior:contain}
 .rt-result{display:flex;align-items:center;gap:9px;padding:8px;border:1px solid var(--line);border-radius:11px;color:var(--ink);background:var(--bg);min-width:0;text-align:left;width:100%}
