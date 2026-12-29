@@ -16,6 +16,11 @@
   let draft=null,expected=null,dirty=false,busy=false,scope=null,epoch=0,dragged=null,pickerOpen=false,modelOpen=false;
   let query='',equipment='',muscle='',limit=40,timer=null,timerJob=null;
   let lastError='';
+  const renderedMarkup=new WeakMap();
+  // Keep the actual interactive DOM nodes when a background sync returns identical data.
+  // Replacing a button between pointerdown and pointerup cancels the click on touch/desktop.
+  function updateMarkup(host,markup){if(renderedMarkup.get(host)===markup)return false;host.innerHTML=markup;renderedMarkup.set(host,markup);return true;}
+  function setText(el,value){if(el&&el.textContent!==value)el.textContent=value;}
   function active(){return document.documentElement.dataset.cfitPage==='routines';}
   function stopTimer(){clearInterval(timerJob);timerJob=null;timer=null;}
   function reset(){window.CFitWorkoutUI?.reset();epoch++;draft=null;expected=null;dirty=false;busy=false;scope=null;lastError='';query=equipment=muscle='';limit=40;pickerOpen=false;modelOpen=false;dragged=null;stopTimer();root.replaceChildren();}
@@ -26,18 +31,31 @@
   function clearError(){lastError='';const el=root.querySelector('[data-rt-error]');if(el){el.textContent='';el.hidden=true;}}
   function showDraft(plan,revision=null){
     stopTimer();draft=M.copy(plan);expected=revision;dirty=revision===null;pickerOpen=false;query=equipment=muscle='';limit=40;modelOpen=false;lastError='';render();
-    root.scrollIntoView({block:'start',behavior:'instant'});
+    root.scrollIntoView({block:'start',behavior:'auto'});
   }
   function newPlan(){if(plans().length>=cloud().routineLimit){actionError(t('已達課表數量上限','Routine limit reached'));return;}showDraft({id:id(),title:'',items:[],revision:'',createdAt:'',updatedAt:''});}
   function listView(){
-    const list=plans(),db=byId(),quota=cloud().routineLimit,session=cloud().getWorkoutSession?.();
-    root.innerHTML='<div class="rt-heading"><div><h2>'+t('鍛鍊課表','Workout routines')+'</h2><div class="muted">'+t('建立可重複使用的訓練安排','Plan and reuse your workouts')+' · '+list.length+(Number.isFinite(quota)?' / '+quota:'')+'</div></div>'+button('new',t('＋ 建立課表','＋ New routine'),'primary',list.length>=quota?'disabled':'')+'</div>'+
-      '<div class="rt-warning" data-rt-error '+(lastError?'':'hidden')+'>'+escHtml(lastError)+'</div>'+
-      (session?'<div class="rt-card wk-resume"><div><strong data-cfit-user-text>'+escHtml(session.plan.title)+'</strong><small class="muted">'+(session.status==='active'?t('進行中的訓練 · ','Active workout · '):t('上次訓練 · ','Previous workout · '))+session.results.filter(r=>r.state==='complete').length+' '+t('組完成','sets completed')+'</small></div>'+button('resume',session.status==='active'?t('繼續訓練','Resume workout'):t('查看結果','View results'),'primary')+'</div>':'')+ (list.length?'<div class="rt-plans">'+list.map(p=>{
-        const s=M.summary(p,db),names=p.items.slice(0,4).map(x=>db.has(x.exerciseId)?name(db.get(x.exerciseId)):x.nameSnapshot);
+    const list=plans(),quota=cloud().routineLimit,session=cloud().getWorkoutSession?.();
+    // The create button is intentionally outside the replaceable plan-card region.
+    // Reuse the existing CFitLog "新增清單" style, including theme overrides.
+    if(!root.querySelector('[data-rt-list]')){
+      root.innerHTML='<div class="rt-heading" data-rt-list><div><h2 data-rt-list-title></h2><div class="muted" data-rt-list-count></div></div><button type="button" class="btn primary small" data-rt-action="new"></button></div><div class="rt-warning" role="status" data-rt-error hidden></div><div data-rt-list-content></div>';
+    }
+    setText(root.querySelector('[data-rt-list-title]'),t('鍛鍊課表','Workout routines'));
+    setText(root.querySelector('[data-rt-list-count]'),t('建立可重複使用的訓練安排','Plan and reuse your workouts')+' · '+list.length+(Number.isFinite(quota)?' / '+quota:''));
+    const create=root.querySelector('[data-rt-action=new]');
+    setText(create,t('＋ 建立課表','＋ New routine'));
+    create.disabled=busy||list.length>=quota;
+    create.title=list.length>=quota?t('已達課表數量上限','Routine limit reached'):'';
+    const error=root.querySelector('[data-rt-error]');setText(error,lastError);error.hidden=!lastError;
+    const db=list.length?byId():new Map(),host=root.querySelector('[data-rt-list-content]');
+    const cards=(session?'<div class="rt-card wk-resume"><div><strong data-cfit-user-text>'+escHtml(session.plan.title)+'</strong><small class="muted">'+(session.status==='active'?t('進行中的訓練 · ','Active workout · '):t('上次訓練 · ','Previous workout · '))+session.results.filter(r=>r.state==='complete').length+' '+t('組完成','sets completed')+'</small></div>'+button('resume',session.status==='active'?t('繼續訓練','Resume workout'):t('查看結果','View results'),'primary',busy?'disabled':'')+'</div>':'')+
+      (list.length?'<div class="rt-plans">'+list.map(p=>{
+        const s=M.summary(p,db),names=p.items.slice(0,4).map(x=>db.has(x.exerciseId)?name(db.get(x.exerciseId)):x.nameSnapshot),disabled=busy?' disabled':'';
         return '<article class="rt-card rt-plan"><div><h3 data-cfit-user-text>'+escHtml(p.title)+'</h3><small class="muted">'+s.exercises+' '+t('動作','exercises')+' · '+s.sets+' '+t('組','sets')+'</small></div><div class="rt-plan-preview" data-cfit-user-text>'+escHtml(names.join(' · ')+(p.items.length>4?' …':''))+'</div>'+
-          '<div class="rt-actions">'+button('start',t('▶ 開始訓練','▶ Start workout'),'primary','data-plan="'+p.id+'" '+(!cloud().workoutSessionReady||session?.status==='active'||s.sets>300?'disabled':''))+button('edit',t('編輯','Edit'),'','data-plan="'+p.id+'"')+button('duplicate',t('複製','Duplicate'),'','data-plan="'+p.id+'" '+(list.length>=quota?'disabled':''))+button('delete',t('刪除','Delete'),'remove','data-plan="'+p.id+'"')+'</div></article>';
+          '<div class="rt-actions">'+button('start',t('▶ 開始訓練','▶ Start workout'),'primary','data-plan="'+p.id+'" '+(busy||!cloud().workoutSessionReady||session?.status==='active'||s.sets>300?'disabled':''))+button('edit',t('編輯','Edit'),'','data-plan="'+p.id+'"'+disabled)+button('duplicate',t('複製','Duplicate'),'','data-plan="'+p.id+'" '+(busy||list.length>=quota?'disabled':''))+button('delete',t('刪除','Delete'),'remove','data-plan="'+p.id+'"'+disabled)+'</div></article>';
       }).join('')+'</div>':'<div class="rt-empty">'+t('尚未建立課表。按「建立課表」開始挑選動作。','No routines yet. Create one to select exercises.')+'</div>');
+    updateMarkup(host,cards);
   }
   function setRow(item,s,i){
     const f=(field,label,step='1',max='999')=>'<input class="rt-input" type="number" inputmode="'+(step==='1'?'numeric':'decimal')+'" min="'+(field==='kg'?'0':'1')+'" max="'+max+'" step="'+step+'" aria-label="'+escHtml(label)+'" data-rt-field="'+field+'" value="'+(s[field]??'')+'" placeholder="—">';
@@ -70,11 +88,12 @@
   function renderSummary(){
     const host=root.querySelector('[data-rt-summary]');if(!draft||!host)return;
     const s=M.summary(draft,byId()),wasOpen=host.querySelector('details')?.open||modelOpen;
-    host.innerHTML='<div class="rt-summary"><div class="rt-metric"><b>'+s.exercises+'</b><span>'+t('動作','Exercises')+'</span></div><div class="rt-metric"><b>'+s.sets+'</b><span>'+t('總組數','Total sets')+'</span></div><div class="rt-metric"><b>'+s.muscles.length+'</b><span>'+t('主要肌群','Muscles')+'</span></div></div>'+
+    const markup='<div class="rt-summary"><div class="rt-metric"><b>'+s.exercises+'</b><span>'+t('動作','Exercises')+'</span></div><div class="rt-metric"><b>'+s.sets+'</b><span>'+t('總組數','Total sets')+'</span></div><div class="rt-metric"><b>'+s.muscles.length+'</b><span>'+t('主要肌群','Muscles')+'</span></div></div>'+
       '<div class="rt-muscles">'+s.muscles.map(([m,n])=>'<span class="rt-chip">'+escHtml(muscleName(m))+' · '+n+' '+t('組','sets')+'</span>').join('')+'</div>'+
       (s.unavailable?'<p class="rt-warning">'+s.unavailable+' '+t('個動作暫無定義，已保留原始 ID。','unavailable exercises; IDs retained.')+'</p>':'')+
-      (s.muscles.length?'<details '+(wasOpen?'open':'')+'><summary class="rt-stat-caption" style="cursor:pointer;margin-top:8px">'+t('肌群分布圖','Muscle map')+'</summary><div class="rt-model"></div></details>':'');
-    const details=host.querySelector('details');
+      (s.muscles.length?'<details><summary class="rt-stat-caption" style="cursor:pointer;margin-top:8px">'+t('肌群分布圖','Muscle map')+'</summary><div class="rt-model"></div></details>':'');
+    if(!updateMarkup(host,markup))return;
+    const details=host.querySelector('details');if(details)details.open=wasOpen;
     const draw=()=>{
       modelOpen=!!details?.open;if(!modelOpen||!details)return;
       const dest=details.querySelector('.rt-model');if(dest.firstChild)return;
@@ -96,9 +115,10 @@
   function renderResults(){
     const host=root.querySelector('[data-rt-results]');if(!host||!draft)return;
     const q=query.trim().toLowerCase(),rows=[...byId().values()].filter(e=>(!q||listExerciseMatches(e,q))&&(!equipment||equipmentsOf(e).includes(equipment))&&(!muscle||(e.primaryMuscles||[]).includes(muscle)||(e.secondaryMuscles||[]).includes(muscle)));
-    root.querySelector('[data-rt-count]').textContent=rows.length+' '+t('個動作','exercises');
-    host.innerHTML=rows.slice(0,limit).map(e=>'<button type="button" class="rt-result" data-rt-action="add-exercise" data-exercise="'+escHtml(e.id)+'" '+(draft.items.length>=80?'disabled':'')+'>'+exerciseThumb(e)+'<span class="rt-result-text"><strong data-cfit-user-text>'+escHtml(name(e))+'</strong><small>'+escHtml(primaryTrainingSummary(e))+'</small></span><span class="rt-plus">+</span></button>').join('')||'<div class="rt-empty">'+t('找不到符合條件的動作','No matching exercises')+'</div>';
-    root.querySelector('[data-rt-more]').innerHTML=rows.length>limit?button('more',t('顯示更多動作','Show more exercises'),'subtle rt-add-set'):'';
+    setText(root.querySelector('[data-rt-count]'),rows.length+' '+t('個動作','exercises'));
+    const markup=rows.slice(0,limit).map(e=>'<button type="button" class="rt-result" data-rt-action="add-exercise" data-exercise="'+escHtml(e.id)+'" '+(draft.items.length>=80?'disabled':'')+'>'+exerciseThumb(e)+'<span class="rt-result-text"><strong data-cfit-user-text>'+escHtml(name(e))+'</strong><small>'+escHtml(primaryTrainingSummary(e))+'</small></span><span class="rt-plus">+</span></button>').join('')||'<div class="rt-empty">'+t('找不到符合條件的動作','No matching exercises')+'</div>';
+    updateMarkup(host,markup);
+    updateMarkup(root.querySelector('[data-rt-more]'),rows.length>limit?button('more',t('顯示更多動作','Show more exercises'),'subtle rt-add-set'):'');
   }
   function refreshSave(){
     root.querySelectorAll('[data-rt-save]').forEach(b=>b.disabled=busy||!draft?.title.trim()||!draft?.items.length);
@@ -168,15 +188,17 @@
     if(field==='type'){const s=item.sets.find(s=>s.id===el.closest('[data-set]')?.dataset.set);if(s){s.type=el.value;changed();}}
   });
   root.addEventListener('click',e=>{
-    const b=e.target.closest('[data-rt-action]');if(!b||busy||!ready())return;
+    const b=e.target.closest('[data-rt-action]');if(!b||b.disabled)return;
+    if(busy){toast(t('請等待目前操作完成','Please wait for the current operation'));return;}
+    if(!ready()){actionError(cloud()?.routineError||t('個人資料同步中，請稍候再試','Private data is syncing; try again shortly'));return;}
     const action=b.dataset.rtAction,plan=plans().find(p=>p.id===b.dataset.plan);
     if(action==='resume'){window.CFitWorkoutUI.open(render);return;}
     if(action==='start'&&plan){
-      const run=epoch;busy=true;b.disabled=true;
+      const run=epoch;busy=true;listView();
       window.CFitWorkoutUI.start(plan,render).catch(err=>{if(run===epoch)actionError(err);}).finally(()=>{if(run===epoch){busy=false;if(!window.CFitWorkoutUI.opened)render();}});
       return;
     }
-    if(action==='new'){newPlan();return;}
+    if(action==='new'){try{newPlan();}catch(err){actionError(err);}return;}
     if(action==='edit'&&plan){showDraft(plan,plan.revision);return;}
     if(action==='duplicate'&&plan){
       if(plans().length>=cloud().routineLimit)return;
@@ -214,6 +236,7 @@
   window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue='';}});
   function syncTabLanguage(){const tab=document.querySelector('.tab[data-page=routines]');if(tab){tab.setAttribute('aria-label',t('鍛鍊課表','Workout routines'));tab.title=t('鍛鍊課表','Workout routines');}}
   syncTabLanguage();
-  new MutationObserver(()=>{syncTabLanguage();if(active())render();}).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
+  let lastLang=document.documentElement.lang;
+  new MutationObserver(()=>{const next=document.documentElement.lang;if(next===lastLang)return;lastLang=next;syncTabLanguage();if(active())render();}).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
   window.CFitRoutines={open:render,refresh,reset,leave:()=>{stopTimer();window.CFitWorkoutUI?.pause();}};
 })();
