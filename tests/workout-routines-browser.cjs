@@ -8,6 +8,18 @@ const html=fs.readFileSync(path.join(dir,'index.html'),'utf8');
 const version=html.match(/name="myfitlog-version" content="([^"]+)"/)[1];
 const backend=`
 let account='fixture-a',storedByAccount={},sessions={},histories={},writes=[];
+let folders={
+ 'fixture-a':[
+  {id:'system-created',system:true,name:'新增動作',exerciseIds:['fixture-chest','fixture-back']},
+  {id:'upper',name:'上肢',exerciseIds:['fixture-back','fixture-chest']},
+  {id:'lower',name:'下肢',exerciseIds:['fixture-legs']},
+  {id:'empty',name:'空清單',exerciseIds:[]}
+ ],
+ 'fixture-b':[
+  {id:'system-created',system:true,name:'新增動作',exerciseIds:['fixture-legs']},
+  {id:'private-b',name:'另一帳號清單',exerciseIds:['fixture-legs']}
+ ]
+};
 window.CloudTraining={
  get favoriteScope(){return account;},routinesReady:true,routineLimit:5,ready:true,canUse:true,hasUser:true,isAdmin:false,configured:false,thumbnailReady:true,listsReady:true,
  workoutSessionReady:true,getWorkoutSession:()=>CFitWorkoutSession.read(sessions[account]||null),
@@ -18,12 +30,13 @@ window.CloudTraining={
   if(r.record){const h=histories[account]||=( {} );h[r.exerciseId]=CFitWorkoutSession.append(h[r.exerciseId]||[],r.record);}
   StrengthApp.refreshRoutines();return r.session;
  },
- getLists:()=>[],getRoutines:()=>CFitRoutineModel.read(storedByAccount[account]||null),
+ getLists:()=>folders[account]||[],getRoutines:()=>CFitRoutineModel.read(storedByAccount[account]||null),
  mutateRoutines:async operation=>{storedByAccount[account]=CFitRoutineModel.apply(storedByAccount[account]||null,operation);writes.push(operation.type);StrengthApp.refreshRoutines();},
  getGallery:()=>({images:[],cover:'',hiddenSystem:[]}),getPublicGallery:()=>({images:[],cover:'',hiddenSystem:[]}),
  get mode(){return 'member';},get isLocal(){return false;},quotaInfo:()=>({count:0,limit:20}),getCustomIds:()=>[],getPublicText:()=>null,
  get imageLimit(){return 5;},onLocalSave:()=>true
 };
+window.__changeList=(id,ids)=>{folders[account].find(f=>f.id===id).exerciseIds=ids;StrengthApp.refreshRoutines();};
 window.__switchFixture=a=>{StrengthApp.resetAccountScope();account=a;};
 window.__routineWrites=()=>writes.slice();window.__workoutRecords=()=>histories[account]||{};
 window.__routineData=()=>storedByAccount[account];
@@ -72,16 +85,60 @@ const server=http.createServer((req,res)=>{
  }
  assert.equal(await page.locator('[data-rt-action=new]').getAttribute('class'),'btn primary small');
  await clickDuringSync('[data-rt-action=new]');
+ const hint=page.locator('[data-rt-save-hint]').first(),save=page.locator('[data-rt-save]').first();
+ assert.match(await hint.innerText(),/請輸入課表標題.*請至少加入一個動作/);
+ assert.equal(await save.isEnabled(),true);
+ await save.click();
+ assert.equal(await page.locator('#rtTitle').getAttribute('aria-invalid'),'true');
+ assert.equal(await page.locator('#rtTitle').evaluate(el=>document.activeElement===el),true);
+ assert.deepEqual(await page.evaluate(()=>__routineWrites()),[]);
  await page.locator('#rtTitle').fill('全身肌力 A');
+ assert.equal(await hint.innerText(),'請至少加入一個動作');
+ await save.click();assert.deepEqual(await page.evaluate(()=>__routineWrites()),[]);
+ // Exact membership/order from the account's own folders, then combine filters.
+ const source=page.locator('[data-rt-filter=source]');
+ const resultIds=()=>page.locator('[data-rt-action=add-exercise]').evaluateAll(els=>els.map(el=>el.dataset.exercise));
+ await source.selectOption('created');
+ assert.deepEqual(await resultIds(),['fixture-chest','fixture-back']);
+ await source.selectOption('list:upper');
+ assert.deepEqual(await resultIds(),['fixture-back','fixture-chest']);
+ await page.locator('[data-rt-filter=equipment]').selectOption('啞鈴');
+ assert.deepEqual(await resultIds(),['fixture-back']);
+ await page.locator('[data-rt-filter=equipment]').selectOption('');
+ await source.selectOption('list:lower');
+ assert.deepEqual(await resultIds(),['fixture-legs']);
+ await page.locator('[data-rt-filter=muscle]').selectOption('chest');
+ assert.deepEqual(await resultIds(),[]);
+ await page.locator('[data-rt-filter=muscle]').selectOption('');
+ await source.selectOption('list:empty');
+ assert.deepEqual(await resultIds(),[]);
+ await page.evaluate(()=>__changeList('empty',['fixture-chest']));
+ assert.deepEqual(await resultIds(),['fixture-chest']);
+ assert.equal(await source.inputValue(),'list:empty');
+ await source.selectOption('created');
  await page.locator('[data-rt-filter=query]').fill('槓鈴臥推');
  assert.equal(await page.locator('[data-rt-action=add-exercise]').count(),1);
  await clickDuringSync('[data-exercise=fixture-chest]');
+ assert.equal(await hint.isVisible(),false,'blank planned weight and reps are allowed');
+ assert.equal(await page.locator('[data-rt-filter=source]').inputValue(),'created');
  await page.locator('[data-rt-filter=query]').fill('');
  await page.locator('[data-rt-filter=equipment]').selectOption('啞鈴');
  assert.equal(await page.locator('[data-rt-action=add-exercise]').count(),1);
  await page.locator('[data-exercise=fixture-back]').click();
  let first=page.locator('[data-item]').first();
+ await first.locator('[data-rt-field=kg]').fill('-5');
+ await first.locator('[data-rt-field=reps]').fill('0');
+ assert.match(await hint.innerText(),/槓鈴臥推 第 1 組：重量須介於/);
+ assert.match(await hint.innerText(),/次數須介於/);
+ assert.equal(await first.locator('[data-rt-field=kg]').getAttribute('aria-invalid'),'true');
+ await save.click();assert.deepEqual(await page.evaluate(()=>__routineWrites()),[]);
  await first.locator('[data-rt-field=kg]').fill('45.5');await first.locator('[data-rt-field=reps]').fill('8');
+ assert.equal(await hint.isVisible(),false);
+ await first.locator('[data-rt-field=mode]').selectOption('range');
+ await first.locator('[data-rt-field=repsMax]').fill('5');
+ assert.match(await hint.innerText(),/最高次數不得低於最低次數/);
+ await first.locator('[data-rt-field=mode]').selectOption('reps');
+ assert.equal(await hint.isVisible(),false);
  await first.locator('[data-rt-field=note]').fill('慢速下降');await first.locator('[data-rt-field=restSeconds]').selectOption('90');
  await first.locator('[data-rt-action=add-set]').click();assert.equal(await first.locator('[data-set]').count(),2);
  await first.locator('[data-set]').last().locator('[data-rt-field=type]').selectOption('warmup');
@@ -100,6 +157,8 @@ const server=http.createServer((req,res)=>{
  await page.setViewportSize({width:390,height:844});
  await page.locator('[data-rt-action=picker]').click();
  await page.locator('[data-rt-filter=equipment]').selectOption('');
+ await page.locator('[data-rt-filter=source]').selectOption('list:lower');
+ assert.deepEqual(await resultIds(),['fixture-legs']);
  await page.locator('[data-rt-filter=muscle]').selectOption('quads');
  await page.locator('[data-exercise=fixture-legs]').click();
  await page.locator('[data-rt-action=close-picker]').click();
@@ -107,7 +166,12 @@ const server=http.createServer((req,res)=>{
  const overflow=await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+2);
  assert.equal(overflow,false,'mobile viewport horizontally overflows');
  await page.locator('[data-item]').last().locator('[data-rt-field=mode]').selectOption('time');
+ await page.locator('[data-item]').last().locator('[data-rt-field=seconds]').fill('7201');
+ assert.match(await hint.innerText(),/深蹲 第 1 組：秒數須介於/);
+ await page.locator('[data-rt-save]').last().click();
+ assert.deepEqual(await page.evaluate(()=>__routineWrites()),['save']);
  await page.locator('[data-item]').last().locator('[data-rt-field=seconds]').fill('30');
+ assert.equal(await hint.isVisible(),false);
  await page.screenshot({path:path.join(dir,'tests','routine-mobile.png'),fullPage:false});
  await page.locator('[data-rt-save]').first().click();await page.locator('[data-rt-action=edit]').waitFor();
  await page.locator('[data-rt-action=duplicate]').click();await page.locator('[data-rt-save]').first().click();
@@ -146,9 +210,16 @@ const server=http.createServer((req,res)=>{
  // The same race must not block opening a routine on the narrow mobile layout.
  await clickDuringSync('[data-rt-action=new]');
  await page.locator('#rtTitle').waitFor({state:'visible'});
+ await page.locator('[data-rt-action=picker]').click();
+ assert.equal(await source.inputValue(),'');
+ assert.equal(await source.locator('option[value="list:upper"]').count(),0);
+ assert.equal(await source.locator('option[value="list:private-b"]').count(),1);
+ await source.selectOption('created');assert.deepEqual(await resultIds(),['fixture-legs']);
+ await page.locator('[data-rt-action=close-picker]').click();
+ assert.match(await hint.innerText(),/請輸入課表標題.*請至少加入一個動作/);
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+2),false);
  assert.deepEqual(await page.evaluate(()=>__routineWrites()),['save','save','save','delete']);
  assert.deepEqual(errors.filter(e=>/routine|rt-|CFitRoutine|workout|CFitWorkout/i.test(e)),[]);
- console.log('Browser: stable create and picker buttons during background sync, desktop and mobile, library filters, set edits, order, muscle map, save/reopen, duplicate/delete and account isolation passed.');
+ console.log('Browser: stable create and picker buttons during background sync, desktop and mobile, private folder filters, save guidance and invalid input protection, set edits, order, muscle map, save/reopen, duplicate/delete and account isolation passed.');
  }finally{await browser.close();server.close();}
 })().catch(e=>{console.error(e);server.close();process.exit(1);});
