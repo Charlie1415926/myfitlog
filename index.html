@@ -3084,13 +3084,12 @@ function bindDefinitionButtons(e){
  const api=window.CloudTraining,edit=document.querySelector('#editExercise'),reset=document.querySelector('#restoreExercise');
  const kind=api?.personalDefaultKind?.(e.id);
  edit.onclick=()=>openEdit(e);
- if(!kind||kind==='custom'){reset.remove();return;}
+ if(!kind||kind==='custom'||kind==='managed'){reset.remove();return;}
  reset.disabled=!api.ready||kind!=='modified';
- if(kind==='managed')reset.title=listT('請切回個人訓練模式以還原個人資料','Switch to personal mode to restore your copy');
+ reset.title=kind==='modified'?listT('恢復至最新公用版本','Restore the latest public version'):listT('目前使用公用預設','Using the public defaults');
  reset.onclick=async()=>{
   if(reset.disabled)return;
-  const source=listT('公用動作庫','the shared library');
-  if(!confirm(listT(`確定將「${e.name}」恢復為${source}？\n只會取代你的動作資料，保留照片、清單、訓練紀錄與 RPE。`,`Reset “${e.name}” to ${source}? Photos, lists, workouts and RPE will be kept.`)))return;
+  if(!confirm(listT(`確定將「${e.name}」恢復預設？\n會恢復：名稱、說明、肌群、器材、照片（預設圖帶回／更新至最新版）。\n保留：你的私人照片、私人影片連結、清單、課表、訓練紀錄與 RPE。`,`Restore defaults for “${e.name}”?\nRestored: name, description, muscles, equipment and photos (default images return / update to the latest version).\nKept: your private photos, private video link, lists, routines, workout records and RPE.`)))return;
   edit.disabled=reset.disabled=true;
   try{
    await api.changePersonalDefinition(e);
@@ -3266,10 +3265,14 @@ async function saveExerciseForm(edit,languageEditor=null,privateText=null){
   const zh=languageEdit?.changes?.['zh-Hant'],en=languageEdit?.changes?.en;
   if(zh?.name!==undefined)obj.name=zh.name;if(zh?.description!==undefined)obj.description=zh.description;
   if(en?.name!==undefined)obj.nameEn=en.name;if(en?.description!==undefined)obj.descriptionEn=en.description;
-  obj.imageStartUrl=document.querySelector('#formImageStart')?.value.trim()||'';
-  obj.imageEndUrl=document.querySelector('#formImageEnd')?.value.trim()||'';
-  obj.thumbnailUrl=document.querySelector('#formThumbnail')?.value.trim()||obj.imageStartUrl;
-  obj.imageFrames=[...new Set([obj.imageStartUrl,obj.imageEndUrl].filter(Boolean))];
+  // Image URL fields exist only in admin public editing; a private edit
+  // keeps the current default images instead of stripping them.
+  if(document.querySelector('#formImageStart')){
+   obj.imageStartUrl=document.querySelector('#formImageStart').value.trim();
+   obj.imageEndUrl=document.querySelector('#formImageEnd')?.value.trim()||'';
+   obj.thumbnailUrl=document.querySelector('#formThumbnail')?.value.trim()||obj.imageStartUrl;
+   obj.imageFrames=[...new Set([obj.imageStartUrl,obj.imageEndUrl].filter(Boolean))];
+  }
  }
  if(edit&&api?.configured){
   if(!privateEdit&&!confirm('確定發布「'+name+'」的修改到公用動作庫？'))return;
@@ -4424,7 +4427,7 @@ document.querySelector('#restorePublicCatalog').onclick=openCatalogRestore;
 document.querySelector('#cancelCatalogRestore').onclick=()=>document.querySelector('#restoreCatalogDialog').close();
 document.querySelector('#confirmCatalogRestore').onclick=submitCatalogRestore;
 renderAll()});
-</script><script src="routine-model.js?v=20261229-sidemerge1"></script><script src="workout-session.js?v=20261229-sessionsep1"></script><script src="routine-workout-ui.js?v=20261229-sidebadge1"></script><script src="routine-builder.js?v=20261230-vvip1"></script><script type="module" src="cloud-sync-fedb-v1.js?v=20261230-vvip1"></script><script id="cfitlog-startup-watchdog">(function(){
+</script><script src="routine-model.js?v=20261229-sidemerge1"></script><script src="workout-session.js?v=20261229-sessionsep1"></script><script src="routine-workout-ui.js?v=20261229-sidebadge1"></script><script src="routine-builder.js?v=20261230-vvip1"></script><script type="module" src="cloud-sync-fedb-v1.js?v=20261230-restore1"></script><script id="cfitlog-startup-watchdog">(function(){
 const status=document.getElementById('cloudStatus'),button=document.getElementById('googleLogin');
 if(!status||!button)return;
 setTimeout(()=>{if(window.CloudTraining)return;

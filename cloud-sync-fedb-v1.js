@@ -152,7 +152,7 @@ function readLocal(){
 }
 function storeLocal(data){localStorage.setItem(localKey(),JSON.stringify(data));localData=data;}
 function localCatalog(){return personalCatalog(new Map(Object.entries(localData?.definitions||{})));}
-function ownCatalog(){if(canManagePublic())return new Map([...shared].filter(([id])=>String(id).startsWith('pub-')));const own=!user?localCatalog():isAdmin?ownerCatalog():effectivePersonalCatalog();const out=new Map(shared);for(const [id,e] of own)out.set(id,e);return out;}
+function ownCatalog(){if(canManagePublic())return new Map([...shared].filter(([id])=>String(id).startsWith('pub-')));const own=!user?localCatalog():isAdmin?ownerCatalog():effectivePersonalCatalog();const out=new Map(shared);for(const [id,e] of own)out.set(id,mergedWithBase(id,e));return out;}
 // Referenced IDs without a definition (records/lists/routines/workout)
 // resolve to a placeholder so history and plans never break; the
 // placeholder is display-only and never written back as a definition.
@@ -2820,21 +2820,120 @@ async function applyOverlayCleanup(backup,{restore=false}={}){
 }
 
 // A detail edit is scoped to a single definition. Never diff or write workout history.
+// Restore-default base: the owner-published shared copy for the designated
+// member, otherwise the loaded public catalog row for pub-* exercises.
+// Admin-manage mode edits the public row directly and has no member restore.
 function definitionBase(id){
  if(user&&!ownerWorkspace()&&memberShared.has(id))return memberShared.get(id);
+ if(!canManagePublic()&&String(id).startsWith('pub-')&&shared.has(id))return shared.get(id);
  return null;
 }
-function matchesDefault(id,row,base){
- const shown=base;
- const fields=window.StrengthApp.editableDefinition;
- return structurallySame(fields(withoutHistory(row)),fields(withoutHistory(shown)));
+function personalRow(id){
+ return !user?localData?.definitions?.[id]:pendingPersonal.has(id)?pendingPersonal.get(id):personal.get(id);
+}
+// Definition fields only: name/description (zh+en), muscles, equipment.
+// Video and photos are media and never count as a definition modification.
+function definitionFields(row){
+ const fields=window.StrengthApp?.editableDefinition;
+ const base=fields?fields(withoutHistory(row||{})):{name:String(row?.name||'').trim(),description:String(row?.description||'').trim(),equipment:[...(row?.equipments||[])].sort(),primary:[...(row?.primaryMuscles||[])].sort(),secondary:[...(row?.secondaryMuscles||[])].sort(),primaryText:String(row?.primaryManual||'').trim(),secondaryText:String(row?.secondaryManual||'').trim()};
+ const {video,...rest}=base;
+ return {...rest,nameEn:String(row?.nameEn||'').trim(),descriptionEn:String(row?.descriptionEn||'').trim().replace(/\r\n?/g,'\n')};
+}
+function mediaFields(row){
+ const url=v=>typeof v==='string'?v:'';
+ return {imageStartUrl:url(row?.imageStartUrl),imageEndUrl:url(row?.imageEndUrl),thumbnailUrl:url(row?.thumbnailUrl),
+  imageFrames:[...new Set((Array.isArray(row?.imageFrames)?row.imageFrames:[]).filter(x=>typeof x==='string'&&x))].sort()};
+}
+function baseVersionHash(base){
+ const text=JSON.stringify(stable({d:definitionFields(base),m:mediaFields(base)}));
+ let h=5381;for(let i=0;i<text.length;i++)h=((h<<5)+h+text.charCodeAt(i))>>>0;
+ return 'b'+h.toString(36);
+}
+const definitionStateCache=new WeakMap();
+function definitionState(id){
+ const base=definitionBase(id);
+ if(!base)return null;
+ const row=personalRow(id),gallery=thumbnailOverrides.get(id)||emptyGallery();
+ const hiddenSystem=[...(gallery.hiddenSystem||[])];
+ if(!row||row._cfitHidden)
+  return {base,row:row||null,gallery,definitionModified:false,mediaModified:hiddenSystem.length>0,videoPrivate:false,modified:hiddenSystem.length>0};
+ let byBase=definitionStateCache.get(row);
+ if(!byBase){byBase=new WeakMap();definitionStateCache.set(row,byBase);}
+ let cached=byBase.get(base);
+ if(!cached){
+  // A stamped copy records whether the saved edit actually changed the
+  // definition, so a later public update cannot mark an identical copy as
+  // modified. Legacy unstamped copies compare against the current base and
+  // any difference is conservatively treated as a personal modification.
+  const definitionModified=row._cfitModified===true?true:row._cfitModified===false?false
+   :!structurallySame(definitionFields(row),definitionFields(base));
+  const mediaModified=row._cfitMediaModified===true?true:row._cfitMediaModified===false?false
+   :!structurallySame(mediaFields(row),mediaFields(base));
+  const videoPrivate=Object.hasOwn(row,'videoUrl')&&String(row.videoUrl||'')!==String(base.videoUrl||'');
+  cached={definitionModified,mediaModified,videoPrivate};
+  byBase.set(base,cached);
+ }
+ const mediaModified=cached.mediaModified||hiddenSystem.length>0;
+ return {base,row,gallery,definitionModified:cached.definitionModified,mediaModified,
+  videoPrivate:cached.videoPrivate,modified:cached.definitionModified||mediaModified};
+}
+// Display merge: unmodified field groups always show the latest base, so an
+// identical or video-only personal copy never blocks public updates. The
+// stored copy itself is left untouched until the user edits or restores.
+function mergedWithBase(id,row){
+ const st=definitionState(id);
+ if(!st||!st.row||st.row._cfitHidden)return row;
+ const out={...row};
+ const take=(keys)=>{for(const k of keys)if(Object.hasOwn(st.base,k))out[k]=copy(st.base[k]);else delete out[k];};
+ if(!st.definitionModified)take(['name','nameEn','description','descriptionEn','equipments','primaryMuscles','secondaryMuscles','primary','secondary','primaryManual','secondaryManual','large','detail']);
+ if(!st.mediaModified)take(['imageStartUrl','imageEndUrl','thumbnailUrl','imageFrames']);
+ take(['publicGallery','localizedText']);
+ if(!Object.hasOwn(st.row,'videoUrl')&&Object.hasOwn(st.base,'videoUrl'))out.videoUrl=st.base.videoUrl;
+ return out;
 }
 function personalDefaultKind(id){
  if(writesPublic(id))return 'managed';
- const base=definitionBase(id);
- if(!base)return 'custom';
- const row=!user?localData?.definitions[id]:pendingPersonal.has(id)?pendingPersonal.get(id):personal.get(id);
- return !row||row._cfitHidden||matchesDefault(id,row,base)?'default':'modified';
+ const st=definitionState(id);
+ if(!st)return 'custom';
+ return st.modified?'modified':'default';
+}
+function publicDefaultImageCount(base,row){
+ const uploaded=normalizePublicGallery(base?.publicGallery).images.map(x=>x.url);
+ const frames=[...new Set([row?.imageStartUrl,row?.imageEndUrl].filter(x=>typeof x==='string'&&x))];
+ const urls=new Set([...uploaded,...frames]);
+ if(!frames.length&&typeof row?.thumbnailUrl==='string'&&row.thumbnailUrl)urls.add(row.thumbnailUrl);
+ return urls.size;
+}
+// Images that would newly return on restore must fit the per-exercise limit
+// (default + private photos together). Private photos are never deleted
+// automatically; a shortfall blocks the whole restore before any write.
+function restoreShortfall(id,st){
+ const gallery=st.gallery;
+ const systemIds=window.StrengthApp?.systemGalleryIds?window.StrengthApp.systemGalleryIds(id):null;
+ if(gallery.hiddenSystem.length&&!Array.isArray(systemIds))
+  throw Error(startupT('請等待預設圖片資訊載入完成','Wait for default image information to load'));
+ const defaults=(systemIds||[]).filter(x=>systemGalleryKeys.includes(x));
+ const hiddenReturning=defaults.filter(x=>gallery.hiddenSystem.includes(x)).length;
+ const visibleSystem=defaults.length-hiddenReturning;
+ const publicNow=publicDefaultImageCount(st.base,st.row||st.base);
+ const publicAfter=publicDefaultImageCount(st.base,st.base);
+ const returning=hiddenReturning+Math.max(0,publicAfter-publicNow);
+ const current=gallery.images.length+publicNow+visibleSystem;
+ return Math.max(0,current+returning-galleryLimit());
+}
+async function clearHiddenSystem(id,g,uid){
+ const ref=user?sdk.doc(sdk.db,'users',uid,'settings',thumbnailPrefix+id):null;
+ const next=await privateSettingTransaction(ref,thumbnailPrefix+id,async tx=>{
+  if(g!==generation||uid!==user?.uid)throw Error('帳號已變更');
+  const snap=await tx.get(ref),v=normalizeGallery(snap.data());
+  // Cover is kept as chosen: a private cover stays, a default cover simply
+  // becomes visible again and follows the latest public image.
+  v.hiddenSystem=[];
+  tx.set(ref,v);return v;
+ });
+ if(g!==generation||uid!==user?.uid)throw Error('帳號已變更');
+ thumbnailOverrides.set(id,next);
+ window.StrengthApp?.refreshThumbnails?.();
 }
 async function changePersonalDefinition(before,edited=null){
  const id=String(before.id),g=generation,uid=user?.uid,mode=accountMode();
@@ -2853,11 +2952,29 @@ async function changePersonalDefinition(before,edited=null){
  const raw=currentCatalog().get(id);
  const display=isAdmin?displayedDefinition(id,raw):raw;
  if(!raw||!sameDefinition(before,display))throw Error('動作已變更，請重新開啟後再試');
- const base=definitionBase(id);
- if(!edited&&personalDefaultKind(id)!=='modified')throw Error('沒有可恢復的個人修改');
- // Compare and restore from the same published definition, including snapshot accounts.
- const useBase=base&&(!edited||matchesDefault(id,edited,base));
- const value=useBase?(!user||ownerWorkspace()||overlayMode||memberShared.has(id)?null:privateDefinition(base)):{...privateDefinition(edited),...(raw.localizedText&&!edited.localizedText?{localizedText:copy(raw.localizedText)}:{})};
+ const base=definitionBase(id),st=definitionState(id);
+ let value;
+ if(!edited){
+  // Restore defaults: name, description, muscles, equipment and photos go
+  // back to the latest base; private photos and a private video link stay.
+  if(!st||!st.modified)throw Error('沒有可恢復的個人修改');
+  const shortfall=restoreShortfall(id,st);
+  if(shortfall)throw Error(startupT(
+   '預設圖片帶回後會超過圖片上限，請先自行刪除 '+shortfall+' 張私人照片騰出位置，再恢復預設；本次未做任何變更',
+   'Restoring the default images would exceed the image limit. Delete '+shortfall+' private photo(s) first, then restore; nothing was changed'));
+  value=st.videoPrivate
+   ?{...privateDefinition(base),id,videoUrl:st.row.videoUrl,_cfitBaseHash:baseVersionHash(base),_cfitModified:false,_cfitMediaModified:false}
+   :null;
+ }else if(base){
+  const definitionModified=!structurallySame(definitionFields(edited),definitionFields(base));
+  const mediaModified=!structurallySame(mediaFields(edited),mediaFields(base));
+  const videoPrivate=Object.hasOwn(edited,'videoUrl')&&String(edited.videoUrl||'')!==String(base.videoUrl||'');
+  value=!definitionModified&&!mediaModified&&!videoPrivate?null
+   :{...privateDefinition(edited),...(raw.localizedText&&!edited.localizedText?{localizedText:copy(raw.localizedText)}:{}),
+     _cfitBaseHash:baseVersionHash(base),_cfitModified:definitionModified,_cfitMediaModified:mediaModified};
+ }else{
+  value={...privateDefinition(edited),...(raw.localizedText&&!edited.localizedText?{localizedText:copy(raw.localizedText)}:{})};
+ }
  if(!user){
   const local=readLocal();
   if(!structurallySame(local.definitions[id],localData.definitions[id]))throw Error('動作已在其他分頁修改，請重新整理');
@@ -2878,10 +2995,11 @@ async function changePersonalDefinition(before,edited=null){
   check();
   if(personal.get(id)===expected){if(value===null)personal.delete(id);else personal.set(id,value);}
  }
+ if(!edited&&st.gallery.hiddenSystem.length)await clearHiddenSystem(id,g,uid);
  refresh();
 }
 
-window.CloudTraining={get publicCopy(){return copy(publicCopy);},get copyReady(){return copyReady;},savePublicCopy,editPublicExercise,getPublicCatalog:()=>canManagePublic()?[...shared].filter(([id])=>String(id).startsWith('pub-')).map(([id,e])=>({...copy(e),id})):[] ,changePersonalDefinition,personalDefaultKind,setAccountMode,quotaInfo,getCustomIds:()=>customIds()||[],repairPublicCatalog,migratePublicMuscleAudit,separateOwnerCatalog,publishMemberShared,get imageLimit(){return galleryLimit();},get ownerWorkspace(){return ownerWorkspace();},isPublicEdit:writesPublic,get mode(){return accountMode();},get isPreview(){return false;},get signedIn(){return !!authenticatedUser;},get canUse(){return !!user||localReady;},get isLocal(){return !user;},previewLegacyMigration,applyLegacyMigration,rollbackLegacyMigration,previewOverlayCleanup,applyOverlayCleanup,get adminDailyMode(){return !!user&&isAdmin&&adminDaily;},get storageMode(){return !user?'guest':isAdmin?(adminDaily?'admin-daily':'admin-manage'):overlayMode?'overlay-v3':'snapshot-v2';},getPerformanceStats:metrics,get thumbnailError(){return thumbnailError;},get thumbnailReady(){return (!!user||localReady)&&thumbnailReady;},getGallery:id=>!canManagePublic()&&(user||localReady)?copy(thumbnailOverrides.get(id)||emptyGallery()):emptyGallery(),getPublicGallery,getPublicText,mutatePublicGallery,publicGalleryLimit,mutateGallery,getLists:()=>user||localReady?copy(visibleLists()):[],mutateLists,getRoutines:()=>routinesReady()?copy(routinePlans):[],mutateRoutines,getWorkoutSession:()=>workoutSessionReady()?copy(workoutSession):null,mutateWorkoutSession,get workoutSessionReady(){return workoutSessionReady();},get workoutSessionError(){return workoutSessionError;},get routineLimit(){return routineLimit();},get listLimit(){return listLimit();},get routinesReady(){return routinesReady();},get routineError(){return routineError;},get listsReady(){return (!!user||localReady)&&thumbnailReady;},importBaseCatalog,onLocalSave,flushNow:flush,syncExerciseFromPublic,inspectPublicRestore,restorePersonalFromPublic,
+window.CloudTraining={get publicCopy(){return copy(publicCopy);},get copyReady(){return copyReady;},savePublicCopy,editPublicExercise,getPublicCatalog:()=>canManagePublic()?[...shared].filter(([id])=>String(id).startsWith('pub-')).map(([id,e])=>({...copy(e),id})):[] ,changePersonalDefinition,personalDefaultKind,definitionState:((id)=>{const st=definitionState(id);return st?{definitionModified:st.definitionModified,mediaModified:st.mediaModified,videoPrivate:st.videoPrivate,modified:st.modified}:null;}),setAccountMode,quotaInfo,getCustomIds:()=>customIds()||[],repairPublicCatalog,migratePublicMuscleAudit,separateOwnerCatalog,publishMemberShared,get imageLimit(){return galleryLimit();},get ownerWorkspace(){return ownerWorkspace();},isPublicEdit:writesPublic,get mode(){return accountMode();},get isPreview(){return false;},get signedIn(){return !!authenticatedUser;},get canUse(){return !!user||localReady;},get isLocal(){return !user;},previewLegacyMigration,applyLegacyMigration,rollbackLegacyMigration,previewOverlayCleanup,applyOverlayCleanup,get adminDailyMode(){return !!user&&isAdmin&&adminDaily;},get storageMode(){return !user?'guest':isAdmin?(adminDaily?'admin-daily':'admin-manage'):overlayMode?'overlay-v3':'snapshot-v2';},getPerformanceStats:metrics,get thumbnailError(){return thumbnailError;},get thumbnailReady(){return (!!user||localReady)&&thumbnailReady;},getGallery:id=>!canManagePublic()&&(user||localReady)?copy(thumbnailOverrides.get(id)||emptyGallery()):emptyGallery(),getPublicGallery,getPublicText,mutatePublicGallery,publicGalleryLimit,mutateGallery,getLists:()=>user||localReady?copy(visibleLists()):[],mutateLists,getRoutines:()=>routinesReady()?copy(routinePlans):[],mutateRoutines,getWorkoutSession:()=>workoutSessionReady()?copy(workoutSession):null,mutateWorkoutSession,get workoutSessionReady(){return workoutSessionReady();},get workoutSessionError(){return workoutSessionError;},get routineLimit(){return routineLimit();},get listLimit(){return listLimit();},get routinesReady(){return routinesReady();},get routineError(){return routineError;},get listsReady(){return (!!user||localReady)&&thumbnailReady;},importBaseCatalog,onLocalSave,flushNow:flush,syncExerciseFromPublic,inspectPublicRestore,restorePersonalFromPublic,
  get hasUser(){return !!user;},get isAdmin(){return canManagePublic();},get configured(){return configured;},get favoriteScope(){return canManagePublic()?'public-admin':user?.uid||(localReady?localScope():null);},
  get ready(){return isReady();},get recovery(){return Boolean(user&&isAdmin&&!catalogReady&&recovery.size);}
 };
@@ -2938,7 +3056,7 @@ async function startCloud(loadModules=loadFirebaseModules){
   const receiveUser=(u,source)=>{
    initialAuth=true;clearTimeout(watchdog);authPhase='ready';authProblem='';
    if(!u){
-    if(!authenticatedUser&&!user){watchPublicSettings(generation);roleUI();if(!loginInProgress)status(guestStatus());busy(false);return;}
+    if(!authenticatedUser&&!user){watchPublicSettings(generation);if(sdk&&!shared.size)loadPublicCatalog(generation);roleUI();if(!loginInProgress)status(guestStatus());busy(false);return;}
     void loadSession(null).catch(e=>status('雲端載入失敗：'+errorText(e)));
     return;
    }
