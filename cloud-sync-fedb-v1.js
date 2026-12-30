@@ -3209,11 +3209,14 @@ function enrichSharedExercise(e){
   if(t.zh&&(!out.name||out.name===t.en)){out.nameEn=out.nameEn||t.en;out.name=t.zh;}
   if(t.description&&(!out.description||/^[\x00-\x7F\s\W]*$/.test(out.description)))out.description=t.description;
  }
+ const abs=url=>{if(!url||url.startsWith('data:'))return url||'';try{return new URL(url,window.location.href).href;}catch{return url;}};
+ const frames=window.StrengthApp?.galleryUrlsFor?.(e.id);
+ if(frames){
+  if(frames.start&&!out.imageStartUrl)out.imageStartUrl=abs(frames.start);
+  if(frames.end&&!out.imageEndUrl)out.imageEndUrl=abs(frames.end);
+ }
  if(!out.thumbnailUrl){
-  let url=window.StrengthApp?.thumbnailUrlFor?.(e.id)||thumbnailOverrides.get(String(e.id))?.images?.[0]?.url||'';
-  // System thumbnails are relative paths; galleryFor only accepts https/data
-  // thumbnailUrl values, so absolutize before bundling/copying.
-  if(url&&!url.startsWith('data:')){try{url=new URL(url,window.location.href).href;}catch{}}
+  const url=abs(window.StrengthApp?.thumbnailUrlFor?.(e.id)||thumbnailOverrides.get(String(e.id))?.images?.[0]?.url||'');
   if(url)out.thumbnailUrl=url;
  }
  return out;
