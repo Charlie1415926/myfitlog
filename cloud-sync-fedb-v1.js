@@ -3445,7 +3445,11 @@ if(typeof document!=='undefined'&&document.addEventListener)document.addEventLis
  const b=ev.target.closest('[data-share-action]');if(!b)return;
  const action=b.dataset.shareAction,id=b.dataset.shareId;
  try{
-  if(action==='open'||action==='preview')openSharedDetail(id);
+  if(action==='open'||action==='preview'){
+   const it=sharedIn.find(x=>x.id===id);
+   if(it&&it.type!=='routine')document.dispatchEvent(new CustomEvent('cfit-open-shared',{detail:{id}}));
+   else openSharedDetail(id);
+  }
   else if(action==='accept')await acceptShare(id);
   else if(action==='decline')await declineShare(id);
   else if(action==='leave'){if(confirm(shareT('退出這個共用？已複製的副本不受影響。','Leave this share? Your copies are kept.')))await leaveShare(id);}
@@ -3456,7 +3460,17 @@ if(typeof document!=='undefined'&&document.addEventListener)document.addEventLis
   }
  }catch(e){window.StrengthApp?.notifySyncError?.(e.message||String(e));}
 });
-window.CFitSharing={openShareDialog,sharingSectionHtml,sharedOutFor,ensureOwnExercise,
+async function copySharedExercises(itemId,exerciseIds){
+ let copied=0;
+ for(const exId of exerciseIds){await copySharedItem(itemId,String(exId));copied++;}
+ return copied;
+}
+window.CFitSharing={openShareDialog,sharingSectionHtml,sharedOutFor,ensureOwnExercise,copySharedExercises,
+ getItem:id=>{const it=sharedIn.find(x=>x.id===id);return it?copy(it):null;},
+ isAccepted:id=>shareState.accepted.includes(id),
+ acceptItem:id=>acceptShare(id),
+ copyItem:id=>copySharedItem(id),
+ subtitle:item=>shareSubtitle(item),
  get enabled(){return sharingEnabled();},get loaded(){return sharingLoaded;},get error(){return sharingError;}};
 
 
