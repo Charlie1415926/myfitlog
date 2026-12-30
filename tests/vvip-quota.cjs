@@ -76,3 +76,11 @@ assert.equal(api.vipIdentityDigests.size, 0);
 
   console.log('vvip-quota tests: PASS (guest/member/VIP/VVIP/owner/admin quotas, tier guard, over-limit images, switcher)');
 })().catch(e => { console.error(e); process.exit(1); });
+
+// VIP granted by UID (owner-designated account), VVIP still takes precedence
+{
+  const fs = require('fs'), path = require('path');
+  const cloud = fs.readFileSync(path.resolve(__dirname, '../cloud-sync-fedb-v1.js'), 'utf8');
+  assert.match(cloud, /vipUids=new Set\(\['vFew2PCQf8Q45GIO27QPs3PC4w92'\]\)/);
+  assert.match(cloud, /vvipIdentityDigests\.has\(hex\)\?'vvip':vipIdentityDigests\.has\(hex\)\|\|vipUids\.has\(u\.uid\)\?'vip':null/);
+}
