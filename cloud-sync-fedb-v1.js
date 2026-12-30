@@ -3198,13 +3198,26 @@ async function saveShareState(next){
  shareState=next;
  refresh();window.StrengthApp?.refreshLists?.();window.StrengthApp?.refreshRoutines?.();
 }
+// Fedb personal copies store English name/description; Chinese text lives in
+// the fedb-zh asset keyed by externalSource.id, thumbnails in the system
+// gallery keyed by exercise id. Resolve both into the bundled definition so
+// recipients and copies keep the Chinese name and image.
+function enrichSharedExercise(e){
+ const out={...e};
+ const t=window.MyFitLogFedbZh?.[e.externalSource?.id];
+ if(t){
+  if(t.zh&&(!out.name||out.name===t.en)){out.nameEn=out.nameEn||t.en;out.name=t.zh;}
+  if(t.description&&(!out.description||/^[\x00-\x7F\s\W]*$/.test(out.description)))out.description=t.description;
+ }
+ if(!out.thumbnailUrl&&!out.imageStartUrl){
+  const url=window.StrengthApp?.thumbnailUrlFor?.(e.id)||thumbnailOverrides.get(String(e.id))?.images?.[0]?.url||'';
+  if(url)out.thumbnailUrl=url;
+ }
+ return out;
+}
 function sharePayloadFor(type,sourceKey){
  const catalog=currentCatalog();
- const enrich=rows=>rows.map(e=>{
-  if(e.thumbnailUrl||e.imageStartUrl)return e;
-  const url=window.StrengthApp?.thumbnailUrlFor?.(e.id)||thumbnailOverrides.get(String(e.id))?.images?.[0]?.url||'';
-  return url?{...e,thumbnailUrl:url}:e;
- });
+ const enrich=rows=>rows.map(e=>enrichSharedExercise(e));
  if(type==='library'){
   const ids=customIds()||[];
   return {title:shareT('新增動作','Created exercises'),icon:'brand',
@@ -3315,7 +3328,7 @@ function quotaError(checks){
 async function copySharedItem(itemId,onlyExerciseId=null){
  const item=acceptedSharedItems().find(x=>x.id===itemId);
  if(!item)throw Error(shareT('共用內容已不存在','Shared item unavailable'));
- const plan=SM().copyPlan(item,copyContext(),onlyExerciseId);
+ const plan=SM().copyPlan({...item,exercises:(item.exercises||[]).map(e=>enrichSharedExercise(e))},copyContext(),onlyExerciseId);
  if(!plan.ok)throw quotaError(plan.checks);
  if(plan.toCopy.length)await writePersonalMutations(plan.toCopy.map(x=>[x.newId,x.definition]));
  if(onlyExerciseId)return plan.idMap[String(onlyExerciseId)];
