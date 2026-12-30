@@ -3209,8 +3209,11 @@ function enrichSharedExercise(e){
   if(t.zh&&(!out.name||out.name===t.en)){out.nameEn=out.nameEn||t.en;out.name=t.zh;}
   if(t.description&&(!out.description||/^[\x00-\x7F\s\W]*$/.test(out.description)))out.description=t.description;
  }
- if(!out.thumbnailUrl&&!out.imageStartUrl){
-  const url=window.StrengthApp?.thumbnailUrlFor?.(e.id)||thumbnailOverrides.get(String(e.id))?.images?.[0]?.url||'';
+ if(!out.thumbnailUrl){
+  let url=window.StrengthApp?.thumbnailUrlFor?.(e.id)||thumbnailOverrides.get(String(e.id))?.images?.[0]?.url||'';
+  // System thumbnails are relative paths; galleryFor only accepts https/data
+  // thumbnailUrl values, so absolutize before bundling/copying.
+  if(url&&!url.startsWith('data:')){try{url=new URL(url,window.location.href).href;}catch{}}
   if(url)out.thumbnailUrl=url;
  }
  return out;

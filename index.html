@@ -2020,7 +2020,7 @@ function galleryFor(e){
  // Public catalog thumbnail (Firestore thumbnailUrl, published by admin):
  // shown to everyone who receives the public row; a personal cover still wins.
  const pubUrl=typeof e.thumbnailUrl==='string'&&e.thumbnailUrl.length<=140000
-  &&(/^(?:data:image\/(?:webp|jpeg|png);base64,[A-Za-z0-9+/]+={0,2}|https:\/\/[^\s"'<>]+)$/.test(e.thumbnailUrl))?e.thumbnailUrl:'';
+  &&(/^(?:data:image\/(?:webp|jpeg|png);base64,[A-Za-z0-9+/]+={0,2}|https:\/\/[^\s"'<>]+|\.\/assets\/[^\s"'<>]+)$/.test(e.thumbnailUrl))?e.thumbnailUrl:'';
  const published=window.CloudTraining?.getPublicGallery?.(e.id)||{images:[],cover:''};
  const uploaded=published.images.map(x=>({id:'public:'+x.id,url:x.url,label:'公用圖片',published:true}));
  const frameEntries=[['public:start',e.imageStartUrl,'起始姿勢'],['public:end',e.imageEndUrl,'結束姿勢']].filter(([,u])=>typeof u==='string'&&/^https:\/\/[^\s"'<>]+$/.test(u));
@@ -4503,7 +4503,7 @@ document.querySelector('#restorePublicCatalog').onclick=openCatalogRestore;
 document.querySelector('#cancelCatalogRestore').onclick=()=>document.querySelector('#restoreCatalogDialog').close();
 document.querySelector('#confirmCatalogRestore').onclick=submitCatalogRestore;
 renderAll()});
-</script><script src="routine-model.js?v=20261229-sidemerge1"></script><script src="workout-session.js?v=20261230-emptysession1"></script><script src="routine-workout-ui.js?v=20261229-sidebadge1"></script><script src="routine-builder.js?v=20261230-startreason1"></script><script src="sharing-model.js?v=20261230-copyfix2"></script><script type="module" src="cloud-sync-fedb-v1.js?v=20261230-copyfix2"></script><script id="cfitlog-startup-watchdog">(function(){
+</script><script src="routine-model.js?v=20261229-sidemerge1"></script><script src="workout-session.js?v=20261230-emptysession1"></script><script src="routine-workout-ui.js?v=20261229-sidebadge1"></script><script src="routine-builder.js?v=20261230-startreason1"></script><script src="sharing-model.js?v=20261230-copyfix3"></script><script type="module" src="cloud-sync-fedb-v1.js?v=20261230-copyfix3"></script><script id="cfitlog-startup-watchdog">(function(){
 const status=document.getElementById('cloudStatus'),button=document.getElementById('googleLogin');
 if(!status||!button)return;
 setTimeout(()=>{if(window.CloudTraining)return;
