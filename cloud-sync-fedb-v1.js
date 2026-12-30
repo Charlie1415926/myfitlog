@@ -3149,7 +3149,9 @@ const shareT=(zh,en)=>document.documentElement.lang==='en'?en:zh;
 const escShare=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const sharingEnabled=()=>Boolean(user&&!canManagePublic()&&SM());
 const acceptedSharedItems=()=>sharedIn.filter(x=>shareState.accepted.includes(x.id));
-const pendingSharedItems=()=>sharedIn.filter(x=>!shareState.accepted.includes(x.id)&&!shareState.declined.includes(x.id));
+const declinedKey=item=>item.id+'@'+(item.inviteVersion||'');
+const isDeclined=item=>shareState.declined.includes(declinedKey(item))||(!item.inviteVersion&&shareState.declined.includes(item.id));
+const pendingSharedItems=()=>sharedIn.filter(x=>!shareState.accepted.includes(x.id)&&!isDeclined(x));
 function acceptedSharedExerciseMap(){
  const out=new Map();
  if(!sharingEnabled())return out;
@@ -3256,6 +3258,7 @@ async function shareWith(type,sourceKey,rawEmail){
  const doc=SM().buildSharedDoc({type,sourceKey,...built,
   owner:{uid:user.uid,email:user.email,name:user.displayName||user.email},
   memberEmails:members,revision:(existing?.revision||0)+1,now:new Date().toISOString()});
+ doc.inviteVersion=Date.now();
  const id=existing?.id||SM().sharedDocId(user.uid,type,sourceKey);
  await sdk.setDoc(sdk.doc(sdk.db,'sharedItems',id),doc);
  const row={id,...doc};
@@ -3292,6 +3295,7 @@ async function syncSharedOut(){
   const doc=SM().buildSharedDoc({type:item.type,sourceKey:item.sourceKey,...built,
    owner:{uid:user.uid,email:user.email,name:user.displayName||user.email},
    memberEmails:item.memberEmails,revision:(item.revision||1)+1,updatedAt:new Date().toISOString()});
+   if(item.inviteVersion)doc.inviteVersion=item.inviteVersion;
   const strip=x=>JSON.stringify([x.title,x.icon,x.payload,x.exercises,x.memberEmails]);
   if(strip(doc)===strip(item))continue;
   await sdk.setDoc(sdk.doc(sdk.db,'sharedItems',item.id),doc);
@@ -3307,7 +3311,7 @@ async function acceptShare(itemId){
    'Shared allowance exceeded: need '+bad.need+', remaining '+Math.max(0,bad.remaining)+', short '+bad.shortfall+'. Preview only.'));
  }
  await saveShareState({accepted:[...new Set([...shareState.accepted,itemId])],
-  declined:shareState.declined.filter(x=>x!==itemId)});
+  declined:shareState.declined.filter(x=>x!==itemId&&!x.startsWith(itemId+'@'))});
 }
 // Declining/leaving also removes the recipient from the owner's member list
 // (rules allow a member to remove only their own email).
@@ -3321,9 +3325,10 @@ async function removeSelfFromShare(itemId){
  sharedIn=sharedIn.filter(x=>x.id!==itemId);
 }
 async function declineShare(itemId){
+ const item=sharedIn.find(x=>x.id===itemId);
  await removeSelfFromShare(itemId);
  await saveShareState({accepted:shareState.accepted.filter(x=>x!==itemId),
-  declined:[...new Set([...shareState.declined,itemId])]});
+  declined:[...new Set([...shareState.declined,item?declinedKey(item):itemId])]});
 }
 async function leaveShare(itemId){
  await removeSelfFromShare(itemId);
@@ -3399,7 +3404,7 @@ function sharedCardHtml(item,kind){
 function sharingSectionHtml(kind){
  if(!sharingEnabled())return '';
  const items=sharedIn.filter(x=>kind==='list'?x.type!=='routine':x.type==='routine')
-  .filter(x=>!shareState.declined.includes(x.id));
+  .filter(x=>!isDeclined(x));
  if(!items.length){
   if(kind==='list'&&sharingError)return '<div class="cfit-list-head" style="margin-top:18px"><h2>'+shareT('與我共享','Shared with me')+'</h2></div>'
    +'<p class="muted">'+shareT('共用資料載入失敗（'+sharingError+'），請重新整理或稍後再試。','Failed to load shared items ('+sharingError+'). Please refresh or try again later.')+'</p>';
