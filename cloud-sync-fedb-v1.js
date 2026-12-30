@@ -3157,14 +3157,17 @@ async function loadSharing(g){
  if(!user||canManagePublic()||!sdk)return;
  const uid=user.uid,email=String(user.email||'').trim().toLowerCase();
  try{
-  const [inSnap,outSnap]=await Promise.all([
+  // Separate reads: a failure on one side must not hide the other.
+  const [inRes,outRes]=await Promise.allSettled([
    sdk.getDocs(sdk.query(sdk.collection(sdk.db,'sharedItems'),sdk.where('memberEmails','array-contains',email))),
    sdk.getDocs(sdk.query(sdk.collection(sdk.db,'sharedItems'),sdk.where('ownerUid','==',uid))),
   ]);
   if(g!==generation||user?.uid!==uid)return;
-  sharedIn=inSnap.docs.map(d=>({id:d.id,...d.data()}));
-  sharedOut=outSnap.docs.map(d=>({id:d.id,...d.data()}));
-  sharingLoaded=true;sharingError='';
+  if(inRes.status==='rejected'&&outRes.status==='rejected')throw inRes.reason;
+  sharedIn=inRes.status==='fulfilled'?inRes.value.docs.map(d=>({id:d.id,...d.data()})):[];
+  sharedOut=outRes.status==='fulfilled'?outRes.value.docs.map(d=>({id:d.id,...d.data()})):[];
+  sharingLoaded=true;
+  sharingError=inRes.status==='rejected'?(inRes.reason?.code||'sharing-unavailable'):'';
  }catch(e){
   if(g!==generation||user?.uid!==uid)return;
   // Rules not published yet: sharing stays empty, nothing else breaks.
@@ -3172,6 +3175,13 @@ async function loadSharing(g){
  }
  refresh();window.StrengthApp?.refreshLists?.();window.StrengthApp?.refreshRoutines?.();
 }
+let shareReloadAt=0;
+function reloadSharingThrottled(){
+ if(!sharingEnabled()||Date.now()-shareReloadAt<30000)return;
+ shareReloadAt=Date.now();void loadSharing(generation);
+}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)reloadSharingThrottled();});
+window.addEventListener('focus',reloadSharingThrottled);
 async function saveShareState(next){
  const uid=user?.uid,g=generation,ref=sdk.doc(sdk.db,'users',uid,'settings',shareDocId);
  await privateSettingTransaction(ref,shareDocId,async tx=>{
@@ -3347,7 +3357,11 @@ function sharingSectionHtml(kind){
  if(!sharingEnabled())return '';
  const items=sharedIn.filter(x=>kind==='list'?x.type!=='routine':x.type==='routine')
   .filter(x=>!shareState.declined.includes(x.id));
- if(!items.length)return '';
+ if(!items.length){
+  if(kind==='list'&&sharingError)return '<div class="cfit-list-head" style="margin-top:18px"><h2>'+shareT('與我共享','Shared with me')+'</h2></div>'
+   +'<p class="muted">'+shareT('共用資料載入失敗（'+sharingError+'），請重新整理或稍後再試。','Failed to load shared items ('+sharingError+'). Please refresh or try again later.')+'</p>';
+  return '';
+ }
  const cards=items.map(x=>sharedCardHtml(x,kind)).join('');
  return '<div class="cfit-list-head" style="margin-top:18px"><h2>'+shareT('與我共享','Shared with me')+'</h2></div>'
   +(kind==='list'?'<div class="cfit-folder-grid">'+cards+'</div>':'<div class="rt-plans">'+cards+'</div>');
