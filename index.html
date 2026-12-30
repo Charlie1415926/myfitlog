@@ -1452,10 +1452,18 @@ function renderLists(){
  const rows=listRows(),folder=rows.find(x=>x.id===openListId);
  if(!folder){openListId='';
   root.innerHTML='<div class="cfit-list-head"><h2>'+listT('我的清單','My lists')+'</h2><button type="button" class="btn primary small" id="cfitNewFolder">＋ '+listT('新增清單','New list')+'</button></div>'+
-   (rows.length?'<div class="cfit-folder-grid">'+rows.map(x=>'<article class="cfit-folder-card" data-folder-card="'+esc(x.id)+'"><button type="button" class="cfit-folder-open" aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown" data-folder-open="'+esc(x.id)+'">'+listIcon(x.icon)+'<strong data-cfit-user-text>' +esc(x.name+(x.legacyName?listT('（原清單）',' (original list)'):''))+'</strong><span class="muted">'+(listT(x.exerciseIds.length+' 個動作',x.exerciseIds.length+' exercises'))+'</span></button>'+(x.system?'':'<button type="button" class="btn small cfit-folder-menu" data-folder-edit="'+esc(x.id)+'" aria-label="'+listT('編輯清單','Edit list')+'" title="'+listT('編輯清單','Edit list')+'">⋯</button>')+'</article>' ).join('')+'</div>':'<div class="empty">'+listT('尚未建立清單，按「新增清單」開始。','Create your first list to get started.')+'</div>');
+   (rows.length?'<div class="cfit-folder-grid">'+rows.map(x=>{const sharedOut=window.CFitSharing?.sharedOutFor(x.system?'library':'list',x.system?'library':x.id);return '<article class="cfit-folder-card" data-folder-card="'+esc(x.id)+'"><button type="button" class="cfit-folder-open" aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown" data-folder-open="'+esc(x.id)+'">'+listIcon(x.icon)+'<strong data-cfit-user-text>' +esc(x.name+(x.legacyName?listT('（原清單）',' (original list)'):''))+'</strong><span class="muted">'+(listT(x.exerciseIds.length+' 個動作',x.exerciseIds.length+' exercises'))+'</span>'+(sharedOut?'<span class="muted">'+listT('已共用給 '+sharedOut.memberEmails.length+' 人','Shared with '+sharedOut.memberEmails.length)+'</span>':'')+'</button>'+(window.CFitSharing?.enabled?'<button type="button" class="btn small cfit-folder-menu" data-folder-menu="'+esc(x.id)+'" data-folder-system="'+(x.system?'1':'')+'" aria-label="'+listT('更多操作','More actions')+'" title="'+listT('更多操作','More actions')+'">⋯</button>':x.system?'':'<button type="button" class="btn small cfit-folder-menu" data-folder-edit="'+esc(x.id)+'" aria-label="'+listT('編輯清單','Edit list')+'" title="'+listT('編輯清單','Edit list')+'">⋯</button>')+'</article>';}).join('')+'</div>':'<div class="empty">'+listT('尚未建立清單，按「新增清單」開始。','Create your first list to get started.')+'</div>')+(window.CFitSharing?.sharingSectionHtml('list')||'');
   root.querySelector('#cfitNewFolder').onclick=()=>openFolderCreator();
   root.querySelectorAll('[data-folder-open]').forEach(b=>b.onclick=()=>{openListId=b.dataset.folderOpen;renderLists();});
   root.querySelectorAll('[data-folder-edit]').forEach(b=>b.onclick=()=>beginFolderEdit(b.dataset.folderEdit));
+  root.querySelectorAll('[data-folder-menu]').forEach(b=>b.onclick=()=>{
+   const system=b.dataset.folderSystem==='1',id=b.dataset.folderMenu;
+   if(system){window.CFitSharing.openShareDialog('library','library');return;}
+   const choice=window.CFitSharing.sharedOutFor('list',id)
+    ?confirm(listT('已共用。按「確定」管理共用，按「取消」編輯清單。','Shared. OK to manage sharing, Cancel to edit the list.'))
+    :confirm(listT('按「確定」共用此清單，按「取消」編輯清單。','OK to share this list, Cancel to edit it.'));
+   if(choice)window.CFitSharing.openShareDialog('list',id);else beginFolderEdit(id);
+  });
   const folderGrid=root.querySelector('.cfit-folder-grid');if(folderGrid)enableFolderDragging(folderGrid,null);
   return;
  }
@@ -1734,7 +1742,7 @@ function bindLists(){
  };
  for(const id of ['cfitPickerQuery','cfitPickerEquipment','cfitPickerMuscle'])document.getElementById(id).addEventListener(id==='cfitPickerQuery'?'input':'change',()=>{if(listPicker){listPicker.limit=60;document.getElementById('cfitPickerResults').scrollTop=0;renderListPicker();}});
  document.getElementById('cfitPickerMore').onclick=()=>{if(listPicker){listPicker.limit+=60;const root=document.getElementById('cfitPickerResults'),top=root.scrollTop;renderListPicker();root.scrollTop=top;}};
- document.getElementById('cfitPickerSave').onclick=()=>{if(!listPicker)return;const id=listPicker.id,catalog=new Set(state.exercises.map(e=>String(e.id))),exerciseIds=[...listPicker.checked].filter(x=>catalog.has(x));if(exerciseIds.length)listAction({type:'add',id,exerciseIds},()=>picker.close());};
+ document.getElementById('cfitPickerSave').onclick=async()=>{if(!listPicker)return;const id=listPicker.id,catalog=new Set(state.exercises.map(e=>String(e.id)));let exerciseIds=[...listPicker.checked].filter(x=>catalog.has(x));try{if(window.CFitSharing?.enabled)exerciseIds=await Promise.all(exerciseIds.map(x=>window.CFitSharing.ensureOwnExercise(x)));}catch(e){toast(e.message||String(e));return;}if(exerciseIds.length)listAction({type:'add',id,exerciseIds},()=>picker.close());};
  picker.addEventListener('close',()=>{listPicker=null;});
  let last=document.documentElement.lang;new MutationObserver(()=>{const next=document.documentElement.lang;if(next!==last){last=next;refreshLists();if(picker.open)renderListPicker();if(search.open)fillFolderSearchFields();}}).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
 }
@@ -1746,7 +1754,7 @@ function libraryExercises(){
  if(!Array.isArray(ids))return state.exercises.filter(e=>!e._cfitMissingDefinition);
  const set=new Set(ids.map(String));
  if(window.CloudTraining?.isAdmin)return state.exercises.filter(e=>String(e.id).startsWith('pub-')&&!e._cfitMissingDefinition);
- return state.exercises.filter(e=>set.has(String(e.id))||String(e.id).startsWith('pub-'));
+ return state.exercises.filter(e=>set.has(String(e.id))||String(e.id).startsWith('pub-')||e._cfitShared);
 }
 function filtered(){
  const q=state.filters.q.trim().toLowerCase();
@@ -3083,6 +3091,11 @@ function editableDefinition(row){
 function bindDefinitionButtons(e){
  const api=window.CloudTraining,edit=document.querySelector('#editExercise'),reset=document.querySelector('#restoreExercise');
  const kind=api?.personalDefaultKind?.(e.id);
+ if(e._cfitShared){
+  edit.textContent=listT('複製到我的新增動作','Copy to my exercises');
+  edit.onclick=async()=>{edit.disabled=true;try{await window.CFitSharing.ensureOwnExercise(String(e.id));toast(listT('已複製到我的新增動作','Copied to your exercises'));}catch(error){toast(error.message||String(error));}finally{edit.disabled=false;}};
+  reset.remove();return;
+ }
  edit.onclick=()=>openEdit(e);
  if(!kind||kind==='custom'||kind==='managed'){reset.remove();return;}
  reset.disabled=!api.ready||kind!=='modified';
@@ -4427,7 +4440,7 @@ document.querySelector('#restorePublicCatalog').onclick=openCatalogRestore;
 document.querySelector('#cancelCatalogRestore').onclick=()=>document.querySelector('#restoreCatalogDialog').close();
 document.querySelector('#confirmCatalogRestore').onclick=submitCatalogRestore;
 renderAll()});
-</script><script src="routine-model.js?v=20261229-sidemerge1"></script><script src="workout-session.js?v=20261229-sessionsep1"></script><script src="routine-workout-ui.js?v=20261229-sidebadge1"></script><script src="routine-builder.js?v=20261230-vvip1"></script><script type="module" src="cloud-sync-fedb-v1.js?v=20261230-pubupdate1"></script><script id="cfitlog-startup-watchdog">(function(){
+</script><script src="routine-model.js?v=20261229-sidemerge1"></script><script src="workout-session.js?v=20261229-sessionsep1"></script><script src="routine-workout-ui.js?v=20261229-sidebadge1"></script><script src="routine-builder.js?v=20261230-vvip1"></script><script src="sharing-model.js?v=20261230-share1"></script><script type="module" src="cloud-sync-fedb-v1.js?v=20261230-share1"></script><script id="cfitlog-startup-watchdog">(function(){
 const status=document.getElementById('cloudStatus'),button=document.getElementById('googleLogin');
 if(!status||!button)return;
 setTimeout(()=>{if(window.CloudTraining)return;

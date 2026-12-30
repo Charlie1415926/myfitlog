@@ -77,7 +77,7 @@
   catch(err){if(run===epoch)showError(err);}
   finally{if(run===epoch){busy=false;render(true);}}
  }
- async function start(plan,onExit){
+ async function start(plan,onExit,extra={}){
   if(busy)return;
   const cur=get();
   if(cur?.status==='active'&&cur.plan?.id===plan.id){open(onExit);return;}
@@ -87,7 +87,7 @@
     if(!confirm(t('已有進行中的訓練「'+cur.plan.title+'」，結束它並開始「'+plan.title+'」？已完成組別保留。','A workout "'+cur.plan.title+'" is in progress. End it and start "'+plan.title+'"? Completed sets are kept.')))return;
     await cloud().mutateWorkoutSession({type:'finish',sessionId:cur.id,expectedCount:cur.results.length});if(run!==epoch)return;
    }
-   await cloud().mutateWorkoutSession({type:'start',sessionId:newId(),planId:plan.id,revision:plan.revision});if(run!==epoch)return;busy=false;error='';open(onExit);}
+   await cloud().mutateWorkoutSession({type:'start',sessionId:newId(),planId:plan.id,revision:plan.revision,...extra});if(run!==epoch)return;busy=false;error='';open(onExit);}
   finally{if(run===epoch)busy=false;}
  }
  root.addEventListener('input',ev=>{

@@ -72,10 +72,10 @@
     const cards=(list.length?'<div class="rt-plans">'+list.map(p=>{
         const s=M.summary(p,db),names=p.items.slice(0,4).map(x=>db.has(x.exerciseId)?name(db.get(x.exerciseId)):x.nameSnapshot),disabled=busy?' disabled':'';
         const open=expandedPlans.has(p.id);
-        return '<article class="rt-card rt-plan'+(open?' rt-plan-open':'')+'"><div class="rt-plan-head"><div><h3 data-cfit-user-text>'+escHtml(p.title)+'</h3><small class="muted">'+s.exercises+' '+t('動作','exercises')+' · '+s.sets+' '+t('組','sets')+'</small></div>'+'<div class="rt-plan-head-btns">'+button('toggle-plan',open?t('收合 ▴','Collapse ▴'):t('展開 ▾','Expand ▾'),'subtle','data-plan="'+p.id+'" aria-expanded="'+open+'"')+'<details class="rt-plan-menu"><summary aria-label="'+t('更多操作','More actions')+'" title="'+t('更多操作','More actions')+'">⋯</summary><div class="rt-plan-menu-list">'+button('edit',t('編輯','Edit'),'','data-plan="'+p.id+'"'+disabled)+button('duplicate',t('複製','Duplicate'),'','data-plan="'+p.id+'" '+(busy||list.length>=quota?'disabled':''))+button('delete',t('刪除','Delete'),'remove','data-plan="'+p.id+'"'+disabled)+'</div></details></div></div>'+(open?planDetail(p,db):planThumbs(p,db)+'<div class="rt-plan-preview" data-cfit-user-text>'+escHtml(names.join(' · ')+(p.items.length>4?' …':''))+'</div>')+
+        return '<article class="rt-card rt-plan'+(open?' rt-plan-open':'')+'"><div class="rt-plan-head"><div><h3 data-cfit-user-text>'+escHtml(p.title)+'</h3><small class="muted">'+s.exercises+' '+t('動作','exercises')+' · '+s.sets+' '+t('組','sets')+'</small></div>'+'<div class="rt-plan-head-btns">'+button('toggle-plan',open?t('收合 ▴','Collapse ▴'):t('展開 ▾','Expand ▾'),'subtle','data-plan="'+p.id+'" aria-expanded="'+open+'"')+'<details class="rt-plan-menu"><summary aria-label="'+t('更多操作','More actions')+'" title="'+t('更多操作','More actions')+'">⋯</summary><div class="rt-plan-menu-list">'+button('edit',t('編輯','Edit'),'','data-plan="'+p.id+'"'+disabled)+button('duplicate',t('複製','Duplicate'),'','data-plan="'+p.id+'" '+(busy||list.length>=quota?'disabled':''))+button('delete',t('刪除','Delete'),'remove','data-plan="'+p.id+'"'+disabled)+(window.CFitSharing?.enabled?button('share',t('共用','Share'),'','data-plan="'+p.id+'"'):'')+'</div></details></div></div>'+(open?planDetail(p,db):planThumbs(p,db)+'<div class="rt-plan-preview" data-cfit-user-text>'+escHtml(names.join(' · ')+(p.items.length>4?' …':''))+'</div>')+
           '<div class="rt-actions">'+button('start',session?.status==='active'&&session.plan?.id===p.id?t('▶ 繼續訓練','▶ Resume workout'):t('▶ 開始訓練','▶ Start workout'),'primary','data-plan="'+p.id+'" '+(busy||!cloud().workoutSessionReady||s.sets>300?'disabled':''))+'</div></article>';
       }).join('')+'</div>':'<div class="rt-empty">'+t('尚未建立課表。按「建立課表」開始挑選動作。','No routines yet. Create one to select exercises.')+'</div>');
-    updateMarkup(host,cards);
+    updateMarkup(host,cards+(window.CFitSharing?.sharingSectionHtml('routine')||''));
   }
   function setRow(item,s,i){
     const f=(field,label,step='1',max='999')=>'<input class="rt-input" type="text" inputmode="'+(step==='1'?'numeric':'decimal')+'" aria-label="'+escHtml(label)+'" data-rt-field="'+field+'" value="'+(s[field]??'')+'" placeholder="—">';
@@ -290,6 +290,7 @@
       showDraft(duplicate);return;
     }
     if(action==='delete'){void removePlan(plan);return;}
+    if(action==='share'&&plan){window.CFitSharing?.openShareDialog('routine',plan.id);return;}
     if(!draft)return;
     if(action==='save'){void save();return;}
     if(action==='back'){
@@ -301,6 +302,16 @@
     if(action==='more'){limit+=40;renderResults();return;}
     if(action==='add-exercise'){
       const x=byId().get(b.dataset.exercise);if(!x||draft.items.length>=80)return;
+      if(x._cfitShared&&window.CFitSharing?.enabled){
+        const run=epoch;busy=true;
+        window.CFitSharing.ensureOwnExercise(String(x.id)).then(newId=>{
+          if(run!==epoch)return;busy=false;
+          const own=byId().get(newId);if(!own||!draft)return;
+          draft.items.push({id:id(),exerciseId:String(own.id),nameSnapshot:name(own).slice(0,240),note:'',restSeconds:0,mode:'reps',sets:[freshSet()]});
+          structural();toast(t('已複製並加入 '+name(own),'Copied and added '+name(own)));
+        }).catch(err=>{if(run===epoch){busy=false;actionError(err);}});
+        return;
+      }
       const scroll=root.querySelector('[data-rt-results]')?.scrollTop||0;
       draft.items.push({id:id(),exerciseId:String(x.id),nameSnapshot:name(x).slice(0,240),note:'',restSeconds:0,mode:'reps',sets:[freshSet()]});
       structural();root.querySelector('[data-rt-results]').scrollTop=scroll;toast(t('已加入 '+name(x),'Added '+name(x)));return;

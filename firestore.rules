@@ -60,5 +60,28 @@ service cloud.firestore {
       allow write: if verifiedEmail('ADMIN_EMAIL')
                    || verifiedEmail('MEMBER_EMAIL');
     }
+// Per-item sharing (viewer-only): owner publishes sharedItems docs;
+    // members listed in memberEmails can read, only a VVIP owner can write.
+    // Replace ADMIN_EMAIL / MEMBER_EMAIL in the Console copy only.
+    match /sharedItems/{itemId} {
+      function isVvip() {
+        return verifiedEmail('ADMIN_EMAIL') || verifiedEmail('MEMBER_EMAIL');
+      }
+      function isShareOwner() {
+        return request.auth != null && resource.data.ownerUid == request.auth.uid;
+      }
+      function isShareMember() {
+        return request.auth != null
+          && request.auth.token.email_verified == true
+          && request.auth.token.email in resource.data.memberEmails;
+      }
+      allow read: if isShareOwner() || isShareMember();
+      allow create: if isVvip()
+        && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.ownerEmail == request.auth.token.email;
+      allow update, delete: if isShareOwner() && isVvip()
+        && (request.method == 'delete'
+            || request.resource.data.ownerUid == resource.data.ownerUid);
+    }
   }
 }

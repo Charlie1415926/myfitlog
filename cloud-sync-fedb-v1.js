@@ -100,8 +100,9 @@ function effectivePersonalCatalog(){
  // Member: owner-published shared copies underneath, her own full
  // definitions/edits on top, her hidden markers remove either layer.
  const out=new Map();
+ const coveredByLibrary=new Set(acceptedLibraryExerciseIds());
  for(const [id,e] of memberShared)
-  if(sharedVisible(id,e)&&validDefinition(e)&&rows.get(id)?._cfitHidden!==true)out.set(id,e);
+  if(!coveredByLibrary.has(id)&&sharedVisible(id,e)&&validDefinition(e)&&rows.get(id)?._cfitHidden!==true)out.set(id,e);
  for(const [id,e] of rows){
   if(e?._cfitHidden===true)out.delete(id);
   else if(validDefinition(e))out.set(id,e);
@@ -152,7 +153,7 @@ function readLocal(){
 }
 function storeLocal(data){localStorage.setItem(localKey(),JSON.stringify(data));localData=data;}
 function localCatalog(){return personalCatalog(new Map(Object.entries(localData?.definitions||{})));}
-function ownCatalog(){if(canManagePublic())return new Map([...shared].filter(([id])=>String(id).startsWith('pub-')));const own=!user?localCatalog():isAdmin?ownerCatalog():effectivePersonalCatalog();const out=new Map(shared);for(const [id,e] of own)out.set(id,mergedWithBase(id,e));return out;}
+function ownCatalog(){if(canManagePublic())return new Map([...shared].filter(([id])=>String(id).startsWith('pub-')));const own=!user?localCatalog():isAdmin?ownerCatalog():effectivePersonalCatalog();const out=new Map(shared);for(const [id,e] of own)out.set(id,mergedWithBase(id,e));for(const [id,e] of acceptedSharedExerciseMap())out.set(id,e);return out;}
 // Referenced IDs without a definition (records/lists/routines/workout)
 // resolve to a placeholder so history and plans never break; the
 // placeholder is display-only and never written back as a definition.
@@ -184,7 +185,7 @@ function withReferencedPlaceholders(base){
 function currentCatalog(){return withReferencedPlaceholders(ownCatalog());}
 function customIds(catalog=currentCatalog()){
  return [...catalog].filter(([id,e])=>{
-  if(e?._cfitMissingDefinition)return false;
+  if(e?._cfitMissingDefinition||e?._cfitShared)return false;
   // Marked shared copies appear in her 新增動作 folder (no quota cost).
   if(memberShared.has(id))return memberShared.get(id)?._cfitPersonalCopy===true||e?._cfitPersonalCopy===true;
   if(String(id).startsWith('pub-'))return false;
@@ -465,7 +466,7 @@ async function mutateRoutines(operation){
  });
  if(!active())throw Error('帳號已變更');
  applyRoutineState(decodeRoutines(next));
- window.StrengthApp?.refreshRoutines?.();
+ window.StrengthApp?.refreshRoutines?.();if(typeof scheduleShareSync==='function')scheduleShareSync();
 }
 
 const validListId=id=>typeof id==='string'&&/^[A-Za-z0-9_-]{1,100}$/.test(id);
@@ -514,7 +515,14 @@ async function mutateWorkoutSession(operation){
   const committed=await sdk.runTransaction(sdk.db,async tx=>{
    if(!active())throw Error('帳號已變更');
    const snap=await tx.get(sessionRef);
-   const plan=operation.type==='start'?workoutPlan((await tx.get(sdk.doc(sdk.db,'users',uid,'settings',routineDocId))).data(),operation):null;
+   let plan=null;
+   if(operation.type==='start'&&operation.sharedItemId){
+    const item=acceptedSharedItems().find(x=>x.id===operation.sharedItemId&&x.type==='routine');
+    if(!item||item.payload?.plan?.revision!==operation.revision)throw Error('共用課表已變更，請重新開啟');
+    plan=copy(item.payload.plan);
+   }else if(operation.type==='start'){
+    plan=workoutPlan((await tx.get(sdk.doc(sdk.db,'users',uid,'settings',routineDocId))).data(),operation);
+   }
    if(!active())throw Error('帳號已變更');
    const result=prepare(snap.data(),plan);
    let history=null;
@@ -614,7 +622,7 @@ async function mutateLists(operation){
   tx.set(ref,value);return {lists,folderOrder:order};
  });
  if(g!==generation||user?.uid!==uid)throw Error('帳號已變更');
- exerciseLists=next.lists;folderOrder=next.folderOrder;window.StrengthApp?.refreshLists?.();
+ exerciseLists=next.lists;folderOrder=next.folderOrder;window.StrengthApp?.refreshLists?.();if(typeof scheduleShareSync==='function')scheduleShareSync();
 }
 
 function normalizeGallery(data){
@@ -638,6 +646,7 @@ function thumbnailListener(){
    if(d.id===listDocId)return normalizeListState(d.data());
    if(d.id===routineDocId)return decodeRoutines(d.data());
    if(d.id===workoutSessionDocId)return decodeWorkout(d.data());
+   if(d.id===shareDocId){const v=d.data()||{};return {accepted:Array.isArray(v.accepted)?v.accepted.filter(x=>typeof x==='string'):[],declined:Array.isArray(v.declined)?v.declined.filter(x=>typeof x==='string'):[]};}
    if(d.id==='private-catalog-v2'||d.id==='migration'||d.id===separationMarker)return d.data();
    return null;
   });
@@ -651,7 +660,7 @@ function thumbnailListener(){
    const incomingListState=entries.get(listDocId)||{lists:[],folderOrder:[]},incomingLists=incomingListState.lists,incomingOrder=incomingListState.folderOrder;
    const galleriesChanged=!thumbnailReady||incoming.size!==thumbnailOverrides.size||[...incoming].some(([id,v])=>!same(v,thumbnailOverrides.get(id)));
    const listsChanged=!thumbnailReady||!same(exerciseLists,incomingLists)||!same(folderOrder,incomingOrder);
-   thumbnailOverrides=incoming;exerciseLists=incomingLists;folderOrder=incomingOrder;
+   thumbnailOverrides=incoming;exerciseLists=incomingLists;folderOrder=incomingOrder;shareState=entries.get(shareDocId)||{accepted:[],declined:[]};
    thumbnailReady=true;thumbnailError='';
    applyRoutineState(entries.get(routineDocId));
    applyWorkoutState(entries.get(workoutSessionDocId));
@@ -2218,7 +2227,7 @@ async function loadSession(u,{adminMode='daily'}={}){
  adminManage=adminMode==='manage'&&isAdmin;adminDaily=isAdmin&&!adminManage;
  catalogReady=true;publicLoaded=true;personalLoaded=false;recordsLoaded=false;guestCatalogError=false;
  shared=new Map();personal=new Map();records=new Map();recovery=new Map();
- retainedPublicIds.clear();publicUpdateResult=null;publicUpdateError='';publicCatalogTotal=null;publicCatalogCheckedAt=null;
+ retainedPublicIds.clear();sharedIn=[];sharedOut=[];shareState={accepted:[],declined:[]};sharingLoaded=false;sharingError='';publicUpdateResult=null;publicUpdateError='';publicCatalogTotal=null;publicCatalogCheckedAt=null;
  pendingShared.clear();pendingPersonal.clear();pendingRecords.clear();recordBaselines.clear();writing=false;lastError=null;
  roleUI();refresh();busy(true,'正在載入資料與確認帳號…');
  const g=generation;
@@ -2233,6 +2242,7 @@ async function loadSession(u,{adminMode='daily'}={}){
   else{await migrateRecords(u,g);if(g!==generation)return;
   personalListener();recordListener();loadPublicCatalog(g);
   if(!isAdmin)memberSharedListener();
+  void loadSharing(g);
   status(isAdmin?'個人動作庫正在載入…':'個人與共享動作庫正在載入…');}
   roleUI();refresh(true);
  }catch(e){if(g===generation)status('雲端載入失敗：'+errorText(e)+'。既有資料不會被清除。');}
@@ -2382,7 +2392,7 @@ async function flush(){
     }
    }
   }
-  refresh();status(canManagePublic()?'Firestore 已確認：公用動作與私人資料已儲存':'Firestore 已確認：私人動作與紀錄已儲存');
+  refresh();if(typeof scheduleShareSync==='function')scheduleShareSync();status(canManagePublic()?'Firestore 已確認：公用動作與私人資料已儲存':'Firestore 已確認：私人動作與紀錄已儲存');
   return !(pendingShared.size||pendingPersonal.size||pendingRecords.size);
  }catch(e){
   if(active()){
@@ -2428,7 +2438,7 @@ async function writePersonalMutations(changes){
   if(g!==generation||user?.uid!==uid)throw Error('帳號已變更，請重新登入確認結果');
  }
  for(const [id,val] of operations){if(val===null)personal.delete(id);else personal.set(id,privateDefinition(val));}
- refresh();
+ refresh();if(typeof scheduleShareSync==='function')scheduleShareSync();
  status(`Firestore 已確認更新 ${operations.length} 個私人動作，訓練紀錄未修改`);
  return {ok:true,updated:operations.length};
 }
@@ -3109,8 +3119,314 @@ async function changePersonalDefinition(before,edited=null){
   if(personal.get(id)===expected){if(value===null)personal.delete(id);else personal.set(id,value);}
  }
  if(!edited&&st.gallery.hiddenSystem.length)await clearHiddenSystem(id,g,uid);
- refresh();
+ refresh();typeof scheduleShareSync==="function"&&scheduleShareSync();
 }
+
+// ===== Per-item sharing (viewer-only, VVIP mutual for now) =====
+const SM=()=>window.CFitSharingModel;
+const shareDocId='sharing-state-v1';
+let sharedIn=[],sharedOut=[],shareState={accepted:[],declined:[]},sharingLoaded=false,sharingError='',shareSyncTimer=null;
+const shareT=(zh,en)=>document.documentElement.lang==='en'?en:zh;
+const escShare=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const sharingEnabled=()=>Boolean(user&&!canManagePublic()&&SM());
+const acceptedSharedItems=()=>sharedIn.filter(x=>shareState.accepted.includes(x.id));
+const pendingSharedItems=()=>sharedIn.filter(x=>!shareState.accepted.includes(x.id)&&!shareState.declined.includes(x.id));
+function acceptedSharedExerciseMap(){
+ const out=new Map();
+ if(!sharingEnabled())return out;
+ for(const item of acceptedSharedItems())for(const e of item.exercises||[])
+  out.set(String(e.id),{...copy(e),id:String(e.id),_cfitShared:true,_cfitSharedFrom:item.ownerName||item.ownerEmail,_cfitSharedItemId:item.id});
+ return out;
+}
+const acceptedLibraryExerciseIds=()=>acceptedSharedItems().filter(x=>x.type==='library').flatMap(x=>(x.exercises||[]).map(e=>String(e.id)));
+const sharedOutFor=(type,sourceKey)=>sharedOut.find(x=>x.type===type&&String(x.sourceKey)===String(sourceKey))||null;
+async function loadSharing(g){
+ if(!user||canManagePublic()||!sdk)return;
+ const uid=user.uid,email=String(user.email||'').trim().toLowerCase();
+ try{
+  const [inSnap,outSnap]=await Promise.all([
+   sdk.getDocs(sdk.query(sdk.collection(sdk.db,'sharedItems'),sdk.where('memberEmails','array-contains',email))),
+   sdk.getDocs(sdk.query(sdk.collection(sdk.db,'sharedItems'),sdk.where('ownerUid','==',uid))),
+  ]);
+  if(g!==generation||user?.uid!==uid)return;
+  sharedIn=inSnap.docs.map(d=>({id:d.id,...d.data()}));
+  sharedOut=outSnap.docs.map(d=>({id:d.id,...d.data()}));
+  sharingLoaded=true;sharingError='';
+ }catch(e){
+  if(g!==generation||user?.uid!==uid)return;
+  // Rules not published yet: sharing stays empty, nothing else breaks.
+  sharedIn=[];sharedOut=[];sharingLoaded=true;sharingError=e?.code||'sharing-unavailable';
+ }
+ refresh();window.StrengthApp?.refreshLists?.();window.StrengthApp?.refreshRoutines?.();
+}
+async function saveShareState(next){
+ const uid=user?.uid,g=generation,ref=sdk.doc(sdk.db,'users',uid,'settings',shareDocId);
+ await privateSettingTransaction(ref,shareDocId,async tx=>{
+  if(g!==generation||user?.uid!==uid)throw Error('帳號已變更');
+  await tx.get(ref);tx.set(ref,next);return next;
+ });
+ if(g!==generation||user?.uid!==uid)throw Error('帳號已變更');
+ shareState=next;
+ refresh();window.StrengthApp?.refreshLists?.();window.StrengthApp?.refreshRoutines?.();
+}
+function sharePayloadFor(type,sourceKey){
+ const catalog=currentCatalog();
+ if(type==='library'){
+  const ids=customIds()||[];
+  return {title:shareT('新增動作','Created exercises'),icon:'brand',
+   payload:{exerciseIds:ids},exercises:SM().bundledExercises(ids,catalog)};
+ }
+ if(type==='list'){
+  const folder=exerciseLists.find(x=>x.id===sourceKey);
+  if(!folder)return null;
+  return {title:folder.name,icon:folder.icon,
+   payload:{exerciseIds:[...folder.exerciseIds]},exercises:SM().bundledExercises(folder.exerciseIds,catalog)};
+ }
+ const plan=routinePlans.find(x=>x.id===sourceKey);
+ if(!plan)return null;
+ return {title:plan.title,icon:'brand',payload:{plan:copy(plan)},
+  exercises:SM().bundledExercises(plan.items.map(x=>x.exerciseId),catalog)};
+}
+async function emailDigestHex(email){
+ const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('cfitlog-vip-v1:'+email));
+ return Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('');
+}
+async function shareWith(type,sourceKey,rawEmail){
+ if(!sharingEnabled())throw Error(shareT('請先登入','Sign in first'));
+ const v=SM().validateShareEmail(rawEmail,user.email);
+ if(!v.ok)throw Error(v.error==='self'?shareT('不能分享給自己','You cannot share with yourself'):shareT('Email 格式不正確','Invalid email format'));
+ const isVvipRecipient=v.email===adminEmail||vvipIdentityDigests.has(await emailDigestHex(v.email));
+ if(!isVvipRecipient)throw Error(shareT('目前僅限 VVIP 互享','Sharing is currently limited to VVIP members'));
+ const built=sharePayloadFor(type,sourceKey);
+ if(!built)throw Error(shareT('要分享的內容已不存在','The item no longer exists'));
+ const existing=sharedOutFor(type,sourceKey);
+ const members=[...new Set([...(existing?.memberEmails||[]),v.email])];
+ if(members.length>SM().publisherCapFor(accountMode()))throw Error(shareT('已達分享人數上限','Recipient limit reached'));
+ const doc=SM().buildSharedDoc({type,sourceKey,...built,
+  owner:{uid:user.uid,email:user.email,name:user.displayName||user.email},
+  memberEmails:members,revision:(existing?.revision||0)+1,now:new Date().toISOString()});
+ const id=existing?.id||SM().sharedDocId(user.uid,type,sourceKey);
+ await sdk.setDoc(sdk.doc(sdk.db,'sharedItems',id),doc);
+ const row={id,...doc};
+ sharedOut=existing?sharedOut.map(x=>x.id===id?row:x):[...sharedOut,row];
+ window.StrengthApp?.refreshLists?.();window.StrengthApp?.refreshRoutines?.();
+ return row;
+}
+async function removeShareMember(itemId,email){
+ const item=sharedOut.find(x=>x.id===itemId);if(!item)return;
+ const members=item.memberEmails.filter(x=>x!==email);
+ if(!members.length)return cancelShare(itemId);
+ const doc={...item,memberEmails:members,revision:(item.revision||1)+1,updatedAt:new Date().toISOString()};
+ delete doc.id;
+ await sdk.setDoc(sdk.doc(sdk.db,'sharedItems',itemId),doc);
+ sharedOut=sharedOut.map(x=>x.id===itemId?{id:itemId,...doc}:x);
+ window.StrengthApp?.refreshLists?.();window.StrengthApp?.refreshRoutines?.();
+}
+async function cancelShare(itemId){
+ await sdk.deleteDoc(sdk.doc(sdk.db,'sharedItems',itemId));
+ sharedOut=sharedOut.filter(x=>x.id!==itemId);
+ window.StrengthApp?.refreshLists?.();window.StrengthApp?.refreshRoutines?.();
+}
+// Owner edits sync to shared docs (live). No shared items -> zero writes.
+function scheduleShareSync(){
+ if(!sharingEnabled()||!sharedOut.length)return;
+ clearTimeout(shareSyncTimer);
+ shareSyncTimer=setTimeout(()=>{void syncSharedOut().catch(()=>{});},600);
+}
+async function syncSharedOut(){
+ if(!sharingEnabled())return;
+ for(const item of [...sharedOut]){
+  const built=sharePayloadFor(item.type,item.sourceKey);
+  if(!built){await cancelShare(item.id);continue;}
+  const doc=SM().buildSharedDoc({type:item.type,sourceKey:item.sourceKey,...built,
+   owner:{uid:user.uid,email:user.email,name:user.displayName||user.email},
+   memberEmails:item.memberEmails,revision:(item.revision||1)+1,updatedAt:new Date().toISOString()});
+  const strip=x=>JSON.stringify([x.title,x.icon,x.payload,x.exercises,x.memberEmails]);
+  if(strip(doc)===strip(item))continue;
+  await sdk.setDoc(sdk.doc(sdk.db,'sharedItems',item.id),doc);
+  sharedOut=sharedOut.map(x=>x.id===item.id?{id:item.id,...doc}:x);
+ }
+}
+async function acceptShare(itemId){
+ const item=sharedIn.find(x=>x.id===itemId);if(!item)return;
+ const check=SM().acceptCheck(item,acceptedSharedItems(),accountMode());
+ if(!check.ok){
+  const bad=check.checks.find(c=>c.shortfall>0);
+  throw Error(shareT('共用名額不足：需要 '+bad.need+'、剩餘 '+Math.max(0,bad.remaining)+'、還差 '+bad.shortfall+'，只能預覽',
+   'Shared allowance exceeded: need '+bad.need+', remaining '+Math.max(0,bad.remaining)+', short '+bad.shortfall+'. Preview only.'));
+ }
+ await saveShareState({accepted:[...new Set([...shareState.accepted,itemId])],
+  declined:shareState.declined.filter(x=>x!==itemId)});
+}
+async function declineShare(itemId){
+ await saveShareState({accepted:shareState.accepted.filter(x=>x!==itemId),
+  declined:[...new Set([...shareState.declined,itemId])]});
+}
+async function leaveShare(itemId){
+ await saveShareState({accepted:shareState.accepted.filter(x=>x!==itemId),declined:shareState.declined});
+}
+function copyContext(){
+ const catalog=currentCatalog();
+ return {ownIds:new Set([...catalog].filter(([id,e])=>!e._cfitShared&&!e._cfitMissingDefinition).map(([id])=>id)),
+  ownNames:new Set([...catalog.values()].map(e=>String(e.name||'').trim().toLowerCase())),
+  counts:{exercises:quotaCount()||0,lists:exerciseLists.length,routines:routinePlans.length},
+  limits:{exercises:exerciseLimit(),lists:listLimit(),routines:routineLimit()},
+  newId:p=>p+'-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,10),
+  suffix:n=>shareT(n===1?'（副本）':'（副本'+n+'）',n===1?' (copy)':' (copy '+n+')')};
+}
+function quotaError(checks){
+ const bad=checks.find(c=>c.shortfall>0);
+ const label={exercises:shareT('自建動作','created exercises'),lists:shareT('自建清單','lists'),routines:shareT('自建課表','routines')}[bad.kind];
+ return Error(shareT(label+'配額不足：需要 '+bad.need+'、剩餘 '+Math.max(0,bad.remaining)+'、還差 '+bad.shortfall,
+  'Not enough '+label+' quota: need '+bad.need+', remaining '+Math.max(0,bad.remaining)+', short '+bad.shortfall));
+}
+async function copySharedItem(itemId,onlyExerciseId=null){
+ const item=acceptedSharedItems().find(x=>x.id===itemId);
+ if(!item)throw Error(shareT('共用內容已不存在','Shared item unavailable'));
+ const plan=SM().copyPlan(item,copyContext(),onlyExerciseId);
+ if(!plan.ok)throw quotaError(plan.checks);
+ if(plan.toCopy.length)await writePersonalMutations(plan.toCopy.map(x=>[x.newId,x.definition]));
+ if(onlyExerciseId)return plan.idMap[String(onlyExerciseId)];
+ if(item.type==='routine'){
+  const src=item.payload.plan;
+  const newPlan={...copy(src),id:'rt-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,10),
+   title:SM().uniqueName(src.title,new Set(routinePlans.map(x=>x.title.trim().toLowerCase())),copyContext().suffix),
+   items:src.items.map(x=>{const copied=plan.toCopy.find(y=>y.fromId===String(x.exerciseId));return {...x,exerciseId:plan.idMap[String(x.exerciseId)]||x.exerciseId,nameSnapshot:copied?copied.definition.name.slice(0,240):x.nameSnapshot};})};
+  await mutateRoutines({type:'save',id:newPlan.id,expectedRevision:null,revision:'rev-'+Date.now().toString(36),plan:newPlan});
+ }else{
+  const id='list-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,10);
+  const name=SM().uniqueName(item.title,new Set(exerciseLists.map(x=>x.name.trim().toLowerCase())),copyContext().suffix);
+  await mutateLists({type:'create',id,name,icon:item.icon||'brand'});
+  const ids=(item.payload.exerciseIds||[]).map(x=>plan.idMap[String(x)]||String(x));
+  if(ids.length)await mutateLists({type:'add',id,exerciseIds:ids});
+ }
+ scheduleShareSync();
+ return plan;
+}
+// Adding a shared exercise to own list/routine copies it into own quota.
+async function ensureOwnExercise(id){
+ const row=currentCatalog().get(String(id));
+ if(!row?._cfitShared)return String(id);
+ return copySharedItem(row._cfitSharedItemId,String(id));
+}
+function shareSubtitle(item){
+ return shareT((item.ownerName||item.ownerEmail)+' 分享・檢視者','Shared by '+(item.ownerName||item.ownerEmail)+' · Viewer');
+}
+function sharedCardHtml(item,kind){
+ const accepted=shareState.accepted.includes(item.id);
+ const count=item.type==='routine'?(item.payload?.plan?.items?.length||0):(item.payload?.exerciseIds?.length||0);
+ const unit=item.type==='routine'?shareT(count+' 個動作',count+' exercises'):shareT(count+' 個動作',count+' exercises');
+ const menu=accepted?'<details class="rt-plan-menu cfit-share-menu"><summary aria-label="'+shareT('更多操作','More actions')+'">⋯</summary><div class="rt-plan-menu-list">'
+  +'<button type="button" class="rt-btn" data-share-action="copy" data-share-id="'+escShare(item.id)+'">'+shareT('複製成我的','Copy to mine')+'</button>'
+  +'<button type="button" class="rt-btn remove" data-share-action="leave" data-share-id="'+escShare(item.id)+'">'+shareT('退出共用','Leave share')+'</button></div></details>':'';
+ const invite=accepted?'':'<div class="rt-actions"><button type="button" class="btn small" data-share-action="preview" data-share-id="'+escShare(item.id)+'">'+shareT('預覽','Preview')+'</button>'
+  +'<button type="button" class="btn primary small" data-share-action="accept" data-share-id="'+escShare(item.id)+'">'+shareT('接受','Accept')+'</button>'
+  +'<button type="button" class="btn small" data-share-action="decline" data-share-id="'+escShare(item.id)+'">'+shareT('拒絕','Decline')+'</button></div>';
+ const start=accepted&&item.type==='routine'?'<div class="rt-actions"><button type="button" class="btn primary small" data-share-action="start" data-share-id="'+escShare(item.id)+'">▶ '+shareT('開始訓練','Start workout')+'</button></div>':'';
+ if(kind==='list'){
+  return '<article class="cfit-folder-card" data-shared-card="'+escShare(item.id)+'"><button type="button" class="cfit-folder-open" data-share-action="open" data-share-id="'+escShare(item.id)+'">'
+   +'<strong data-cfit-user-text>'+escShare(item.title)+'</strong><span class="muted">'+unit+'</span>'
+   +'<span class="muted">'+escShare(shareSubtitle(item))+(accepted?'':'・'+shareT('邀請','Invite'))+'</span></button>'+menu+invite+'</article>';
+ }
+ return '<article class="rt-card rt-plan" data-shared-card="'+escShare(item.id)+'"><div class="rt-plan-head"><div><h3 data-cfit-user-text>'+escShare(item.title)+'</h3>'
+  +'<small class="muted">'+unit+' · '+escShare(shareSubtitle(item))+(accepted?'':'・'+shareT('邀請','Invite'))+'</small></div>'+menu+'</div>'
+  +'<div class="rt-actions"><button type="button" class="btn small" data-share-action="open" data-share-id="'+escShare(item.id)+'">'+shareT('查看','View')+'</button></div>'+invite+start+'</article>';
+}
+function sharingSectionHtml(kind){
+ if(!sharingEnabled())return '';
+ const items=sharedIn.filter(x=>kind==='list'?x.type!=='routine':x.type==='routine')
+  .filter(x=>!shareState.declined.includes(x.id));
+ if(!items.length)return '';
+ const cards=items.map(x=>sharedCardHtml(x,kind)).join('');
+ return '<div class="cfit-list-head" style="margin-top:18px"><h2>'+shareT('與我共享','Shared with me')+'</h2></div>'
+  +(kind==='list'?'<div class="cfit-folder-grid">'+cards+'</div>':'<div class="rt-plans">'+cards+'</div>');
+}
+function shareDialog(){
+ let dlg=document.getElementById('cfitShareDialog');
+ if(!dlg){dlg=document.createElement('dialog');dlg.id='cfitShareDialog';dlg.className='cfit-list-dialog';document.body.appendChild(dlg);}
+ return dlg;
+}
+function openShareDialog(type,sourceKey){
+ if(!sharingEnabled())return;
+ const dlg=shareDialog(),existing=sharedOutFor(type,sourceKey);
+ const members=(existing?.memberEmails||[]).map(email=>'<div class="cfit-list-head"><span>'+escShare(email)+'・'+shareT('檢視者','Viewer')+'</span>'
+  +'<button type="button" class="btn small danger" data-share-remove="'+escShare(email)+'">'+shareT('移除','Remove')+'</button></div>').join('');
+ dlg.innerHTML='<h3>'+shareT('共用','Share')+'</h3>'
+  +'<p class="muted">'+shareT('對方是檢視者：可查看、使用、複製成自己的，不能修改你的原份。目前僅限 VVIP 互享。','Viewer only: they can view, use and copy, but cannot modify your original. VVIP only for now.')+'</p>'
+  +members
+  +'<label class="label">'+shareT('對方 Email','Recipient email')+'<input class="input" id="cfitShareEmail" type="email" placeholder="name@example.com"></label>'
+  +'<p class="rt-warning" data-share-error hidden></p>'
+  +'<div class="rt-actions" style="justify-content:flex-end">'
+  +(existing?'<button type="button" class="btn small danger" data-share-cancel>'+shareT('取消共用','Stop sharing')+'</button>':'')
+  +'<button type="button" class="btn small" data-share-close>'+shareT('關閉','Close')+'</button>'
+  +'<button type="button" class="btn primary small" data-share-send>'+shareT('分享','Share')+'</button></div>';
+ const err=dlg.querySelector('[data-share-error]');
+ const fail=e=>{err.hidden=false;err.textContent=e.message||String(e);};
+ dlg.querySelector('[data-share-close]').onclick=()=>dlg.close();
+ dlg.querySelector('[data-share-send]').onclick=async()=>{
+  try{await shareWith(type,sourceKey,dlg.querySelector('#cfitShareEmail').value);dlg.close();
+   window.StrengthApp?.notifySyncError?.(shareT('已分享，對方接受後出現在「與我共享」','Shared. It appears under "Shared with me" after they accept.'));
+  }catch(e){fail(e);}
+ };
+ dlg.querySelectorAll('[data-share-remove]').forEach(b=>b.onclick=async()=>{
+  try{await removeShareMember(existing.id,b.dataset.shareRemove);openShareDialog(type,sourceKey);}catch(e){fail(e);}
+ });
+ const cancel=dlg.querySelector('[data-share-cancel]');
+ if(cancel)cancel.onclick=async()=>{try{await cancelShare(existing.id);dlg.close();}catch(e){fail(e);}};
+ if(!dlg.open)dlg.showModal();
+}
+function openSharedDetail(itemId){
+ const item=sharedIn.find(x=>x.id===itemId);if(!item)return;
+ const accepted=shareState.accepted.includes(itemId);
+ const dlg=shareDialog();
+ const byId=new Map((item.exercises||[]).map(e=>[String(e.id),e]));
+ const ids=SM().itemExerciseIds(item);
+ const rows=ids.map(id=>{
+  const e=byId.get(id)||currentCatalog().get(id);
+  const name=e?(document.documentElement.lang==='en'?(e.nameEn||e.name):e.name):id;
+  return '<div class="cfit-list-head"><span data-cfit-user-text>'+escShare(name)+'</span>'
+   +(accepted&&byId.has(id)?'<button type="button" class="btn small" data-share-copy-ex="'+escShare(id)+'">'+shareT('複製到我的新增動作','Copy to my exercises')+'</button>':'')
+   +'</div>';
+ }).join('');
+ dlg.innerHTML='<h3 data-cfit-user-text>'+escShare(item.title)+'</h3>'
+  +'<p class="muted">'+escShare(shareSubtitle(item))+'</p>'+rows
+  +'<p class="rt-warning" data-share-error hidden></p>'
+  +'<div class="rt-actions" style="justify-content:flex-end">'
+  +(accepted?'<button type="button" class="btn small" data-share-copy-all>'+shareT('複製成我的','Copy to mine')+'</button>'
+    :'<button type="button" class="btn primary small" data-share-accept>'+shareT('接受','Accept')+'</button>')
+  +'<button type="button" class="btn small" data-share-close>'+shareT('關閉','Close')+'</button></div>';
+ const err=dlg.querySelector('[data-share-error]');
+ const fail=e=>{err.hidden=false;err.textContent=e.message||String(e);};
+ dlg.querySelector('[data-share-close]').onclick=()=>dlg.close();
+ dlg.querySelectorAll('[data-share-copy-ex]').forEach(b=>b.onclick=async()=>{
+  try{await copySharedItem(itemId,b.dataset.shareCopyEx);
+   window.StrengthApp?.notifySyncError?.(shareT('已複製到我的新增動作','Copied to your exercises'));}catch(e){fail(e);}
+ });
+ const copyAll=dlg.querySelector('[data-share-copy-all]');
+ if(copyAll)copyAll.onclick=async()=>{try{await copySharedItem(itemId);dlg.close();
+  window.StrengthApp?.notifySyncError?.(shareT('已複製成我的','Copied to yours'));}catch(e){fail(e);}};
+ const accept=dlg.querySelector('[data-share-accept]');
+ if(accept)accept.onclick=async()=>{try{await acceptShare(itemId);dlg.close();}catch(e){fail(e);}};
+ if(!dlg.open)dlg.showModal();
+}
+if(typeof document!=='undefined'&&document.addEventListener)document.addEventListener('click',async ev=>{
+ const b=ev.target.closest('[data-share-action]');if(!b)return;
+ const action=b.dataset.shareAction,id=b.dataset.shareId;
+ try{
+  if(action==='open'||action==='preview')openSharedDetail(id);
+  else if(action==='accept')await acceptShare(id);
+  else if(action==='decline')await declineShare(id);
+  else if(action==='leave'){if(confirm(shareT('退出這個共用？已複製的副本不受影響。','Leave this share? Your copies are kept.')))await leaveShare(id);}
+  else if(action==='copy'){await copySharedItem(id);window.StrengthApp?.notifySyncError?.(shareT('已複製成我的','Copied to yours'));}
+  else if(action==='start'){
+   const item=acceptedSharedItems().find(x=>x.id===id);
+   if(item)await window.CFitWorkoutUI?.start(copy(item.payload.plan),()=>window.StrengthApp?.refreshRoutines?.(),{sharedItemId:id});
+  }
+ }catch(e){window.StrengthApp?.notifySyncError?.(e.message||String(e));}
+});
+window.CFitSharing={openShareDialog,sharingSectionHtml,sharedOutFor,ensureOwnExercise,
+ get enabled(){return sharingEnabled();},get loaded(){return sharingLoaded;},get error(){return sharingError;}};
+
 
 window.CloudTraining={get publicCopy(){return copy(publicCopy);},get copyReady(){return copyReady;},savePublicCopy,editPublicExercise,getPublicCatalog:()=>canManagePublic()?[...shared].filter(([id])=>String(id).startsWith('pub-')).map(([id,e])=>({...copy(e),id})):[] ,changePersonalDefinition,personalDefaultKind,definitionState:((id)=>{const st=definitionState(id);return st?{definitionModified:st.definitionModified,mediaModified:st.mediaModified,videoPrivate:st.videoPrivate,modified:st.modified}:null;}),setAccountMode,quotaInfo,getCustomIds:()=>customIds()||[],repairPublicCatalog,migratePublicMuscleAudit,separateOwnerCatalog,publishMemberShared,get imageLimit(){return galleryLimit();},get ownerWorkspace(){return ownerWorkspace();},isPublicEdit:writesPublic,get mode(){return accountMode();},get isPreview(){return false;},get signedIn(){return !!authenticatedUser;},get canUse(){return !!user||localReady;},get isLocal(){return !user;},previewLegacyMigration,applyLegacyMigration,rollbackLegacyMigration,previewOverlayCleanup,applyOverlayCleanup,get adminDailyMode(){return !!user&&isAdmin&&adminDaily;},get storageMode(){return !user?'guest':isAdmin?(adminDaily?'admin-daily':'admin-manage'):overlayMode?'overlay-v3':'snapshot-v2';},getPerformanceStats:metrics,get thumbnailError(){return thumbnailError;},get thumbnailReady(){return (!!user||localReady)&&thumbnailReady;},getGallery:id=>!canManagePublic()&&(user||localReady)?copy(thumbnailOverrides.get(id)||emptyGallery()):emptyGallery(),getPublicGallery,getPublicText,mutatePublicGallery,publicGalleryLimit,mutateGallery,getLists:()=>user||localReady?copy(visibleLists()):[],mutateLists,getRoutines:()=>routinesReady()?copy(routinePlans):[],mutateRoutines,getWorkoutSession:()=>workoutSessionReady()?copy(workoutSession):null,mutateWorkoutSession,get workoutSessionReady(){return workoutSessionReady();},get workoutSessionError(){return workoutSessionError;},get routineLimit(){return routineLimit();},get listLimit(){return listLimit();},get routinesReady(){return routinesReady();},get routineError(){return routineError;},get listsReady(){return (!!user||localReady)&&thumbnailReady;},importBaseCatalog,onLocalSave,flushNow:flush,syncExerciseFromPublic,inspectPublicRestore,restorePersonalFromPublic,updatePublicCatalog,get publicCatalogInfo(){return {total:publicCatalogTotal,checkedAt:publicCatalogCheckedAt,busy:Boolean(publicUpdatePromise),retained:[...retainedPublicIds]};},
  get hasUser(){return !!user;},get isAdmin(){return canManagePublic();},get configured(){return configured;},get favoriteScope(){return canManagePublic()?'public-admin':user?.uid||(localReady?localScope():null);},
@@ -3160,9 +3476,9 @@ async function startCloud(loadModules=loadFirebaseModules){
  },12000);
  try{
   const [{initializeApp},{getAuth,GoogleAuthProvider,signInWithPopup,signOut,onAuthStateChanged},
-   {getFirestore,doc,collection,getDocs,getDocsFromServer,getDocFromServer,onSnapshot,writeBatch,setDoc,runTransaction,query,where,limit}]=await loadModules();
+   {getFirestore,doc,collection,getDocs,getDocsFromServer,getDocFromServer,onSnapshot,writeBatch,setDoc,deleteDoc,runTransaction,query,where,limit}]=await loadModules();
   const app=initializeApp(cfg),auth=getAuth(app),db=getFirestore(app);
-  sdk={db,auth,doc,collection,getDocs,getDocsFromServer,getDocFromServer,onSnapshot,writeBatch,setDoc,runTransaction,query,where,limit};
+  sdk={db,auth,doc,collection,getDocs,getDocsFromServer,getDocFromServer,onSnapshot,writeBatch,setDoc,deleteDoc,runTransaction,query,where,limit};
   authPhase='checking';
   if(!user)status(guestStatus());
   const normalLogin=()=>{if(login){login.disabled=false;login.textContent=startupT('使用 Google 登入','Sign in with Google');}};
