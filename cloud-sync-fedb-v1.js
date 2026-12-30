@@ -153,9 +153,16 @@ function ownCatalog(){const own=!user?localCatalog():isAdmin?ownerCatalog():effe
 // Referenced IDs without a definition (records/lists/routines/workout)
 // resolve to a placeholder so history and plans never break; the
 // placeholder is display-only and never written back as a definition.
+let fedbFallback=null,fedbFallbackLoading=false;
+function loadFedbFallback(){
+ if(fedbFallback||fedbFallbackLoading)return;fedbFallbackLoading=true;
+ fetch(new URL('assets/fedb-app-catalog.json',import.meta.url),{credentials:'omit'})
+  .then(r=>r.ok?r.json():[]).then(rows=>{fedbFallback=new Map((Array.isArray(rows)?rows:[]).map(e=>[e.id,e]));refresh();})
+  .catch(()=>{fedbFallback=new Map();});
+}
 function withReferencedPlaceholders(base){
  const refs=new Map();
- const add=(id,name)=>{if(validThumbnailId(id)&&!base.has(id)&&!refs.has(id))refs.set(id,typeof name==='string'&&name.trim()?name.trim():id);};
+ const add=(id,name)=>{if(!validThumbnailId(id)||base.has(id))return;const n=typeof name==='string'&&name.trim()?name.trim():'';if(!refs.has(id))refs.set(id,n||id);else if(refs.get(id)===id&&n)refs.set(id,n);};
  if(user){for(const [id,h] of merged(records,pendingRecords))if(h?.length)add(id);}
  else if(localReady){for(const [id,h] of Object.entries(localData?.records||{}))if(h?.length)add(id);}
  for(const folder of exerciseLists)for(const id of folder.exerciseIds||[])add(id);
@@ -165,7 +172,9 @@ function withReferencedPlaceholders(base){
  const out=new Map(base);
  for(const [id,name] of refs){
   if(hidden(id))continue;
-  out.set(id,{id,name,_cfitMissingDefinition:true,large:'',detail:'',primary:'',secondary:'',description:'',primaryMuscles:[],secondaryMuscles:[],equipments:[]});
+  const fb=String(id).startsWith('fedb-')?fedbFallback?.get(id):null;
+  if(String(id).startsWith('fedb-')&&!fedbFallback)loadFedbFallback();
+  out.set(id,fb?{...copy(fb),id,_cfitMissingDefinition:true}:{id,name,nameEn:String(id).startsWith('fedb-')?String(id).slice(5).replace(/_/g,' '):name,externalSource:String(id).startsWith('fedb-')?{provider:'Free Exercise DB',id:String(id).slice(5)}:undefined,_cfitMissingDefinition:true,large:'',detail:'',primary:'',secondary:'',description:'',primaryMuscles:[],secondaryMuscles:[],equipments:[]});
  }
  return out;
 }
