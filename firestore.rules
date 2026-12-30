@@ -88,6 +88,13 @@ service cloud.firestore {
         && (request.method == 'delete'
             || (request.resource.data.ownerUid == resource.data.ownerUid
                 && validShareDoc()));
+      // A member may remove only their own email (decline / leave), so the
+      // owner's member list updates automatically.
+      allow update: if isShareMember()
+        && request.resource.data.diff(resource.data).affectedKeys()
+             .hasOnly(['memberEmails', 'updatedAt'])
+        && request.resource.data.memberEmails
+             == resource.data.memberEmails.removeAll([request.auth.token.email]);
     }
   }
 }

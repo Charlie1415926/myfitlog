@@ -3309,11 +3309,24 @@ async function acceptShare(itemId){
  await saveShareState({accepted:[...new Set([...shareState.accepted,itemId])],
   declined:shareState.declined.filter(x=>x!==itemId)});
 }
+// Declining/leaving also removes the recipient from the owner's member list
+// (rules allow a member to remove only their own email).
+async function removeSelfFromShare(itemId){
+ const item=sharedIn.find(x=>x.id===itemId);
+ const email=String(user?.email||'').toLowerCase();
+ if(!item||!email||!sdk)return;
+ const members=(item.memberEmails||[]).filter(e=>String(e).toLowerCase()!==email);
+ await sdk.setDoc(sdk.doc(sdk.db,'sharedItems',itemId),
+  {memberEmails:members,updatedAt:new Date().toISOString()},{merge:true});
+ sharedIn=sharedIn.filter(x=>x.id!==itemId);
+}
 async function declineShare(itemId){
+ await removeSelfFromShare(itemId);
  await saveShareState({accepted:shareState.accepted.filter(x=>x!==itemId),
   declined:[...new Set([...shareState.declined,itemId])]});
 }
 async function leaveShare(itemId){
+ await removeSelfFromShare(itemId);
  await saveShareState({accepted:shareState.accepted.filter(x=>x!==itemId),declined:shareState.declined});
 }
 function copyContext(){
@@ -3370,7 +3383,7 @@ function sharedCardHtml(item,kind){
  const menu=accepted?'<details class="rt-plan-menu cfit-share-menu"><summary aria-label="'+shareT('更多操作','More actions')+'">⋯</summary><div class="rt-plan-menu-list">'
   +'<button type="button" class="rt-btn" data-share-action="copy" data-share-id="'+escShare(item.id)+'">'+shareT('複製成我的','Copy to mine')+'</button>'
   +'<button type="button" class="rt-btn remove" data-share-action="leave" data-share-id="'+escShare(item.id)+'">'+shareT('退出共用','Leave share')+'</button></div></details>':'';
- const invite=accepted?'':'<div class="rt-actions"><button type="button" class="btn small" data-share-action="preview" data-share-id="'+escShare(item.id)+'">'+shareT('預覽','Preview')+'</button>'
+ const invite=accepted?'':'<div class="rt-actions" style="flex-wrap:nowrap"><button type="button" class="btn small" data-share-action="preview" data-share-id="'+escShare(item.id)+'">'+shareT('預覽','Preview')+'</button>'
   +'<button type="button" class="btn primary small" data-share-action="accept" data-share-id="'+escShare(item.id)+'">'+shareT('接受','Accept')+'</button>'
   +'<button type="button" class="btn small" data-share-action="decline" data-share-id="'+escShare(item.id)+'">'+shareT('拒絕','Decline')+'</button></div>';
  const start=accepted&&item.type==='routine'?'<div class="rt-actions"><button type="button" class="btn primary small" data-share-action="start" data-share-id="'+escShare(item.id)+'">▶ '+shareT('開始訓練','Start workout')+'</button></div>':'';
