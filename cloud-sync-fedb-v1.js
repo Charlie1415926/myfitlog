@@ -3406,14 +3406,21 @@ function openSharedDetail(itemId){
  const dlg=shareDialog();
  const byId=new Map((item.exercises||[]).map(e=>[String(e.id),e]));
  const ids=SM().itemExerciseIds(item);
- const rows=ids.map(id=>{
+ const en=document.documentElement.lang==='en';
+ const rows='<div class="cfit-folder-exercises cfit-shared-exercises">'+ids.map(id=>{
   const e=byId.get(id)||currentCatalog().get(id);
-  const name=e?(document.documentElement.lang==='en'?(e.nameEn||e.name):e.name):id;
-  return '<div class="cfit-list-head"><span data-cfit-user-text>'+escShare(name)+'</span>'
-   +(accepted&&byId.has(id)?'<button type="button" class="btn small" data-share-copy-ex="'+escShare(id)+'">'+shareT('複製到我的新增動作','Copy to my exercises')+'</button>':'')
+  const loc=e?.localizedText?.[en?'en':'zh-Hant']||e?.localizedText?.zh||null;
+  const name=e?(en?(e.nameEn||loc?.name||e.name):(loc?.name||e.name)):id;
+  const img=e?(e.imageStartUrl||e.detail||e.large||e.imageFrames?.[0]||''):'';
+  const muscles=e?(e.primary||''):'';
+  return '<div class="cfit-folder-exercise"><div class="cfit-folder-exercise-link">'
+   +'<span class="exercise-thumb">'+(img?'<img loading="lazy" decoding="async" referrerpolicy="no-referrer" alt="" src="'+escShare(img)+'">':'')+'</span>'
+   +'<span class="cfit-folder-exercise-copy"><strong data-cfit-user-text>'+escShare(name)+'</strong>'
+   +(muscles?'<small class="muted">'+escShare(muscles)+'</small>':'')+'</span></div>'
+   +(accepted&&byId.has(id)?'<button type="button" class="btn small cfit-shared-copy-ex" data-share-copy-ex="'+escShare(id)+'">'+shareT('複製到我的新增動作','Copy to my exercises')+'</button>':'')
    +'</div>';
- }).join('');
- dlg.innerHTML='<h3 data-cfit-user-text>'+escShare(item.title)+'</h3>'
+ }).join('')+'</div>';
+ dlg.classList.add('cfit-shared-detail');dlg.innerHTML='<h3 data-cfit-user-text>'+escShare(item.title)+'</h3>'
   +'<p class="muted">'+escShare(shareSubtitle(item))+'</p>'+rows
   +'<p class="rt-warning" data-share-error hidden></p>'
   +'<div class="rt-actions" style="justify-content:flex-end">'
