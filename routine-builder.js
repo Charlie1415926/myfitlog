@@ -17,7 +17,7 @@
   const parseRest=v=>{v=String(v).trim();if(!v||v==='0')return 0;const m=v.match(/^(\d+)(?::([0-5]?\d))?$/);if(!m)return NaN;return m[2]===undefined?Number(m[1]):Number(m[1])*60+Number(m[2]);};
   let draft=null,expected=null,dirty=false,busy=false,scope=null,epoch=0,dragged=null,pickerOpen=false,modelOpen=false;
   let query='',equipment='',muscle='',source='',limit=40,timer=null,timerJob=null;
-  let lastError='';const expandedPlans=new Set();
+  let lastError='',startRetry=null;const expandedPlans=new Set();
   const renderedMarkup=new WeakMap();
   // Keep the actual interactive DOM nodes when a background sync returns identical data.
   // Replacing a button between pointerdown and pointerup cancels the click on touch/desktop.
@@ -25,7 +25,7 @@
   function setText(el,value){if(el&&el.textContent!==value)el.textContent=value;}
   function active(){return document.documentElement.dataset.cfitPage==='routines';}
   function stopTimer(){clearInterval(timerJob);timerJob=null;timer=null;}
-  function reset(){window.CFitWorkoutUI?.reset();epoch++;draft=null;expected=null;dirty=false;busy=false;scope=null;lastError='';query=equipment=muscle=source='';limit=40;pickerOpen=false;modelOpen=false;dragged=null;stopTimer();root.replaceChildren();}
+  function reset(){window.CFitWorkoutUI?.reset();clearTimeout(startRetry);startRetry=null;epoch++;draft=null;expected=null;dirty=false;busy=false;scope=null;lastError='';query=equipment=muscle=source='';limit=40;pickerOpen=false;modelOpen=false;dragged=null;stopTimer();root.replaceChildren();}
   function syncScope(){const next=cloud()?.favoriteScope||null;if(next!==scope){reset();scope=next;}}
   function ready(){return !!(cloud()?.routinesReady&&!cloud()?.isAdmin);}
   function plans(){return cloud()?.getRoutines?.()||[];}
@@ -69,11 +69,15 @@
     create.title=list.length>=quota?t('已達課表數量上限','Routine limit reached'):'';
     const error=root.querySelector('[data-rt-error]');setText(error,lastError);error.hidden=!lastError;
     const db=list.length?byId():new Map(),host=root.querySelector('[data-rt-list-content]');
+    const sessionReady=!!cloud().workoutSessionReady;
+    const startReason=busy?t('儲存／同步中，完成後即可開始','Saving/syncing; start will unlock when done'):!sessionReady?(cloud().workoutSessionError||cloud().routineError||t('訓練進度同步中，請稍候','Workout session is syncing; please wait')):'';
+    clearTimeout(startRetry);
+    if(list.length&&!busy&&!sessionReady)startRetry=setTimeout(()=>{if(active()&&!draft)render();},1500);
     const cards=(list.length?'<div class="rt-plans">'+list.map(p=>{
         const s=M.summary(p,db),names=p.items.slice(0,4).map(x=>db.has(x.exerciseId)?name(db.get(x.exerciseId)):x.nameSnapshot),disabled=busy?' disabled':'';
         const open=expandedPlans.has(p.id);
         return '<article class="rt-card rt-plan'+(open?' rt-plan-open':'')+'"><div class="rt-plan-head"><div><h3 data-cfit-user-text>'+escHtml(p.title)+'</h3><small class="muted">'+s.exercises+' '+t('動作','exercises')+' · '+s.sets+' '+t('組','sets')+'</small></div>'+'<div class="rt-plan-head-btns">'+button('toggle-plan',open?t('收合 ▴','Collapse ▴'):t('展開 ▾','Expand ▾'),'subtle','data-plan="'+p.id+'" aria-expanded="'+open+'"')+'<details class="rt-plan-menu"><summary aria-label="'+t('更多操作','More actions')+'" title="'+t('更多操作','More actions')+'">⋯</summary><div class="rt-plan-menu-list">'+button('edit',t('編輯','Edit'),'','data-plan="'+p.id+'"'+disabled)+button('duplicate',t('複製','Duplicate'),'','data-plan="'+p.id+'" '+(busy||list.length>=quota?'disabled':''))+button('delete',t('刪除','Delete'),'remove','data-plan="'+p.id+'"'+disabled)+(window.CFitSharing?.enabled?button('share',t('共用','Share'),'','data-plan="'+p.id+'"'):'')+'</div></details></div></div>'+(open?planDetail(p,db):planThumbs(p,db)+'<div class="rt-plan-preview" data-cfit-user-text>'+escHtml(names.join(' · ')+(p.items.length>4?' …':''))+'</div>')+
-          '<div class="rt-actions">'+button('start',session?.status==='active'&&session.plan?.id===p.id?t('▶ 繼續訓練','▶ Resume workout'):t('▶ 開始訓練','▶ Start workout'),'primary','data-plan="'+p.id+'" '+(busy||!cloud().workoutSessionReady||s.sets>300?'disabled':''))+'</div></article>';
+          '<div class="rt-actions">'+button('start',session?.status==='active'&&session.plan?.id===p.id?t('▶ 繼續訓練','▶ Resume workout'):t('▶ 開始訓練','▶ Start workout'),'primary','data-plan="'+p.id+'" '+(busy||!sessionReady||s.sets>300?'disabled title="'+escHtml(s.sets>300?t('組數超過 300，無法開始','Over 300 sets; cannot start'):startReason)+'"':''))+'</div>'+((busy||!sessionReady||s.sets>300)?'<div class="muted" role="status">'+escHtml(s.sets>300?t('組數超過 300，無法開始','Over 300 sets; cannot start'):startReason)+'</div>':'')+'</article>';
       }).join('')+'</div>':'<div class="rt-empty">'+t('尚未建立課表。按「建立課表」開始挑選動作。','No routines yet. Create one to select exercises.')+'</div>');
     updateMarkup(host,cards+(window.CFitSharing?.sharingSectionHtml('routine')||''));
   }
