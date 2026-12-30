@@ -15,8 +15,8 @@ const rules = fs.readFileSync(path.resolve(__dirname, '../firestore.rules'), 'ut
 assert.equal(SM.validateShareEmail('bad', 'me@x.com').ok, false);
 assert.equal(SM.validateShareEmail('me@x.com', 'ME@x.com').error, 'self');
 assert.deepEqual(SM.validateShareEmail(' Her@X.com ', 'me@x.com'), { ok: true, email: 'her@x.com' });
-assert.match(cloud, /目前僅限 VVIP 互享/);
-assert.match(cloud, /vvipIdentityDigests\.has\(await emailDigestHex/);
+assert.doesNotMatch(cloud, /目前僅限 VVIP 互享/);
+assert.match(cloud, /publisherCapFor\(accountMode\(\)\)/);
 
 // Bundling strips history/RPE/private fields, skips public exercises
 const catalog = new Map([

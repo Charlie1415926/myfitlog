@@ -3135,7 +3135,7 @@ async function changePersonalDefinition(before,edited=null){
  refresh();typeof scheduleShareSync==="function"&&scheduleShareSync();
 }
 
-// ===== Per-item sharing (viewer-only, VVIP mutual for now) =====
+// ===== Per-item sharing (viewer-only, all signed-in members) =====
 const SM=()=>window.CFitSharingModel;
 const shareDocId='sharing-state-v1';
 let sharedIn=[],sharedOut=[],shareState={accepted:[],declined:[]},sharingLoaded=false,sharingError='',shareSyncTimer=null;
@@ -3208,13 +3208,11 @@ async function shareWith(type,sourceKey,rawEmail){
  if(!sharingEnabled())throw Error(shareT('請先登入','Sign in first'));
  const v=SM().validateShareEmail(rawEmail,user.email);
  if(!v.ok)throw Error(v.error==='self'?shareT('不能分享給自己','You cannot share with yourself'):shareT('Email 格式不正確','Invalid email format'));
- const isVvipRecipient=v.email===adminEmail||vvipIdentityDigests.has(await emailDigestHex(v.email));
- if(!isVvipRecipient)throw Error(shareT('目前僅限 VVIP 互享','Sharing is currently limited to VVIP members'));
  const built=sharePayloadFor(type,sourceKey);
  if(!built)throw Error(shareT('要分享的內容已不存在','The item no longer exists'));
  const existing=sharedOutFor(type,sourceKey);
  const members=[...new Set([...(existing?.memberEmails||[]),v.email])];
- if(members.length>SM().publisherCapFor(accountMode()))throw Error(shareT('已達分享人數上限','Recipient limit reached'));
+ if(members.length>SM().publisherCapFor(accountMode()))throw Error(shareT('已達分享人數上限（一般會員每份最多 2 人、VIP 10 人）','Recipient limit reached (2 per item for members, 10 for VIP)'));
  const doc=SM().buildSharedDoc({type,sourceKey,...built,
   owner:{uid:user.uid,email:user.email,name:user.displayName||user.email},
   memberEmails:members,revision:(existing?.revision||0)+1,now:new Date().toISOString()});
@@ -3365,7 +3363,7 @@ function openShareDialog(type,sourceKey){
  const members=(existing?.memberEmails||[]).map(email=>'<div class="cfit-list-head"><span>'+escShare(email)+'・'+shareT('檢視者','Viewer')+'</span>'
   +'<button type="button" class="btn small danger" data-share-remove="'+escShare(email)+'">'+shareT('移除','Remove')+'</button></div>').join('');
  dlg.innerHTML='<h3>'+shareT('共用','Share')+'</h3>'
-  +'<p class="muted">'+shareT('對方是檢視者：可查看、使用、複製成自己的，不能修改你的原份。目前僅限 VVIP 互享。','Viewer only: they can view, use and copy, but cannot modify your original. VVIP only for now.')+'</p>'
+  +'<p class="muted">'+shareT('對方是檢視者：可查看、使用、複製成自己的，不能修改你的原份。','Viewer only: they can view, use and copy, but cannot modify your original.')+'</p>'
   +members
   +'<label class="label">'+shareT('對方 Email','Recipient email')+'<input class="input" id="cfitShareEmail" type="email" placeholder="name@example.com"></label>'
   +'<p class="rt-warning" data-share-error hidden></p>'
