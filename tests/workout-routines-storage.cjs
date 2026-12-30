@@ -12,6 +12,7 @@ const ctx=vm.createContext({
  get user(){return user},get generation(){return generation},get thumbnailReady(){return thumbnails},
  same:(a,b)=>JSON.stringify(a)===JSON.stringify(b),
  ownerWorkspace:()=>owner,canManagePublic:()=>admin,isReady:()=>ready,TextEncoder,
+ accountMode:()=>admin?'admin':owner?'vvip':user?'member':'guest',
  sdk:{db:{},doc:(_db,...parts)=>parts.join('/')},
  privateSettingTransaction:async(ref,setting,operation)=>{
   const map=ref?cloud:guest,k=ref||setting;

@@ -62,7 +62,7 @@
       root.innerHTML='<div class="rt-header-box"><div class="rt-heading" data-rt-list><div><h2 data-rt-list-title></h2><div class="muted" data-rt-list-count></div></div><button type="button" class="btn primary small" data-rt-action="new"></button></div></div><div class="rt-warning" role="status" data-rt-error hidden></div><div data-rt-list-content></div>';
     }
     setText(root.querySelector('[data-rt-list-title]'),t('鍛鍊課表','Workout routines'));
-    setText(root.querySelector('[data-rt-list-count]'),t('建立可重複使用的訓練安排','Plan and reuse your workouts')+' · '+list.length+(Number.isFinite(quota)?' / '+quota:''));
+    setText(root.querySelector('[data-rt-list-count]'),t('建立可重複使用的訓練安排','Plan and reuse your workouts')+' · '+list.length+(Number.isFinite(quota)?' / '+quota:t('（不限）',' (unlimited)')));
     const create=root.querySelector('[data-rt-action=new]');
     setText(create,t('＋ 建立課表','＋ New routine'));
     create.disabled=busy||list.length>=quota;
