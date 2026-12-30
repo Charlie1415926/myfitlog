@@ -3179,7 +3179,7 @@ async function loadSharing(g){
   // Rules not published yet: sharing stays empty, nothing else breaks.
   sharedIn=[];sharedOut=[];sharingLoaded=true;sharingError=e?.code||'sharing-unavailable';
  }
- refresh();window.StrengthApp?.refreshLists?.();window.StrengthApp?.refreshRoutines?.();
+ refresh();window.StrengthApp?.refreshLists?.();window.StrengthApp?.refreshRoutines?.();scheduleShareSync();
 }
 let shareReloadAt=0;
 function reloadSharingThrottled(){
@@ -3200,21 +3200,26 @@ async function saveShareState(next){
 }
 function sharePayloadFor(type,sourceKey){
  const catalog=currentCatalog();
+ const enrich=rows=>rows.map(e=>{
+  if(e.thumbnailUrl||e.imageStartUrl)return e;
+  const url=window.StrengthApp?.thumbnailUrlFor?.(e.id)||thumbnailOverrides.get(String(e.id))?.images?.[0]?.url||'';
+  return url?{...e,thumbnailUrl:url}:e;
+ });
  if(type==='library'){
   const ids=customIds()||[];
   return {title:shareT('新增動作','Created exercises'),icon:'brand',
-   payload:{exerciseIds:ids},exercises:SM().bundledExercises(ids,catalog)};
+   payload:{exerciseIds:ids},exercises:enrich(SM().bundledExercises(ids,catalog))};
  }
  if(type==='list'){
   const folder=exerciseLists.find(x=>x.id===sourceKey);
   if(!folder)return null;
   return {title:folder.name,icon:folder.icon,
-   payload:{exerciseIds:[...folder.exerciseIds]},exercises:SM().bundledExercises(folder.exerciseIds,catalog)};
+   payload:{exerciseIds:[...folder.exerciseIds]},exercises:enrich(SM().bundledExercises(folder.exerciseIds,catalog))};
  }
  const plan=routinePlans.find(x=>x.id===sourceKey);
  if(!plan)return null;
  return {title:plan.title,icon:'brand',payload:{plan:copy(plan)},
-  exercises:SM().bundledExercises(plan.items.map(x=>x.exerciseId),catalog)};
+  exercises:enrich(SM().bundledExercises(plan.items.map(x=>x.exerciseId),catalog))};
 }
 async function emailDigestHex(email){
  const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('cfitlog-vip-v1:'+email));
@@ -3295,7 +3300,7 @@ async function leaveShare(itemId){
 function copyContext(){
  const catalog=currentCatalog();
  return {ownIds:new Set([...catalog].filter(([id,e])=>!e._cfitShared&&!e._cfitMissingDefinition).map(([id])=>id)),
-  ownNames:new Set([...catalog.values()].map(e=>String(e.name||'').trim().toLowerCase())),
+  ownNames:new Set([...catalog.values()].filter(e=>!e._cfitShared).flatMap(e=>[e.name,e.localizedText?.['zh-Hant']?.name,e.localizedText?.zh?.name].filter(Boolean).map(n=>String(n).trim().toLowerCase()))),
   counts:{exercises:quotaCount()||0,lists:exerciseLists.length,routines:routinePlans.length},
   limits:{exercises:exerciseLimit(),lists:listLimit(),routines:routineLimit()},
   newId:p=>p+'-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,10),

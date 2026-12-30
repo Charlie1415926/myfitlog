@@ -29,7 +29,7 @@
   }
   const KEEP=['id','name','nameEn','description','descriptionEn','primaryMuscles','secondaryMuscles',
     'primaryManual','secondaryManual','large','detail','primary','secondary','equipments','equipment',
-    'imageStartUrl','imageEndUrl','imageFrames','videoUrl','localizedText','externalSource','_cfitPersonalCopy'];
+    'imageStartUrl','imageEndUrl','imageFrames','videoUrl','localizedText','externalSource','_cfitPersonalCopy','thumbnailUrl'];
   function stripDefinition(e){
     const out={};
     for(const k of KEEP)if(e&&Object.hasOwn(e,k)&&e[k]!==undefined)out[k]=copy(e[k]);
@@ -85,9 +85,14 @@
       const def=bundled.get(id);
       if(!def){idMap[id]=id;continue;}
       const newId=ctx.newId('custom');
-      const name=uniqueName(String(def.name||id),taken,ctx.suffix);
+      // Fedb personal copies store the English name; the Chinese name lives
+      // in localizedText. The copy must carry the Chinese name as its name.
+      const zhName=def.localizedText?.['zh-Hant']?.name||def.localizedText?.zh?.name||'';
+      const baseName=String(zhName||def.name||id);
+      const name=uniqueName(baseName,taken,ctx.suffix);
       taken.add(name.trim().toLowerCase());
       const row={...copy(def),id:newId,name,_cfitPersonalCopy:true};
+      if(zhName&&def.name&&def.name!==zhName&&!row.nameEn)row.nameEn=def.name;
       delete row._cfitShared;delete row._cfitSharedFrom;
       toCopy.push({fromId:id,newId,definition:row});
       idMap[id]=newId;

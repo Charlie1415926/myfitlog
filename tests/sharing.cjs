@@ -127,3 +127,18 @@ assert.match(index, /type:'duplicate',id,newId:uid\('list'\)/);
 assert.match(cloud, /operation\.type==='duplicate'/);
 // Card inner open button must not paint its own glass layer inside the card
 assert.match(index, /\.cfit-folder-card>button\.cfit-folder-open\.cfit-folder-open\{background:transparent!important/);
+
+// Copying a fedb personal copy keeps Chinese name + thumbnail, no （副本）
+// when the recipient does not already own that name.
+{
+  const item={type:'list',title:'上肢',payload:{exerciseIds:['fedb-One-Arm_Dumbbell_Row']},
+    exercises:[{id:'fedb-One-Arm_Dumbbell_Row',name:'One-Arm Dumbbell Row',
+      localizedText:{'zh-Hant':{name:'單臂啞鈴划船'}},thumbnailUrl:'https://example.com/t.webp',primary:'斜方肌'}]};
+  const ctx={ownIds:new Set(),ownNames:new Set(),counts:{exercises:0,lists:0,routines:0},
+    limits:{exercises:100,lists:25,routines:25},newId:p=>p+'-x1',
+    suffix:n=>n===1?'（副本）':'（副本'+n+'）'};
+  const plan=SM.copyPlan(item,ctx,'fedb-One-Arm_Dumbbell_Row');
+  assert.equal(plan.toCopy[0].definition.name,'單臂啞鈴划船');
+  assert.equal(plan.toCopy[0].definition.nameEn,'One-Arm Dumbbell Row');
+  assert.equal(plan.toCopy[0].definition.thumbnailUrl,'https://example.com/t.webp');
+}
