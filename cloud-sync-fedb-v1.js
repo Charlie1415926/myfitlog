@@ -724,7 +724,7 @@ function roleUI(){
  const access=$('#publicShareOpen');if(access)access.hidden=!canManagePublic();
  const switcher=$('#cfitModeSwitcher'),select=$('#cfitModeSelect');
  if(switcher)switcher.hidden=!ownerAccount(authenticatedUser);
- if(select){select.value=mode;select.disabled=modeSwitching||repairingPublic;}
+ if(select){if(ownerAccount(authenticatedUser)&&![...select.options].some(o=>o.value==='admin')){const o=document.createElement('option');o.value='admin';o.textContent=startupT('管理員','Administrator');select.appendChild(o);}select.value=mode;select.disabled=modeSwitching||repairingPublic;}
  const audit=$('#cfitPublicRepair');if(audit){audit.hidden=!canManagePublic();audit.disabled=repairingPublic||!isReady();}
  const muscleAudit=$('#cfitMuscleAudit');if(muscleAudit){muscleAudit.hidden=!canManagePublic();muscleAudit.disabled=repairingPublic||!isReady();}
  const separate=$('#cfitSeparateCatalog');if(separate){separate.hidden=true;}
