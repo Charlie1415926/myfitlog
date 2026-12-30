@@ -268,6 +268,12 @@ function guestStatus(){
  return loginInProgress?catalog+startupT(' 等待 Google 授權結果…',' Waiting for Google authorization…'):catalog+auth;
 }
 let shared=new Map(),personal=new Map(),records=new Map(),recovery=new Map();
+// Settings-page public-library update: one manual re-read, diffed against
+// the loaded catalog. Retained ids are public exercises that disappeared
+// from the catalog; their last confirmed row stays usable so history,
+// lists and routines never lose the definition.
+let publicUpdatePromise=null,publicCatalogCheckedAt=null,publicCatalogTotal=null,publicUpdateResult=null,publicUpdateError='';
+const retainedPublicIds=new Set();
 let personalLoaded=false,recordsLoaded=false;
 // Server-confirmed settings are scoped to the current auth generation.
 let confirmedSettings=null;
@@ -738,6 +744,7 @@ function roleUI(){
  const legacyRun=$('#cfitLegacyMigrate');if(legacyRun){const pending=Boolean(user&&!isAdmin&&legacyPlanState?.plan&&legacyPlanState?.status?.state!=='done');legacyRun.hidden=!pending;legacyRun.disabled=writing||!isReady();}
  const archived=$('#cfitOldPreviewExport');if(archived)archived.hidden=canManagePublic()||!ownerAccount(authenticatedUser)||!oldPreviewData().length;
  const role=$('#cfitAccountRole');if(role)role.textContent=label;
+ renderPublicUpdateCard();
  const note=$('#currentUserUid');if(note){note.textContent='';note.hidden=true;}
 }
 function merged(base,pending){const out=new Map(base);for(const [id,v] of pending){if(v===null)out.delete(id);else out.set(id,v);}return out;}
@@ -806,13 +813,118 @@ async function showGuestCatalog(g){
   status(startupT('本機資料載入失敗，原資料未變更：','Local data unavailable: ')+e.message);
  }
 }
+async function fetchPublicCatalog(){
+ const snap=await sdk.getDocs(sdk.collection(sdk.db,'catalog','exercises','items'));
+ return new Map(snap.docs.map(d=>[d.id,withoutHistory({...d.data(),id:d.id})]).filter(([id,e])=>validThumbnailId(id)&&validDefinition(e)&&e._cfitHidden!==true));
+}
 async function loadPublicCatalog(g){
  try{
-  const snap=await sdk.getDocs(sdk.collection(sdk.db,'catalog','exercises','items'));
+  const catalog=await fetchPublicCatalog();
   if(g!==generation)return;
-  shared=new Map(snap.docs.map(d=>[d.id,withoutHistory({...d.data(),id:d.id})]).filter(([id,e])=>validThumbnailId(id)&&validDefinition(e)&&e._cfitHidden!==true));
+  shared=catalog;retainedPublicIds.clear();
+  publicCatalogTotal=[...catalog.keys()].filter(id=>String(id).startsWith('pub-')).length;
+  publicCatalogCheckedAt=Date.now();renderPublicUpdateCard();
   refresh();
  }catch(e){console.error('Public catalog',e?.code||e?.message);}
+}
+// Diff a freshly read public catalog against the loaded one. Modified
+// personal versions are protected (definition/media split, guideline 4.2);
+// disappeared exercises keep their last confirmed row. Pure: callers pass
+// the modified-state lookup so this stays testable without Firebase.
+function diffPublicCatalog(oldCatalog,newCatalog,retainedIds,stateOf){
+ const isPub=id=>String(id).startsWith('pub-');
+ const next=new Map(newCatalog),nextRetained=new Set();
+ let added=0,updated=0,protectedCount=0,removedRetained=0;
+ for(const [id,row] of newCatalog){
+  if(!isPub(id))continue;
+  const old=oldCatalog.get(id);
+  if(!old){added++;continue;}
+  if(structurallySame(withoutHistory(old),withoutHistory(row))){continue;}
+  const st=stateOf?stateOf(id):null;
+  const definitionChanged=!structurallySame(definitionFields(old),definitionFields(row));
+  const mediaChanged=!structurallySame(mediaFields(old),mediaFields(row));
+  if((st?.definitionModified&&definitionChanged)||(st?.mediaModified&&mediaChanged))protectedCount++;
+  else updated++;
+ }
+ for(const [id,row] of oldCatalog){
+  if(!isPub(id)||newCatalog.has(id))continue;
+  // Disappeared/unpublished: keep the last confirmed row and ID.
+  next.set(id,row);nextRetained.add(id);
+  if(!retainedIds.has(id))removedRetained++;
+ }
+ const total=[...newCatalog.keys()].filter(isPub).length;
+ return {added,updated,protected:protectedCount,removedRetained,total,
+  changed:added+updated+protectedCount+removedRetained>0,next,nextRetained};
+}
+function publicUpdateErrorText(e){
+ if(e?.code==='resource-exhausted'||e?.status===429||/429|quota/i.test(String(e?.message||'')))
+  return startupT('Firestore 免費額度已用完（429），目前公用庫保持不變，稍後再試。','Firestore free quota exhausted (429). Current library kept; try again later.');
+ if(e?.code==='permission-denied')
+  return startupT('權限不足，無法讀取公用庫；目前內容保持不變。','Permission denied reading the public library. Current content kept.');
+ if(e?.code==='unavailable'||/offline|network|failed to fetch/i.test(String(e?.message||'')))
+  return startupT('目前離線或網路不穩，公用庫保持不變，恢復連線後再試。','Offline or network unstable. Library kept; retry when reconnected.');
+ return startupT('公用庫更新失敗，目前內容保持不變：','Public library update failed; current content kept: ')+(e?.message||e);
+}
+// Manual settings-page update: exactly one catalog re-read per press, no
+// listener, no personal writes. Concurrent presses share one request.
+function updatePublicCatalog(){
+ if(publicUpdatePromise)return publicUpdatePromise;
+ if(canManagePublic())return Promise.reject(Error(startupT('管理員模式直接管理公用庫，不需要手動更新','Admin mode manages the public library directly')));
+ const g=generation,uid=user?.uid||null;
+ publicUpdateError='';renderPublicUpdateCard();
+ publicUpdatePromise=(async()=>{
+  try{
+   if(typeof navigator!=='undefined'&&navigator.onLine===false)
+    throw Object.assign(Error('offline'),{code:'unavailable'});
+   if(!sdk)throw Error(startupT('雲端服務尚未連線，請稍後再試','Cloud service not connected yet; try again shortly'));
+   const fresh=await fetchPublicCatalog();
+   if(g!==generation||(user?.uid||null)!==uid)throw Error(startupT('帳號已變更，未套用本次更新','Account changed; update not applied'));
+   const diff=diffPublicCatalog(shared,fresh,retainedPublicIds,id=>definitionState(id));
+   shared=diff.next;
+   retainedPublicIds.clear();for(const id of diff.nextRetained)retainedPublicIds.add(id);
+   publicCatalogTotal=diff.total;publicCatalogCheckedAt=Date.now();
+   publicUpdateResult={added:diff.added,updated:diff.updated,protected:diff.protected,
+    removedRetained:diff.removedRetained,total:diff.total,checkedAt:publicCatalogCheckedAt};
+   refresh();window.StrengthApp?.refreshQuota?.();
+   return publicUpdateResult;
+  }catch(e){
+   publicUpdateError=publicUpdateErrorText(e);
+   throw e;
+  }finally{
+   publicUpdatePromise=null;renderPublicUpdateCard();
+  }
+ })();
+ renderPublicUpdateCard();
+ return publicUpdatePromise;
+}
+function publicUpdateSummaryText(r){
+ if(!r)return '';
+ if(!r.added&&!r.updated&&!r.protected&&!r.removedRetained)
+  return startupT('公用庫已是最新。','Public library is up to date.');
+ return startupT(
+  '新增 '+r.added+'、已更新 '+r.updated+'、已修改受保護 '+r.protected+'、已下架保留 '+r.removedRetained+'。',
+  'Added '+r.added+', updated '+r.updated+', protected (your edits) '+r.protected+', unpublished kept '+r.removedRetained+'.');
+}
+function renderPublicUpdateCard(){
+ const card=$('#cfitPublicUpdateCard');if(!card)return;
+ card.hidden=canManagePublic();
+ if(card.hidden)return;
+ const title=$('#cfitPublicUpdateTitle'),desc=$('#cfitPublicUpdateDesc'),
+  btn=$('#cfitPublicUpdateBtn'),meta=$('#cfitPublicUpdateMeta'),result=$('#cfitPublicUpdateResult');
+ if(title)title.textContent=startupT('公用庫更新','Public library update');
+ if(desc)desc.textContent=startupT(
+  '更新公用動作及預設圖片。只更新未個人修改的定義，你自己的修改、私人照片、影片連結與訓練紀錄都會保留。',
+  'Update public exercises and default images. Only definitions you have not edited are updated; your edits, private photos, video links and records are kept.');
+ const busy=Boolean(publicUpdatePromise);
+ if(btn){btn.disabled=busy;btn.textContent=busy?startupT('更新中…','Updating…'):startupT('檢查並更新公用庫','Check for public library updates');
+  btn.onclick=()=>{updatePublicCatalog().catch(()=>{});};}
+ if(meta){
+  const total=publicCatalogTotal===null?startupT('公用動作：—','Public exercises: —')
+   :startupT('公用動作共 '+publicCatalogTotal+' 個','Public exercises: '+publicCatalogTotal);
+  const when=publicCatalogCheckedAt?new Date(publicCatalogCheckedAt).toLocaleString(startupT('zh-TW','en-US')):'—';
+  meta.textContent=total+startupT('｜上次檢查：',' | Last checked: ')+when;
+ }
+ if(result)result.textContent=publicUpdateError||publicUpdateSummaryText(publicUpdateResult);
 }
 function publicListener(){/* one-shot loadPublicCatalog; no listener (quota) */}
 function memberSharedListener(){
@@ -2106,6 +2218,7 @@ async function loadSession(u,{adminMode='daily'}={}){
  adminManage=adminMode==='manage'&&isAdmin;adminDaily=isAdmin&&!adminManage;
  catalogReady=true;publicLoaded=true;personalLoaded=false;recordsLoaded=false;guestCatalogError=false;
  shared=new Map();personal=new Map();records=new Map();recovery=new Map();
+ retainedPublicIds.clear();publicUpdateResult=null;publicUpdateError='';publicCatalogTotal=null;publicCatalogCheckedAt=null;
  pendingShared.clear();pendingPersonal.clear();pendingRecords.clear();recordBaselines.clear();writing=false;lastError=null;
  roleUI();refresh();busy(true,'正在載入資料與確認帳號…');
  const g=generation;
@@ -2999,7 +3112,7 @@ async function changePersonalDefinition(before,edited=null){
  refresh();
 }
 
-window.CloudTraining={get publicCopy(){return copy(publicCopy);},get copyReady(){return copyReady;},savePublicCopy,editPublicExercise,getPublicCatalog:()=>canManagePublic()?[...shared].filter(([id])=>String(id).startsWith('pub-')).map(([id,e])=>({...copy(e),id})):[] ,changePersonalDefinition,personalDefaultKind,definitionState:((id)=>{const st=definitionState(id);return st?{definitionModified:st.definitionModified,mediaModified:st.mediaModified,videoPrivate:st.videoPrivate,modified:st.modified}:null;}),setAccountMode,quotaInfo,getCustomIds:()=>customIds()||[],repairPublicCatalog,migratePublicMuscleAudit,separateOwnerCatalog,publishMemberShared,get imageLimit(){return galleryLimit();},get ownerWorkspace(){return ownerWorkspace();},isPublicEdit:writesPublic,get mode(){return accountMode();},get isPreview(){return false;},get signedIn(){return !!authenticatedUser;},get canUse(){return !!user||localReady;},get isLocal(){return !user;},previewLegacyMigration,applyLegacyMigration,rollbackLegacyMigration,previewOverlayCleanup,applyOverlayCleanup,get adminDailyMode(){return !!user&&isAdmin&&adminDaily;},get storageMode(){return !user?'guest':isAdmin?(adminDaily?'admin-daily':'admin-manage'):overlayMode?'overlay-v3':'snapshot-v2';},getPerformanceStats:metrics,get thumbnailError(){return thumbnailError;},get thumbnailReady(){return (!!user||localReady)&&thumbnailReady;},getGallery:id=>!canManagePublic()&&(user||localReady)?copy(thumbnailOverrides.get(id)||emptyGallery()):emptyGallery(),getPublicGallery,getPublicText,mutatePublicGallery,publicGalleryLimit,mutateGallery,getLists:()=>user||localReady?copy(visibleLists()):[],mutateLists,getRoutines:()=>routinesReady()?copy(routinePlans):[],mutateRoutines,getWorkoutSession:()=>workoutSessionReady()?copy(workoutSession):null,mutateWorkoutSession,get workoutSessionReady(){return workoutSessionReady();},get workoutSessionError(){return workoutSessionError;},get routineLimit(){return routineLimit();},get listLimit(){return listLimit();},get routinesReady(){return routinesReady();},get routineError(){return routineError;},get listsReady(){return (!!user||localReady)&&thumbnailReady;},importBaseCatalog,onLocalSave,flushNow:flush,syncExerciseFromPublic,inspectPublicRestore,restorePersonalFromPublic,
+window.CloudTraining={get publicCopy(){return copy(publicCopy);},get copyReady(){return copyReady;},savePublicCopy,editPublicExercise,getPublicCatalog:()=>canManagePublic()?[...shared].filter(([id])=>String(id).startsWith('pub-')).map(([id,e])=>({...copy(e),id})):[] ,changePersonalDefinition,personalDefaultKind,definitionState:((id)=>{const st=definitionState(id);return st?{definitionModified:st.definitionModified,mediaModified:st.mediaModified,videoPrivate:st.videoPrivate,modified:st.modified}:null;}),setAccountMode,quotaInfo,getCustomIds:()=>customIds()||[],repairPublicCatalog,migratePublicMuscleAudit,separateOwnerCatalog,publishMemberShared,get imageLimit(){return galleryLimit();},get ownerWorkspace(){return ownerWorkspace();},isPublicEdit:writesPublic,get mode(){return accountMode();},get isPreview(){return false;},get signedIn(){return !!authenticatedUser;},get canUse(){return !!user||localReady;},get isLocal(){return !user;},previewLegacyMigration,applyLegacyMigration,rollbackLegacyMigration,previewOverlayCleanup,applyOverlayCleanup,get adminDailyMode(){return !!user&&isAdmin&&adminDaily;},get storageMode(){return !user?'guest':isAdmin?(adminDaily?'admin-daily':'admin-manage'):overlayMode?'overlay-v3':'snapshot-v2';},getPerformanceStats:metrics,get thumbnailError(){return thumbnailError;},get thumbnailReady(){return (!!user||localReady)&&thumbnailReady;},getGallery:id=>!canManagePublic()&&(user||localReady)?copy(thumbnailOverrides.get(id)||emptyGallery()):emptyGallery(),getPublicGallery,getPublicText,mutatePublicGallery,publicGalleryLimit,mutateGallery,getLists:()=>user||localReady?copy(visibleLists()):[],mutateLists,getRoutines:()=>routinesReady()?copy(routinePlans):[],mutateRoutines,getWorkoutSession:()=>workoutSessionReady()?copy(workoutSession):null,mutateWorkoutSession,get workoutSessionReady(){return workoutSessionReady();},get workoutSessionError(){return workoutSessionError;},get routineLimit(){return routineLimit();},get listLimit(){return listLimit();},get routinesReady(){return routinesReady();},get routineError(){return routineError;},get listsReady(){return (!!user||localReady)&&thumbnailReady;},importBaseCatalog,onLocalSave,flushNow:flush,syncExerciseFromPublic,inspectPublicRestore,restorePersonalFromPublic,updatePublicCatalog,get publicCatalogInfo(){return {total:publicCatalogTotal,checkedAt:publicCatalogCheckedAt,busy:Boolean(publicUpdatePromise),retained:[...retainedPublicIds]};},
  get hasUser(){return !!user;},get isAdmin(){return canManagePublic();},get configured(){return configured;},get favoriteScope(){return canManagePublic()?'public-admin':user?.uid||(localReady?localScope():null);},
  get ready(){return isReady();},get recovery(){return Boolean(user&&isAdmin&&!catalogReady&&recovery.size);}
 };
@@ -3126,3 +3239,5 @@ async function startCloud(loadModules=loadFirebaseModules){
  }
 }
 void startCloud();
+try{new MutationObserver(()=>renderPublicUpdateCard()).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});}catch{}
+renderPublicUpdateCard();
