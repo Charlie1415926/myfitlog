@@ -1732,13 +1732,12 @@ function bindLists(){
 }
 
 function libraryExercises(){
- // Search/pickers show exactly the 新增動作 folder set (customIds).
- // Referenced placeholders and unmarked fedb edits stay in state.exercises
- // only so history/routines resolve; they are not library entries.
+ // Search/pickers: 新增動作 folder set (customIds) + public catalog (pub-*).
+ // Referenced placeholders stay only so history/routines resolve.
  const ids=window.CloudTraining?.getCustomIds?.();
  if(!Array.isArray(ids))return state.exercises.filter(e=>!e._cfitMissingDefinition);
  const set=new Set(ids.map(String));
- return state.exercises.filter(e=>set.has(String(e.id)));
+ return state.exercises.filter(e=>set.has(String(e.id))||String(e.id).startsWith('pub-'));
 }
 function filtered(){
  const q=state.filters.q.trim().toLowerCase();
@@ -1945,7 +1944,8 @@ function galleryFor(e){
   &&(/^(?:data:image\/(?:webp|jpeg|png);base64,[A-Za-z0-9+/]+={0,2}|https:\/\/[^\s"'<>]+)$/.test(e.thumbnailUrl))?e.thumbnailUrl:'';
  const published=window.CloudTraining?.getPublicGallery?.(e.id)||{images:[],cover:''};
  const uploaded=published.images.map(x=>({id:'public:'+x.id,url:x.url,label:'公用圖片',published:true}));
- const pub=[...uploaded,...(pubUrl?[{id:'public:thumbnail',url:pubUrl,label:'公用庫縮圖'}]:[])];
+ const frameUrls=[['public:start',e.imageStartUrl,'起始姿勢'],['public:end',e.imageEndUrl,'結束姿勢']].filter(([,u])=>typeof u==='string'&&/^https:\/\/[^\s"'<>]+$/.test(u)).map(([id,url,label])=>({id,url,label,published:true}));
+ const pub=[...uploaded,...frameUrls,...(!frameUrls.length&&pubUrl?[{id:'public:thumbnail',url:pubUrl,label:'公用庫縮圖'}]:[])];
  const images=[...pub,...system,...personal.images.map(x=>({id:'personal:'+x.id,url:x.url,label:'個人圖片',private:true}))];
  const cover=images.find(x=>x.id===personal.cover)||uploaded.find(x=>x.id===published.cover)||pub.find(x=>x.id==='public:thumbnail')||system[0]||images[0];
  return {images,cover,personal,defaults,system,pub,uploaded,published};
@@ -4408,7 +4408,7 @@ document.querySelector('#restorePublicCatalog').onclick=openCatalogRestore;
 document.querySelector('#cancelCatalogRestore').onclick=()=>document.querySelector('#restoreCatalogDialog').close();
 document.querySelector('#confirmCatalogRestore').onclick=submitCatalogRestore;
 renderAll()});
-</script><script src="routine-model.js?v=20261229-sidemerge1"></script><script src="workout-session.js?v=20261229-sessionsep1"></script><script src="routine-workout-ui.js?v=20261229-sidebadge1"></script><script src="routine-builder.js?v=20261229-search85-1"></script><script type="module" src="cloud-sync-fedb-v1.js?v=20261229-nopublic1"></script><script id="cfitlog-startup-watchdog">(function(){
+</script><script src="routine-model.js?v=20261229-sidemerge1"></script><script src="workout-session.js?v=20261229-sessionsep1"></script><script src="routine-workout-ui.js?v=20261229-sidebadge1"></script><script src="routine-builder.js?v=20261229-search85-1"></script><script type="module" src="cloud-sync-fedb-v1.js?v=20261230-public1"></script><script id="cfitlog-startup-watchdog">(function(){
 const status=document.getElementById('cloudStatus'),button=document.getElementById('googleLogin');
 if(!status||!button)return;
 setTimeout(()=>{if(window.CloudTraining)return;

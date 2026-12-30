@@ -1,4 +1,4 @@
-/* CFitLog: personal-library only (public catalog retired 2026-12-29).
+/* CFitLog: public catalog (Firestore catalog/exercises/items, pub-*) + personal library.
  * Guests: empty library / login prompt; only their own local definitions.
  * Owner: users/{uid}/personalExercises definitions only.
  * Member: memberSharedExercises (owner-published copies) + own
@@ -149,7 +149,7 @@ function readLocal(){
 }
 function storeLocal(data){localStorage.setItem(localKey(),JSON.stringify(data));localData=data;}
 function localCatalog(){return personalCatalog(new Map(Object.entries(localData?.definitions||{})));}
-function ownCatalog(){return !user?localCatalog():isAdmin?ownerCatalog():effectivePersonalCatalog();}
+function ownCatalog(){const own=!user?localCatalog():isAdmin?ownerCatalog():effectivePersonalCatalog();const out=new Map(shared);for(const [id,e] of own)out.set(id,e);return out;}
 // Referenced IDs without a definition (records/lists/routines/workout)
 // resolve to a placeholder so history and plans never break; the
 // placeholder is display-only and never written back as a definition.
@@ -175,8 +175,9 @@ function customIds(catalog=currentCatalog()){
   if(e?._cfitMissingDefinition)return false;
   // Marked shared copies appear in her 新增動作 folder (no quota cost).
   if(memberShared.has(id))return memberShared.get(id)?._cfitPersonalCopy===true||e?._cfitPersonalCopy===true;
+  if(String(id).startsWith('pub-'))return false;
   if(ownerWorkspace())return e?._cfitPersonalCopy===true||!dbExercise(id,e);
-  if(!user)return true; // guest: only own local definitions exist
+  if(!user)return !String(id).startsWith('pub-');
   // Member own creations count; inherited fedb snapshot copies do not.
   return e?._cfitPersonalCopy===true||!dbExercise(id,e);
  }).map(([id])=>id);
@@ -780,7 +781,7 @@ function getPublishedCatalog(){return Promise.resolve(new Map());}
 async function showGuestCatalog(g){
  try{
   if(g!==generation||user)return;
-  shared=new Map();publicLoaded=true;guestCatalogError=false;
+  publicLoaded=true;guestCatalogError=false;loadPublicCatalog(g);
   localData=readLocal();localReady=true;thumbnailReady=true;
   thumbnailOverrides=new Map(Object.entries(localData.settings).filter(([id])=>id.startsWith(thumbnailPrefix)).map(([id,v])=>[id.slice(thumbnailPrefix.length),normalizeGallery(v)]));
   exerciseLists=normalizeLists(localData.settings[listDocId]);folderOrder=normalizeFolderOrder(localData.settings[listDocId]);
@@ -793,7 +794,15 @@ async function showGuestCatalog(g){
   status(startupT('本機資料載入失敗，原資料未變更：','Local data unavailable: ')+e.message);
  }
 }
-function publicListener(){/* retired: no Firestore catalog listener */}
+async function loadPublicCatalog(g){
+ try{
+  const snap=await sdk.getDocs(sdk.collection(sdk.db,'catalog','exercises','items'));
+  if(g!==generation)return;
+  shared=new Map(snap.docs.map(d=>[d.id,withoutHistory({...d.data(),id:d.id})]).filter(([id,e])=>validThumbnailId(id)&&validDefinition(e)&&e._cfitHidden!==true));
+  refresh();
+ }catch(e){console.error('Public catalog',e?.code||e?.message);}
+}
+function publicListener(){/* one-shot loadPublicCatalog; no listener (quota) */}
 function memberSharedListener(){
  // Only a signed-in non-admin account requests the private collection.
  // Rules allow just the designated member (and admin, who does not need
@@ -2107,7 +2116,7 @@ async function loadSession(u,{adminMode='daily',preview=null}={}){
   // Personal library only: no public-catalog copy/initialization for
   // any account. migrateRecords only folds pre-v2 private records.
   await migrateRecords(u,g);if(g!==generation)return;
-  personalListener();recordListener();
+  personalListener();recordListener();loadPublicCatalog(g);
   if(!isAdmin)memberSharedListener();
   status(isAdmin?'個人動作庫正在載入…':'個人與共享動作庫正在載入…');
   roleUI();refresh(true);
@@ -2918,9 +2927,9 @@ async function startCloud(loadModules=loadFirebaseModules){
  },12000);
  try{
   const [{initializeApp},{getAuth,GoogleAuthProvider,signInWithPopup,signOut,onAuthStateChanged},
-   {getFirestore,doc,collection,getDocsFromServer,getDocFromServer,onSnapshot,writeBatch,setDoc,runTransaction,query,where,limit}]=await loadModules();
+   {getFirestore,doc,collection,getDocs,getDocsFromServer,getDocFromServer,onSnapshot,writeBatch,setDoc,runTransaction,query,where,limit}]=await loadModules();
   const app=initializeApp(cfg),auth=getAuth(app),db=getFirestore(app);
-  sdk={db,auth,doc,collection,getDocsFromServer,getDocFromServer,onSnapshot,writeBatch,setDoc,runTransaction,query,where,limit};
+  sdk={db,auth,doc,collection,getDocs,getDocsFromServer,getDocFromServer,onSnapshot,writeBatch,setDoc,runTransaction,query,where,limit};
   authPhase='checking';
   if(!user)status(guestStatus());
   const normalLogin=()=>{if(login){login.disabled=false;login.textContent=startupT('使用 Google 登入','Sign in with Google');}};
