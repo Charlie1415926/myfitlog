@@ -114,13 +114,16 @@ async function getOverlayBase(){throw publicRetiredError();}
 const adminEmail = String(window.FIREBASE_ADMIN_EMAIL || '').trim().toLowerCase();
 // Website membership entitlement: verified Google accounts only. No raw VIP email in the public bundle.
 // This controls website quotas, not Firebase authorization or MCP access.
-const vipIdentityDigests=new Set();
+const vipIdentityDigests=new Set(['10406defa14201d3320cecaf556b803198b5990b85f66d1024e5ff004ff62d5a']);
 // VIP granted by the owner to specific verified accounts, bound by Firebase UID.
 const vipUids=new Set(['vFew2PCQf8Q45GIO27QPs3PC4w92']);
 const vvipIdentityDigests=new Set(['f4eb8ee25cf7890ff3b81e2949e40f98a57cfae524b34b619609c010e7c28f7c']);
 const verifiedGoogle=u=>Boolean(u?.emailVerified===true&&u.providerData?.some(p=>p.providerId==='google.com'));
 const ownerAccount=u=>verifiedGoogle(u)&&String(u.email||'').trim().toLowerCase()===adminEmail;
 async function verifiedTier(u){
+ // UID grant: the Firebase-authenticated UID itself is the identity, so it
+ // does not depend on the Google provider/email-verified flags.
+ if(u?.uid&&vipUids.has(u.uid))return 'vip';
  if(!verifiedGoogle(u))return null;
  try{
   const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('cfitlog-vip-v1:'+String(u.email||'').trim().toLowerCase()));

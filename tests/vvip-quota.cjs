@@ -52,9 +52,9 @@ assert.equal(api.canManagePublic(), false, 'owner daily cannot manage public');
 check({ user: owner, authenticatedUser: owner, isAdmin: true, adminManage: true }, 'admin', [Infinity, Infinity, Infinity, Infinity]);
 assert.equal(api.canManagePublic(), true, 'owner admin manages public');
 
-// Designated member digest lives in the VVIP set; VIP set is empty for now.
+// Designated member digest lives in the VVIP set; one VIP digest granted.
 assert.equal(api.vvipIdentityDigests.size, 1);
-assert.equal(api.vipIdentityDigests.size, 0);
+assert.equal(api.vipIdentityDigests.size, 1);
 
 (async () => {
   // Unknown verified Google account gets no tier; unverified gets none either.
