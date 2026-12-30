@@ -102,7 +102,7 @@ assert.match(cloud, /分享・檢視者/);
 assert.match(cloud, /Shared by /);
 assert.match(cloud, /sharingEnabled=\(\)=>Boolean\(user&&!canManagePublic\(\)/);
 assert.match(index, /sharingSectionHtml\('list'\)/);
-assert.match(index, /data-folder-menu/);
+assert.match(index, /data-folder-action/);
 assert.match(index, /_cfitShared/);
 assert.match(builder, /sharingSectionHtml\('routine'\)/);
 assert.match(builder, /action==='share'/);
@@ -117,3 +117,13 @@ assert.notEqual(plan.toCopy[0].definition.id, 'custom-a');
 assert.match(cloud, /withReferencedPlaceholders/);
 
 console.log('sharing tests passed');
+
+// List card menu: dropdown like routines, no confirm-menu hack; duplicate op wired
+assert.doesNotMatch(index, /按「確定」共用此清單/);
+assert.match(index, /cfit-folder-menu-wrap/);
+assert.match(index, /data-folder-action/);
+for (const label of ['編輯', '複製', '刪除', '共用']) assert.ok(index.includes("listT('" + label + "'"), label);
+assert.match(index, /type:'duplicate',id,newId:uid\('list'\)/);
+assert.match(cloud, /operation\.type==='duplicate'/);
+// Card inner open button must not paint its own glass layer inside the card
+assert.match(index, /\.cfit-folder-card>button\.cfit-folder-open\.cfit-folder-open\{background:transparent!important/);

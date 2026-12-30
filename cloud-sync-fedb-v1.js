@@ -576,7 +576,15 @@ async function mutateLists(operation){
   }
   if(id===systemListId)throw Error('固定清單會自動更新，無法手動修改');
   const i=lists.findIndex(x=>x.id===id),folder=lists[i];
-  if(operation.type==='create'||operation.type==='edit'){
+  if(operation.type==='duplicate'){
+   const newId=String(operation.newId||''),name=String(operation.name||'').trim();
+   if(!folder)throw Error('清單已不存在');
+   if(!validListId(newId)||newId===systemListId||lists.some(x=>x.id===newId))throw Error('清單已存在');
+   if(!name||name.length>80)throw Error('清單名稱或圖示格式錯誤');
+   const customLists=lists.filter(x=>x.id!==systemListId).length;if(customLists>=listLimit())throw Error('最多建立 '+listLimit()+' 個清單（目前 '+customLists+' 個）');
+   lists.splice(i+1,0,{id:newId,name,icon:folder.icon,exerciseIds:[...folder.exerciseIds]});
+   if(order.length){const at=order.indexOf(id);if(at>=0)order.splice(at+1,0,newId);else order.push(newId);}
+  }else if(operation.type==='create'||operation.type==='edit'){
    const name=String(operation.name||'').trim(),icon=operation.icon;
    const changingName=operation.type==='create'||operation.name!==undefined,changingIcon=operation.type==='create'||operation.icon!==undefined;
    if(!validListId(id)||(changingName&&(!name||name.length>80))||(changingIcon&&!listIcons.includes(icon)))throw Error('清單名稱或圖示格式錯誤');

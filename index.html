@@ -797,9 +797,18 @@ html[data-theme] #cfitAccountMenu #cloudBar{display:flex;flex-direction:column;a
 .cfit-list-head h2,.cfit-folder-title h2{margin:0}
 .cfit-folder-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(178px,1fr));gap:12px}
 .cfit-folder-card{position:relative;border:1px solid var(--line);border-radius:15px;background:var(--card);min-width:0}
-.cfit-folder-open{display:flex;flex-direction:column;gap:10px;align-items:flex-start;text-align:left;width:100%;min-height:132px;padding:16px 42px 16px 16px;background:transparent;border:0;color:var(--ink);border-radius:15px}
+.cfit-folder-open{display:flex;flex-direction:column;gap:10px;align-items:flex-start;text-align:left;width:100%;height:100%;min-height:132px;padding:16px 42px 16px 16px;background:transparent;border:0;color:var(--ink);border-radius:15px;box-sizing:border-box}
 .cfit-folder-open strong,.cfit-folder-title h2{overflow-wrap:anywhere}
 .cfit-folder-menu{position:absolute;right:8px;top:8px;border:0}
+.cfit-folder-menu-wrap{position:absolute;right:8px;top:8px;z-index:41}
+.cfit-folder-menu-wrap>summary{list-style:none;cursor:pointer}
+.cfit-folder-menu-wrap>summary::-webkit-details-marker{display:none}
+.cfit-folder-menu-wrap .cfit-folder-menu{position:static}
+.cfit-folder-menu-list{position:absolute;right:0;top:calc(100% + 6px);z-index:42;display:grid;gap:6px;min-width:132px;padding:8px;border:1px solid var(--line);border-radius:12px;background:var(--card);box-shadow:0 12px 32px rgba(0,0,0,.22)}
+.cfit-folder-menu-list .btn{width:100%;text-align:left}
+html[data-cfit-bg][data-theme=dark] body main .cfit-folder-menu-list{background:rgba(0,0,0,calc(0.18 + var(--cfit-bg-overlay,.35)*0.75))!important;backdrop-filter:blur(18px) saturate(140%);-webkit-backdrop-filter:blur(18px) saturate(140%);border-color:rgba(255,121,0,.55)}
+html[data-cfit-bg][data-theme=light] body main .cfit-folder-menu-list{background:rgba(255,255,255,calc(0.18 + var(--cfit-bg-overlay,.35)*0.75))!important;backdrop-filter:blur(18px) saturate(140%);-webkit-backdrop-filter:blur(18px) saturate(140%);border-color:rgba(255,121,0,.55)}
+html[data-cfit-bg][data-theme] body main .cfit-folder-card>button.cfit-folder-open.cfit-folder-open{background:transparent!important;background-image:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;box-shadow:none!important;border:0!important}
 .cfit-list-icon{color:#ff7900;width:34px;height:34px;display:block;flex:none}
 html[data-theme=light] .cfit-list-icon{color:#ff7900}
 .cfit-folder-title{display:flex;gap:12px;align-items:center;margin:14px 0 20px}
@@ -901,7 +910,7 @@ html[data-theme=dark] :is(.cfit-folder-exercise-copy,.cfit-folder-match) strong{
 .tabs{width:min(410px,calc(100vw - 20px));max-width:410px}
 .unified-search .filter-row{grid-template-columns:repeat(2,minmax(0,1fr)) minmax(0,1.35fr)}
 @media(max-width:950px){.unified-search .filter-row{grid-template-columns:repeat(2,minmax(0,1fr))}.unified-search .filter-row .field:last-child{grid-column:1/-1}}
-@media(max-width:440px){.cfit-folder-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.cfit-folder-open{padding:12px 30px 12px 12px}.cfit-folder-menu{right:3px;top:3px;padding:5px}.cfit-folder-row-tools .btn{min-width:26px;padding:5px}.cfit-list-dialog{padding:12px}}
+@media(max-width:440px){.cfit-folder-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.cfit-folder-open{padding:12px 30px 12px 12px}.cfit-folder-menu{right:3px;top:3px;padding:5px}.cfit-folder-menu-wrap{right:3px;top:3px}.cfit-folder-menu-wrap .cfit-folder-menu{padding:5px}.cfit-folder-row-tools .btn{min-width:26px;padding:5px}.cfit-list-dialog{padding:12px}}
 </style><style>@media(pointer:coarse){html,body{touch-action:pan-x pan-y} input:not([type=checkbox]):not([type=radio]),textarea,select,[contenteditable=true]{font-size:16px!important}.qh-scrub-overlay{touch-action:none}}
 #workoutDraftPrompt{width:min(420px,calc(100% - 32px));padding:20px}#workoutDraftPrompt .toolbar{justify-content:flex-end;flex-wrap:wrap}</style>
 <style id="cfitlog-search-page-navigation">
@@ -1452,17 +1461,23 @@ function renderLists(){
  const rows=listRows(),folder=rows.find(x=>x.id===openListId);
  if(!folder){openListId='';
   root.innerHTML='<div class="cfit-list-head"><h2>'+listT('我的清單','My lists')+'</h2><button type="button" class="btn primary small" id="cfitNewFolder">＋ '+listT('新增清單','New list')+'</button></div>'+
-   (rows.length?'<div class="cfit-folder-grid">'+rows.map(x=>{const sharedOut=window.CFitSharing?.sharedOutFor(x.system?'library':'list',x.system?'library':x.id);return '<article class="cfit-folder-card" data-folder-card="'+esc(x.id)+'"><button type="button" class="cfit-folder-open" aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown" data-folder-open="'+esc(x.id)+'">'+listIcon(x.icon)+'<strong data-cfit-user-text>' +esc(x.name+(x.legacyName?listT('（原清單）',' (original list)'):''))+'</strong><span class="muted">'+(listT(x.exerciseIds.length+' 個動作',x.exerciseIds.length+' exercises'))+'</span>'+(sharedOut?'<span class="muted">'+listT('已共用給 '+sharedOut.memberEmails.length+' 人','Shared with '+sharedOut.memberEmails.length)+'</span>':'')+'</button>'+(window.CFitSharing?.enabled?'<button type="button" class="btn small cfit-folder-menu" data-folder-menu="'+esc(x.id)+'" data-folder-system="'+(x.system?'1':'')+'" aria-label="'+listT('更多操作','More actions')+'" title="'+listT('更多操作','More actions')+'">⋯</button>':x.system?'':'<button type="button" class="btn small cfit-folder-menu" data-folder-edit="'+esc(x.id)+'" aria-label="'+listT('編輯清單','Edit list')+'" title="'+listT('編輯清單','Edit list')+'">⋯</button>')+'</article>';}).join('')+'</div>':'<div class="empty">'+listT('尚未建立清單，按「新增清單」開始。','Create your first list to get started.')+'</div>')+(window.CFitSharing?.sharingSectionHtml('list')||'');
+   (rows.length?'<div class="cfit-folder-grid">'+rows.map(x=>{const sharedOut=window.CFitSharing?.sharedOutFor(x.system?'library':'list',x.system?'library':x.id),sharing=!!window.CFitSharing?.enabled,item=(action,label,cls='',dis='')=>'<button type="button" class="btn small '+cls+'" data-folder-action="'+action+'" data-folder-id="'+esc(x.id)+'" '+dis+'>'+label+'</button>',menu=x.system?(sharing?item('share',sharedOut?listT('管理共用','Manage sharing'):listT('共用','Share')):''):item('edit',listT('編輯','Edit'))+item('duplicate',listT('複製','Duplicate'),'',rows.filter(r=>!r.system).length>=(window.CloudTraining?.listLimit??Infinity)?'disabled':'')+item('delete',listT('刪除','Delete'),'danger')+(sharing?item('share',sharedOut?listT('管理共用','Manage sharing'):listT('共用','Share')):'');return '<article class="cfit-folder-card" data-folder-card="'+esc(x.id)+'"><button type="button" class="cfit-folder-open" aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown" data-folder-open="'+esc(x.id)+'">'+listIcon(x.icon)+'<strong data-cfit-user-text>' +esc(x.name+(x.legacyName?listT('（原清單）',' (original list)'):''))+'</strong><span class="muted">'+(listT(x.exerciseIds.length+' 個動作',x.exerciseIds.length+' exercises'))+'</span>'+(sharedOut?'<span class="muted">'+listT('已共用給 '+sharedOut.memberEmails.length+' 人','Shared with '+sharedOut.memberEmails.length)+'</span>':'')+'</button>'+(menu?'<details class="cfit-folder-menu-wrap"><summary class="btn small cfit-folder-menu" aria-label="'+listT('更多操作','More actions')+'" title="'+listT('更多操作','More actions')+'">⋯</summary><div class="cfit-folder-menu-list">'+menu+'</div></details>':'')+'</article>';}).join('')+'</div>':'<div class="empty">'+listT('尚未建立清單，按「新增清單」開始。','Create your first list to get started.')+'</div>')+(window.CFitSharing?.sharingSectionHtml('list')||'');
   root.querySelector('#cfitNewFolder').onclick=()=>openFolderCreator();
   root.querySelectorAll('[data-folder-open]').forEach(b=>b.onclick=()=>{openListId=b.dataset.folderOpen;renderLists();});
-  root.querySelectorAll('[data-folder-edit]').forEach(b=>b.onclick=()=>beginFolderEdit(b.dataset.folderEdit));
-  root.querySelectorAll('[data-folder-menu]').forEach(b=>b.onclick=()=>{
-   const system=b.dataset.folderSystem==='1',id=b.dataset.folderMenu;
-   if(system){window.CFitSharing.openShareDialog('library','library');return;}
-   const choice=window.CFitSharing.sharedOutFor('list',id)
-    ?confirm(listT('已共用。按「確定」管理共用，按「取消」編輯清單。','Shared. OK to manage sharing, Cancel to edit the list.'))
-    :confirm(listT('按「確定」共用此清單，按「取消」編輯清單。','OK to share this list, Cancel to edit it.'));
-   if(choice)window.CFitSharing.openShareDialog('list',id);else beginFolderEdit(id);
+  root.querySelectorAll('.cfit-folder-menu-wrap').forEach(d=>d.addEventListener('toggle',()=>{if(d.open)root.querySelectorAll('.cfit-folder-menu-wrap[open]').forEach(o=>{if(o!==d)o.open=false;});}));
+  if(!window.__cfitFolderMenuBound){window.__cfitFolderMenuBound=true;document.addEventListener('click',e=>{document.querySelectorAll('.cfit-folder-menu-wrap[open]').forEach(d=>{if(!d.contains(e.target))d.open=false;});});document.addEventListener('keydown',e=>{if(e.key==='Escape')document.querySelectorAll('.cfit-folder-menu-wrap[open]').forEach(d=>d.open=false);});}
+  root.querySelectorAll('[data-folder-action]').forEach(b=>b.onclick=()=>{
+   const id=b.dataset.folderId,action=b.dataset.folderAction,folder=listById(id);
+   b.closest('details')?.removeAttribute('open');
+   if(!folder||listBusy)return;
+   if(action==='edit')beginFolderEdit(id);
+   else if(action==='share')window.CFitSharing.openShareDialog(folder.system?'library':'list',folder.system?'library':id);
+   else if(action==='delete'){if(confirm(listT('確定刪除此清單？不會刪除動作或訓練紀錄。','Delete this list? Exercises and workout records will be kept.')))listAction({type:'delete',id});}
+   else if(action==='duplicate'){
+    let suffix=listT('（副本）',' (copy)'),name=folder.name.slice(0,80-suffix.length)+suffix,n=2;
+    while(listNameTaken(name)){suffix=listT('（副本'+n+'）',' (copy '+n+')');name=folder.name.slice(0,80-suffix.length)+suffix;n++;}
+    listAction({type:'duplicate',id,newId:uid('list'),name});
+   }
   });
   const folderGrid=root.querySelector('.cfit-folder-grid');if(folderGrid)enableFolderDragging(folderGrid,null);
   return;
@@ -1490,7 +1505,7 @@ function renderLists(){
 }
 function enableFolderDragging(grid,id){
  let drag=null;
- const folders=id===null,cardSelector=folders?'[data-folder-card]':'[data-list-card]',buttonSelector=folders?'[data-folder-open]':'[data-list-exercise]',menuSelector=folders?'[data-folder-edit]':'[data-list-remove]';
+ const folders=id===null,cardSelector=folders?'[data-folder-card]':'[data-list-card]',buttonSelector=folders?'[data-folder-open]':'[data-list-exercise]',menuSelector=folders?'.cfit-folder-menu-wrap':'[data-list-remove]';
  const cardId=row=>folders?row.dataset.folderCard:row.dataset.listCard;
  const cards=()=>[...grid.querySelectorAll(cardSelector)];
  const activePage=()=>state.page==='lists'&&(folders?!openListId:openListId===id);
@@ -4440,7 +4455,7 @@ document.querySelector('#restorePublicCatalog').onclick=openCatalogRestore;
 document.querySelector('#cancelCatalogRestore').onclick=()=>document.querySelector('#restoreCatalogDialog').close();
 document.querySelector('#confirmCatalogRestore').onclick=submitCatalogRestore;
 renderAll()});
-</script><script src="routine-model.js?v=20261229-sidemerge1"></script><script src="workout-session.js?v=20261229-sessionsep1"></script><script src="routine-workout-ui.js?v=20261229-sidebadge1"></script><script src="routine-builder.js?v=20261230-vvip1"></script><script src="sharing-model.js?v=20261230-share1"></script><script type="module" src="cloud-sync-fedb-v1.js?v=20261230-share1"></script><script id="cfitlog-startup-watchdog">(function(){
+</script><script src="routine-model.js?v=20261229-sidemerge1"></script><script src="workout-session.js?v=20261229-sessionsep1"></script><script src="routine-workout-ui.js?v=20261229-sidebadge1"></script><script src="routine-builder.js?v=20261230-vvip1"></script><script src="sharing-model.js?v=20261230-share1"></script><script type="module" src="cloud-sync-fedb-v1.js?v=20261230-listmenu1"></script><script id="cfitlog-startup-watchdog">(function(){
 const status=document.getElementById('cloudStatus'),button=document.getElementById('googleLogin');
 if(!status||!button)return;
 setTimeout(()=>{if(window.CloudTraining)return;
