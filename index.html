@@ -1951,8 +1951,11 @@ function galleryFor(e){
   &&(/^(?:data:image\/(?:webp|jpeg|png);base64,[A-Za-z0-9+/]+={0,2}|https:\/\/[^\s"'<>]+)$/.test(e.thumbnailUrl))?e.thumbnailUrl:'';
  const published=window.CloudTraining?.getPublicGallery?.(e.id)||{images:[],cover:''};
  const uploaded=published.images.map(x=>({id:'public:'+x.id,url:x.url,label:'公用圖片',published:true}));
- const frameUrls=[['public:start',e.imageStartUrl,'起始姿勢'],['public:end',e.imageEndUrl,'結束姿勢']].filter(([,u])=>typeof u==='string'&&/^https:\/\/[^\s"'<>]+$/.test(u)).map(([id,url,label])=>({id,url,label,published:true}));
- const pub=[...uploaded,...frameUrls,...(!frameUrls.length&&pubUrl?[{id:'public:thumbnail',url:pubUrl,label:'公用庫縮圖'}]:[])];
+ const frameEntries=[['public:start',e.imageStartUrl,'起始姿勢'],['public:end',e.imageEndUrl,'結束姿勢']].filter(([,u])=>typeof u==='string'&&/^https:\/\/[^\s"'<>]+$/.test(u));
+ const frameKeys=e.imageFrames&&typeof e.imageFrames==='object'?Object.keys(e.imageFrames):[];
+ const uniqueFrameUrls=[...new Set(frameEntries.map(([,u])=>u))];
+ const frameUrls=(uniqueFrameUrls.length<=1||frameKeys.length===1?frameEntries.slice(0,1).map(([id,url])=>({id,url,label:'動作示意',published:true})):frameEntries.map(([id,url,label])=>({id,url,label,published:true})));
+ const pub=[...uploaded,...frameUrls,...(!frameUrls.length&&pubUrl?[{id:'public:thumbnail',url:pubUrl,label:'公用庫縮圖'}]:[])].filter((x,i,a)=>a.findIndex(y=>y.url===x.url)===i);
  const images=[...pub,...system,...personal.images.map(x=>({id:'personal:'+x.id,url:x.url,label:'個人圖片',private:true}))];
  const cover=images.find(x=>x.id===personal.cover)||uploaded.find(x=>x.id===published.cover)||pub.find(x=>x.id==='public:thumbnail')||system[0]||images[0];
  return {images,cover,personal,defaults,system,pub,uploaded,published};
