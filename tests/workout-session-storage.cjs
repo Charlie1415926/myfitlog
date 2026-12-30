@@ -41,3 +41,11 @@ const A=context.A,start=id=>({type:'start',sessionId:id,planId:'plan',revision:'
  assert(writes.every(k=>/^users\/[AB]\/(settings\/active-workout-routine-v1|records\/ex)$/.test(k)));
  console.log('Storage: atomic failure, retry, record preservation, account switch, guest, missing exercise and write scope passed.');
 })().catch(err=>{console.error(err);process.exitCode=1});
+
+// Stale session with an empty plan snapshot must not block starting routines
+{
+  const W = require('../workout-session.js');
+  const base = { version: 1, id: 's1', startedAt: '2026-12-30T00:00:00.000Z', updatedAt: '2026-12-30T00:00:00.000Z', status: 'active', finishedAt: null, results: [] };
+  assert.equal(W.read({ ...base, plan: { id: 'p1', title: 'TEST', items: [], revision: 'r1' } }), null);
+  assert.throws(() => W.read({ ...base, plan: { id: 'p1', title: 'TEST', items: 'bad', revision: 'r1' } }));
+}

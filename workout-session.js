@@ -20,6 +20,10 @@
  }
  function read(data){
   if(data==null)return null;
+  // A stale session whose plan snapshot has no exercises (or no title) holds no
+  // sets and no results worth protecting; treat it as no session instead of
+  // blocking every routine's start button with a validation error.
+  if(data.plan&&Array.isArray(data.plan.items)&&(!data.plan.items.length||!String(data.plan.title||'').trim()))return null;
   if(data.version!==1||!sid(data.id)||!iso(data.startedAt)||!iso(data.updatedAt)||!['active','finished'].includes(data.status)||!Array.isArray(data.results))fail('訓練進度格式異常，已停止寫入');
   const plan=M.normalize(data.plan,{strict:true}),all=steps(plan);
   if(!plan.revision||all.length>MAX_SETS||data.results.length>all.length||data.status==='active'&&data.results.length===all.length)fail('訓練進度格式異常，已停止寫入');
