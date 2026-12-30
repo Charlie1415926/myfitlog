@@ -1428,7 +1428,7 @@ function primaryTrainingSummary(e){
 const EQUIPMENT_EN={'徒手':'Bodyweight','啞鈴':'Dumbbell','槓鈴':'Barbell','壺鈴':'Kettlebell','Cable':'Cable','器械':'Machine','訓練椅':'Bench','彈力帶':'Resistance band','槓片':'Weight plate','仰臥起坐板':'Sit-up bench','羅馬椅':'Roman chair','滾筒':'Foam roller','藥球':'Medicine ball','抗力球':'Stability ball','EZ 曲桿':'EZ curl bar','其他':'Other'};
 const equipmentLabel=x=>document.documentElement.lang==='en'?(EQUIPMENT_EN[x]||x):x;
 const listIcon=(icon)=>'<svg class="cfit-list-icon" viewBox="0 0 64 64" aria-hidden="true"><use href="./assets/cfitlog-list-icons.svg?v=20261218-list1#'+(LIST_ICON_KEYS.includes(icon)?icon:'brand')+'"></use></svg>';
-let openListId='',openSharedId='',sharedPick=new Set(),listScope=null,listBusy=false,listPicker=null,listEdit=null,folderSearch=null,cancelListDrag=null,listClickGuardUntil=0;
+let openListId='',openSharedId='',sharedPick=new Set(),systemDeleteMode=false,listScope=null,listBusy=false,listPicker=null,listEdit=null,folderSearch=null,cancelListDrag=null,listClickGuardUntil=0;
 const listRows=()=>window.CloudTraining?.getLists?.()||[];
 const listReady=()=>!!window.CloudTraining?.listsReady;
 const listById=id=>listRows().find(x=>x.id===id);
@@ -1523,20 +1523,30 @@ function renderLists(){
  const ids=folder.exerciseIds.filter(id=>!edit?.removed.has(id));
  const name=edit?'<div><label for="cfitInlineListName" class="label">'+listT('清單名稱','List name')+'</label><input id="cfitInlineListName" class="input" form="cfitInlineEdit" maxlength="80" required data-cfit-user-text value="'+esc(edit.name)+'"></div>':'<h2 data-cfit-user-text>'+esc(folder.name)+'</h2>';
  const icon=edit?'<button type="button" id="cfitInlineIconToggle" class="btn small cfit-inline-icon" aria-controls="cfitInlineIcons" aria-expanded="'+edit.iconsOpen+'" aria-label="'+listT('更換圖示','Change icon')+'">'+listIcon(edit.icon)+'</button>':listIcon(folder.icon);
- const toolbar=folder.system?'<div class="cfit-list-head" style="justify-content:flex-end"><button type="button" class="btn small" id="cfitSearchFolder" aria-haspopup="dialog">'+listT('搜尋此清單','Search this list')+'</button></div>':edit?'<form class="cfit-list-head cfit-inline-actions" id="cfitInlineEdit"><button class="btn danger small" type="button" id="cfitInlineDelete">'+listT('刪除清單','Delete list')+'</button><div><button class="btn small" type="button" id="cfitInlineCancel">'+listT('取消','Cancel')+'</button> <button class="btn primary small" type="submit" id="cfitInlineDone" data-list-save>'+listT('完成編輯','Done')+'</button></div></form><div data-inline-status role="status"></div>':'<div class="cfit-list-head"><button type="button" class="btn primary" id="cfitAddToFolder">＋ '+listT('加入動作','Add exercises')+'</button><button type="button" class="btn small" id="cfitSearchFolder" aria-haspopup="dialog">'+listT('搜尋此清單','Search this list')+'</button></div>';
+ const toolbar=folder.system?'<div class="cfit-list-head" style="justify-content:flex-end;gap:8px"><button type="button" class="btn small'+(systemDeleteMode?' primary':'')+'" id="cfitSystemDeleteToggle">'+(systemDeleteMode?listT('完成刪除','Done'):listT('刪除動作','Delete exercises'))+'</button><button type="button" class="btn small" id="cfitSearchFolder" aria-haspopup="dialog">'+listT('搜尋此清單','Search this list')+'</button></div>':edit?'<form class="cfit-list-head cfit-inline-actions" id="cfitInlineEdit"><button class="btn danger small" type="button" id="cfitInlineDelete">'+listT('刪除清單','Delete list')+'</button><div><button class="btn small" type="button" id="cfitInlineCancel">'+listT('取消','Cancel')+'</button> <button class="btn primary small" type="submit" id="cfitInlineDone" data-list-save>'+listT('完成編輯','Done')+'</button></div></form><div data-inline-status role="status"></div>':'<div class="cfit-list-head"><button type="button" class="btn primary" id="cfitAddToFolder">＋ '+listT('加入動作','Add exercises')+'</button><button type="button" class="btn small" id="cfitSearchFolder" aria-haspopup="dialog">'+listT('搜尋此清單','Search this list')+'</button></div>';
  const icons=edit?'<div class="cfit-icon-choices" id="cfitInlineIcons" '+(edit.iconsOpen?'':'hidden')+'>'+LIST_ICON_KEYS.map(key=>'<button type="button" class="btn cfit-inline-choice" data-inline-icon="'+key+'" aria-pressed="'+(key===edit.icon)+'">'+listIcon(key)+'<small>'+listT(...LIST_ICON_LABELS[key])+'</small></button>').join('')+'</div>':'';
  root.innerHTML='<div class="cfit-list-head"><button type="button" class="btn small" id="cfitListsBack">‹ '+listT('我的清單','My lists')+'</button>'+(edit||folder.system?'':'<button type="button" class="btn small" id="cfitFolderEdit">'+listT('編輯清單','Edit list')+'</button>')+'</div><div class="cfit-folder-title">'+icon+'<div>'+name+'<span class="muted">'+listT(ids.length+' 個動作',ids.length+' exercises')+'</span></div></div>'+icons+toolbar+
   (ids.length?'<div class="cfit-folder-exercises">'+ids.map(eid=>{
    const e=catalog.get(eid),desc='<span class="cfit-folder-exercise-copy"><strong>'+(e?exerciseNameMarkup(e):esc(listT('動作已不存在','Exercise unavailable')))+'</strong>'+(e?'<small class="muted">'+esc(primaryTrainingSummary(e))+'</small>':'')+'</span>';
    const thumbnail=e?exerciseThumb(e):'';
    const content=edit?'<div class="cfit-folder-exercise-link">'+thumbnail+desc+'</div>':'<button type="button" class="cfit-folder-exercise-link" data-list-exercise="'+esc(eid)+'" aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown" '+(!e?'disabled':'')+'>'+thumbnail+desc+'</button>';
-   return '<div class="cfit-folder-exercise" data-list-card="'+esc(eid)+'">'+content+(edit?'<button class="btn small danger list-remove" type="button" data-list-remove="'+esc(eid)+'" aria-label="'+esc(listT('從清單移除','Remove from list')+(e?' · '+e.name:''))+'" title="'+listT('從清單移除','Remove from list')+'">×</button>':'')+'</div>';
+   return '<div class="cfit-folder-exercise" data-list-card="'+esc(eid)+'">'+content+(edit?'<button class="btn small danger list-remove" type="button" data-list-remove="'+esc(eid)+'" aria-label="'+esc(listT('從清單移除','Remove from list')+(e?' · '+e.name:''))+'" title="'+listT('從清單移除','Remove from list')+'">×</button>':folder.system&&systemDeleteMode?'<button class="btn small danger list-remove" type="button" data-system-delete="'+esc(eid)+'" aria-label="'+esc(listT('刪除動作','Delete exercise')+(e?' · '+e.name:''))+'" title="'+listT('刪除動作','Delete exercise')+'">×</button>':'')+'</div>';
   }).join('')+'</div>':'<div class="empty">'+listT('清單內還沒有動作。','No exercises in this list yet.')+'</div>');
  root.querySelector('#cfitListsBack').onclick=()=>{if(!listBusy){listEdit=null;openListId='';renderLists();}};
  if(edit){bindInlineListEditor(root,folder);return;}
  const editButton=root.querySelector('#cfitFolderEdit');if(editButton)editButton.onclick=()=>beginFolderEdit(folder.id);
  const addButton=root.querySelector('#cfitAddToFolder');if(addButton)addButton.onclick=()=>openListPicker(folder.id);
  root.querySelector('#cfitSearchFolder').onclick=()=>openFolderSearch(folder.id);
+ const delToggle=root.querySelector('#cfitSystemDeleteToggle');
+ if(delToggle)delToggle.onclick=()=>{systemDeleteMode=!systemDeleteMode;renderLists();};
+ root.querySelectorAll('[data-system-delete]').forEach(b=>b.onclick=async()=>{
+  const eid=b.dataset.systemDelete,e=catalog.get(eid),usage=window.CloudTraining?.exerciseUsage?.(eid)||{lists:0,routines:0};
+  const name=e?exerciseName(e):eid;
+  if(!confirm(listT('確定刪除「'+name+'」？\n・其他清單中有這個動作的會一併移除（'+usage.lists+' 個清單）\n・課表中有這個動作的，該動作整組會消失（'+usage.routines+' 份課表）\n・歷史訓練紀錄保留','Delete "'+name+'"? It will be removed from '+usage.lists+' list(s) and '+usage.routines+' routine(s). History is kept.')))return;
+  b.disabled=true;
+  try{await window.CloudTraining.deleteOwnExercise(eid);state.exercises=state.exercises.filter(x=>String(x.id)!==eid);renderLists();toast(listT('已刪除「'+name+'」','Deleted "'+name+'"'));}
+  catch(err){b.disabled=false;toast(err.message||String(err));}
+ });
  root.querySelectorAll('[data-list-exercise]').forEach(b=>b.onclick=()=>openFolderExercise(b.dataset.listExercise));
  const grid=root.querySelector('.cfit-folder-exercises');if(grid&&!folder.system)enableFolderDragging(grid,folder.id);
 }
@@ -4492,7 +4502,7 @@ document.querySelector('#restorePublicCatalog').onclick=openCatalogRestore;
 document.querySelector('#cancelCatalogRestore').onclick=()=>document.querySelector('#restoreCatalogDialog').close();
 document.querySelector('#confirmCatalogRestore').onclick=submitCatalogRestore;
 renderAll()});
-</script><script src="routine-model.js?v=20261229-sidemerge1"></script><script src="workout-session.js?v=20261230-emptysession1"></script><script src="routine-workout-ui.js?v=20261229-sidebadge1"></script><script src="routine-builder.js?v=20261230-startreason1"></script><script src="sharing-model.js?v=20261230-share1"></script><script type="module" src="cloud-sync-fedb-v1.js?v=20261230-sharedpage1"></script><script id="cfitlog-startup-watchdog">(function(){
+</script><script src="routine-model.js?v=20261229-sidemerge1"></script><script src="workout-session.js?v=20261230-emptysession1"></script><script src="routine-workout-ui.js?v=20261229-sidebadge1"></script><script src="routine-builder.js?v=20261230-startreason1"></script><script src="sharing-model.js?v=20261230-share1"></script><script type="module" src="cloud-sync-fedb-v1.js?v=20261230-delex1"></script><script id="cfitlog-startup-watchdog">(function(){
 const status=document.getElementById('cloudStatus'),button=document.getElementById('googleLogin');
 if(!status||!button)return;
 setTimeout(()=>{if(window.CloudTraining)return;

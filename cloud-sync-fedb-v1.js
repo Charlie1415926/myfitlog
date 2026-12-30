@@ -579,6 +579,12 @@ async function mutateLists(operation){
    tx.set(ref,value);
    return {lists,folderOrder:current};
   }
+  if(operation.type==='removeExerciseEverywhere'){
+   const exId=String(operation.exerciseId||'');
+   for(const folder of lists)folder.exerciseIds=folder.exerciseIds.filter(x=>x!==exId);
+   const value={...(stored||{}),lists,folderOrder:order};
+   tx.set(ref,value);return {lists,folderOrder:order};
+  }
   if(id===systemListId)throw Error('固定清單會自動更新，無法手動修改');
   const i=lists.findIndex(x=>x.id===id),folder=lists[i];
   if(operation.type==='duplicate'){
@@ -3460,6 +3466,30 @@ if(typeof document!=='undefined'&&document.addEventListener)document.addEventLis
   }
  }catch(e){window.StrengthApp?.notifySyncError?.(e.message||String(e));}
 });
+function exerciseUsage(id){
+ const exId=String(id);
+ return {lists:exerciseLists.filter(x=>x.exerciseIds.includes(exId)).length,
+  routines:routinePlans.filter(pl=>pl.items.some(x=>String(x.exerciseId)===exId)).length};
+}
+async function deleteOwnExercise(id){
+ const exId=String(id);
+ if(canManagePublic())throw Error('管理員模式不能刪除個人動作');
+ // 1) Remove from every custom list. 2) Remove the item from routines
+ // (that exercise's sets disappear from the plan). Records are kept.
+ await mutateLists({type:'removeExerciseEverywhere',exerciseId:exId});
+ for(const plan of routinePlans.filter(pl=>pl.items.some(x=>String(x.exerciseId)===exId))){
+  const next={...copy(plan),items:plan.items.filter(x=>String(x.exerciseId)!==exId)};
+  await mutateRoutines({type:'save',id:plan.id,expectedRevision:plan.revision??null,
+   revision:'rev-'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),plan:next});
+ }
+ // 3) Delete/hide the definition itself.
+ if(!user){
+  const data=readLocal();delete data.definitions[exId];storeLocal(data);refresh();
+ }else{
+  await writePersonalMutations([[exId,memberShared.has(exId)?{id:exId,_cfitHidden:true}:null]]);
+ }
+ scheduleShareSync();
+}
 async function copySharedExercises(itemId,exerciseIds){
  let copied=0;
  for(const exId of exerciseIds){await copySharedItem(itemId,String(exId));copied++;}
@@ -3474,7 +3504,7 @@ window.CFitSharing={openShareDialog,sharingSectionHtml,sharedOutFor,ensureOwnExe
  get enabled(){return sharingEnabled();},get loaded(){return sharingLoaded;},get error(){return sharingError;}};
 
 
-window.CloudTraining={get publicCopy(){return copy(publicCopy);},get copyReady(){return copyReady;},savePublicCopy,editPublicExercise,getPublicCatalog:()=>canManagePublic()?[...shared].filter(([id])=>String(id).startsWith('pub-')).map(([id,e])=>({...copy(e),id})):[] ,changePersonalDefinition,personalDefaultKind,definitionState:((id)=>{const st=definitionState(id);return st?{definitionModified:st.definitionModified,mediaModified:st.mediaModified,videoPrivate:st.videoPrivate,modified:st.modified}:null;}),setAccountMode,quotaInfo,getCustomIds:()=>customIds()||[],repairPublicCatalog,migratePublicMuscleAudit,separateOwnerCatalog,publishMemberShared,get imageLimit(){return galleryLimit();},get ownerWorkspace(){return ownerWorkspace();},isPublicEdit:writesPublic,get mode(){return accountMode();},get isPreview(){return false;},get signedIn(){return !!authenticatedUser;},get canUse(){return !!user||localReady;},get isLocal(){return !user;},previewLegacyMigration,applyLegacyMigration,rollbackLegacyMigration,previewOverlayCleanup,applyOverlayCleanup,get adminDailyMode(){return !!user&&isAdmin&&adminDaily;},get storageMode(){return !user?'guest':isAdmin?(adminDaily?'admin-daily':'admin-manage'):overlayMode?'overlay-v3':'snapshot-v2';},getPerformanceStats:metrics,get thumbnailError(){return thumbnailError;},get thumbnailReady(){return (!!user||localReady)&&thumbnailReady;},getGallery:id=>!canManagePublic()&&(user||localReady)?copy(thumbnailOverrides.get(id)||emptyGallery()):emptyGallery(),getPublicGallery,getPublicText,mutatePublicGallery,publicGalleryLimit,mutateGallery,getLists:()=>user||localReady?copy(visibleLists()):[],mutateLists,getRoutines:()=>routinesReady()?copy(routinePlans):[],mutateRoutines,getWorkoutSession:()=>workoutSessionReady()?copy(workoutSession):null,mutateWorkoutSession,get workoutSessionReady(){return workoutSessionReady();},get workoutSessionError(){return workoutSessionError;},get routineLimit(){return routineLimit();},get listLimit(){return listLimit();},get routinesReady(){return routinesReady();},get routineError(){return routineError;},get listsReady(){return (!!user||localReady)&&thumbnailReady;},importBaseCatalog,onLocalSave,flushNow:flush,syncExerciseFromPublic,inspectPublicRestore,restorePersonalFromPublic,updatePublicCatalog,get publicCatalogInfo(){return {total:publicCatalogTotal,checkedAt:publicCatalogCheckedAt,busy:Boolean(publicUpdatePromise),retained:[...retainedPublicIds]};},
+window.CloudTraining={deleteOwnExercise,exerciseUsage,get publicCopy(){return copy(publicCopy);},get copyReady(){return copyReady;},savePublicCopy,editPublicExercise,getPublicCatalog:()=>canManagePublic()?[...shared].filter(([id])=>String(id).startsWith('pub-')).map(([id,e])=>({...copy(e),id})):[] ,changePersonalDefinition,personalDefaultKind,definitionState:((id)=>{const st=definitionState(id);return st?{definitionModified:st.definitionModified,mediaModified:st.mediaModified,videoPrivate:st.videoPrivate,modified:st.modified}:null;}),setAccountMode,quotaInfo,getCustomIds:()=>customIds()||[],repairPublicCatalog,migratePublicMuscleAudit,separateOwnerCatalog,publishMemberShared,get imageLimit(){return galleryLimit();},get ownerWorkspace(){return ownerWorkspace();},isPublicEdit:writesPublic,get mode(){return accountMode();},get isPreview(){return false;},get signedIn(){return !!authenticatedUser;},get canUse(){return !!user||localReady;},get isLocal(){return !user;},previewLegacyMigration,applyLegacyMigration,rollbackLegacyMigration,previewOverlayCleanup,applyOverlayCleanup,get adminDailyMode(){return !!user&&isAdmin&&adminDaily;},get storageMode(){return !user?'guest':isAdmin?(adminDaily?'admin-daily':'admin-manage'):overlayMode?'overlay-v3':'snapshot-v2';},getPerformanceStats:metrics,get thumbnailError(){return thumbnailError;},get thumbnailReady(){return (!!user||localReady)&&thumbnailReady;},getGallery:id=>!canManagePublic()&&(user||localReady)?copy(thumbnailOverrides.get(id)||emptyGallery()):emptyGallery(),getPublicGallery,getPublicText,mutatePublicGallery,publicGalleryLimit,mutateGallery,getLists:()=>user||localReady?copy(visibleLists()):[],mutateLists,getRoutines:()=>routinesReady()?copy(routinePlans):[],mutateRoutines,getWorkoutSession:()=>workoutSessionReady()?copy(workoutSession):null,mutateWorkoutSession,get workoutSessionReady(){return workoutSessionReady();},get workoutSessionError(){return workoutSessionError;},get routineLimit(){return routineLimit();},get listLimit(){return listLimit();},get routinesReady(){return routinesReady();},get routineError(){return routineError;},get listsReady(){return (!!user||localReady)&&thumbnailReady;},importBaseCatalog,onLocalSave,flushNow:flush,syncExerciseFromPublic,inspectPublicRestore,restorePersonalFromPublic,updatePublicCatalog,get publicCatalogInfo(){return {total:publicCatalogTotal,checkedAt:publicCatalogCheckedAt,busy:Boolean(publicUpdatePromise),retained:[...retainedPublicIds]};},
  get hasUser(){return !!user;},get isAdmin(){return canManagePublic();},get configured(){return configured;},get favoriteScope(){return canManagePublic()?'public-admin':user?.uid||(localReady?localScope():null);},
  get ready(){return isReady();},get recovery(){return Boolean(user&&isAdmin&&!catalogReady&&recovery.size);}
 };
