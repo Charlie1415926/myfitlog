@@ -2081,7 +2081,7 @@ function renderThumbnailEditor(e,p){
   }else if(!cloud?.isAdmin&&usableData(cloud)&&selected){
    button(actions,t('設為封面','Set cover'),()=>save({type:'cover',cover:selected.id}),busy||!ready||selected.id===g.cover?.id);
    if(selected.private){const id=selected.id.slice(9);button(actions,'←',()=>save({type:'move',id,delta:-1}),busy||!ready);button(actions,'→',()=>save({type:'move',id,delta:1}),busy||!ready);button(actions,t('刪除圖片','Delete image'),()=>{if(confirm(t('刪除這張個人圖片？','Delete this image?')))save({type:'delete',id});},busy||!ready);}
-   else if(selected.id.startsWith('system:')){button(actions,t('刪除圖片','Delete image'),()=>{if(confirm(t('只在自己的帳號刪除這張預設圖片？可用恢復預設封面還原。','Hide this default image in your account? You can restore it later.')))save({type:'deleteSystem',id:selected.id});},busy||!ready);}
+   else if(selected.id.startsWith('system:')){button(actions,t('刪除圖片','Delete image'),()=>{if(confirm(t('只在自己的帳號刪除這張預設圖片？','Hide this default image in your account?')))save({type:'deleteSystem',id:selected.id});},busy||!ready);}
   }
  }
  wrap.append(preview,strip,actions,note,bar,file);
@@ -2090,19 +2090,12 @@ function renderThumbnailEditor(e,p){
   note.textContent=phase==='compressing'?t('正在壓縮照片…','Compressing photo…'):phase==='saving'?t('正在發布公用圖片…','Publishing public image…'):ready?t('公用圖片 '+g.uploaded.length+'/'+limit+' · 所有使用者同步後可見','Public images '+g.uploaded.length+'/'+limit+' · Visible to everyone after sync'):t('正在讀取公用動作庫…','Loading public catalog…');
   button(bar,t('新增公用圖片','Add public image'),()=>file.click(),disabled);
   file.onchange=()=>{const source=file.files[0];file.value='';if(source)save({type:'add',id:crypto.randomUUID()},source);};
-  button(bar,t('公用圖片網址','Public image URL'),()=>{const v=prompt(t('貼上 HTTPS 圖片網址（公開給所有使用者）','Enter a public HTTPS image URL'));if(v?.trim())save({type:'add',id:crypto.randomUUID(),url:v.trim()});},disabled);
  }else if(!cloud?.isAdmin&&usableData(cloud)){
   const phase=galleryOperations.get(key);
   note.textContent=phase==='compressing'?t('正在壓縮照片…','Compressing photo…'):phase==='saving'?t('正在儲存圖片…','Saving image…'):ready?t('圖片'+items.length+(Number.isFinite(cloud.imageLimit??10)?'/'+(cloud.imageLimit??10):'')+'  (自行新增圖片僅自己可見)','Images '+items.length+(Number.isFinite(cloud.imageLimit??10)?'/'+(cloud.imageLimit??10):'')+'  (Custom images are visible only to you)'):cloud.thumbnailError||(systemGalleryError?t('預設圖片資訊讀取失敗，請重新載入網頁。','Default image list unavailable. Reload the page.'):t('正在讀取圖片設定與預設圖片資訊…','Loading private and default images…'));
   const add=url=>save({type:'add',id:crypto.randomUUID(),url});
   button(bar,t('新增圖片','Add image'),()=>file.click(),busy||!ready||items.length>=(cloud.imageLimit??10));
   file.onchange=()=>{const source=file.files[0];file.value='';if(source)save({type:'add',id:crypto.randomUUID()},source);};
-  button(bar,t('圖片網址','Image URL'),()=>{const v=prompt(t('貼上 HTTPS 圖片網址','Enter HTTPS image URL'));if(v?.trim())add(v.trim());},busy||!ready||items.length>=(cloud.imageLimit??10));
-  button(bar,t('恢復預設封面','Restore default images'),()=>{
-   const needed=Math.max(0,g.personal.images.length+g.defaults.length-(cloud.imageLimit??10));
-   if(needed){note.textContent=t('請先刪除 '+needed+' 張圖片，預留 '+g.defaults.length+' 張預設圖片所需容量，再恢復預設封面。','Free '+needed+' image slots before restoring '+g.defaults.length+' default images.');return;}
-   save({type:'restore'});
-  },busy||!ready||(!g.personal.cover&&!(g.personal.hiddenSystem||[]).length&&g.system.length===g.defaults.length));
  }
  paint();const previous=p.querySelector('[data-exercise-gallery]');if(previous)previous.replaceWith(wrap);else head.after(wrap);if(!usableData(cloud)&&!items.length)wrap.hidden=true;
 }
