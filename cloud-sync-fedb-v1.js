@@ -21,7 +21,7 @@ const OVERLAY_MODE='overlay-v3';
 const OVERLAY_MANIFEST='assets/catalog-storage-v3.json';
 const publicRetiredError=()=>Error('公用動作庫已退役，此功能已停用；個人動作庫與訓練紀錄不受影響');
 let overlayMode=false,overlayBase=new Map();
-let adminDaily=false,modeSwitching=false,legacyMigrationRunning=false,migrationBlocked=false;
+let adminDaily=false,adminManage=false,modeSwitching=false,legacyMigrationRunning=false,migrationBlocked=false;
 let missingAdminIds=new Set();
 function stable(v){
  if(Array.isArray(v))return v.map(stable);
@@ -127,12 +127,12 @@ let authenticatedUser=null,previewMode=null,memberVip=false,quotaBase=null,local
 const separationMarker='catalog-separation-v1',systemListId='cfit-system-created-exercises';
 const accountMode=()=>previewMode||(!user?'guest':isAdmin?'admin':memberVip?'vip':'member');
 const ownerWorkspace=()=>isAdmin&&Boolean(user);
-const canManagePublic=()=>false; // public catalog retired; no manage mode
+const canManagePublic=()=>adminManage&&isAdmin&&Boolean(user)&&!previewMode;
 const exerciseLimit=()=>ownerAccount(authenticatedUser)?Infinity:accountMode()==='vip'?100:20;
 function ownerPublicBase(){return new Map();}
 function ownerPrivateBase(){return new Map();}
 function ownerCatalog(){return personalCatalog(merged(personal,pendingPersonal));}
-const writesPublic=()=>false;
+const writesPublic=id=>canManagePublic()&&String(id).startsWith('pub-');
 function currentPrivateBase(){return new Map();}
 function hasOwnerPrivate(id){return ownerWorkspace()&&merged(personal,pendingPersonal).has(id);}
 function displayedDefinition(id,e){return e;}
@@ -149,7 +149,7 @@ function readLocal(){
 }
 function storeLocal(data){localStorage.setItem(localKey(),JSON.stringify(data));localData=data;}
 function localCatalog(){return personalCatalog(new Map(Object.entries(localData?.definitions||{})));}
-function ownCatalog(){const own=!user?localCatalog():isAdmin?ownerCatalog():effectivePersonalCatalog();const out=new Map(shared);for(const [id,e] of own)out.set(id,e);return out;}
+function ownCatalog(){if(canManagePublic())return new Map([...shared].filter(([id])=>String(id).startsWith('pub-')));const own=!user?localCatalog():isAdmin?ownerCatalog():effectivePersonalCatalog();const out=new Map(shared);for(const [id,e] of own)out.set(id,e);return out;}
 // Referenced IDs without a definition (records/lists/routines/workout)
 // resolve to a placeholder so history and plans never break; the
 // placeholder is display-only and never written back as a definition.
@@ -721,12 +721,12 @@ function roleUI(){
  if(login)login.hidden=signed;if(logout)logout.hidden=!signed;
  const mode=accountMode(),label=startupT(({guest:'訪客',member:'一般會員',vip:'VIP 會員',admin:'管理員'})[mode],({guest:'Guest',member:'Member',vip:'VIP',admin:'Administrator'})[mode]);
  if(cloudUser)cloudUser.textContent=(signed?(authenticatedUser.displayName||authenticatedUser.email||'Google 使用者'):'訪客')+' · '+label+(previewMode==='guest'?startupT('（本機測試）',' (local preview)'):previewMode?startupT('（共用個人雲端）',' (shared personal cloud)'):'');
- const access=$('#publicShareOpen');if(access)access.hidden=!canManagePublic();
+ const access=$('#publicShareOpen');if(access)access.hidden=true;
  const switcher=$('#cfitModeSwitcher'),select=$('#cfitModeSelect');
  if(switcher)switcher.hidden=!ownerAccount(authenticatedUser);
  if(select){if(ownerAccount(authenticatedUser)&&![...select.options].some(o=>o.value==='admin')){const o=document.createElement('option');o.value='admin';o.textContent=startupT('管理員','Administrator');select.appendChild(o);}select.value=mode;select.disabled=modeSwitching||repairingPublic;}
- const audit=$('#cfitPublicRepair');if(audit){audit.hidden=!canManagePublic();audit.disabled=repairingPublic||!isReady();}
- const muscleAudit=$('#cfitMuscleAudit');if(muscleAudit){muscleAudit.hidden=!canManagePublic();muscleAudit.disabled=repairingPublic||!isReady();}
+ const audit=$('#cfitPublicRepair');if(audit){audit.hidden=true;audit.disabled=repairingPublic||!isReady();}
+ const muscleAudit=$('#cfitMuscleAudit');if(muscleAudit){muscleAudit.hidden=true;muscleAudit.disabled=repairingPublic||!isReady();}
  const separate=$('#cfitSeparateCatalog');if(separate){separate.hidden=true;}
  const memberShare=$('#cfitMemberShare');if(memberShare){memberShare.hidden=!ownerWorkspace()||canManagePublic();memberShare.disabled=repairingPublic||writing||!isReady();}
  const legacyCheck=$('#cfitLegacyCheck');if(legacyCheck){legacyCheck.hidden=true;}
@@ -2080,9 +2080,9 @@ async function editPublicExercise(before,edited,languageEdit=null){
   const ref=sdk.doc(sdk.db,'catalog','exercises','items',id),doc=await tx.get(ref);
   check();
   const old={...doc.data(),id};
-  if(!doc.exists()||!dbExercise(id,old)||!sameDefinition(before,old))throw Error('公用動作已更新，請重新開啟');
+  if(!doc.exists()||!String(id).startsWith('pub-')||!sameDefinition(before,old))throw Error('公用動作已更新，請重新開啟');
   const next=withoutHistory(old);
-  if(!languageEdit?.textOnly)for(const k of ['name','equipments','primary','secondary','primaryManual','secondaryManual','description','primaryMuscles','secondaryMuscles','videoUrl'])if(edited[k]!==undefined)next[k]=copy(edited[k]);
+  if(!languageEdit?.textOnly)for(const k of ['name','nameEn','equipments','primary','secondary','primaryManual','secondaryManual','description','descriptionEn','primaryMuscles','secondaryMuscles','videoUrl','imageStartUrl','imageEndUrl','thumbnailUrl','imageFrames'])if(edited[k]!==undefined)next[k]=copy(edited[k]);
   if(!next.name?.trim())throw Error('請填寫動作名稱');
   if(languageEdit)next.localizedText=applyLocalizedText(old.localizedText,languageEdit);
   if(new TextEncoder().encode(JSON.stringify(next)).length>850000)throw Error('公用動作資料已達容量上限');
@@ -2111,23 +2111,24 @@ async function loadSession(u,{adminMode='daily',preview=null}={}){
  if(previewMode==='guest')u=null;
  memberVip=false;quotaBase=new Map();localReady=false;localData=null;ownerLegacySeparated=false;
  stopListeners();releaseSerial++;releaseTokens={};publishedChanges.clear();publicCopy=null;copyReady=false;overlayMode=false;overlayBase=new Map();memberShared=new Map();legacyPlanState=null;confirmedSettings=null;migrationBlocked=false;missingAdminIds=new Set();thumbnailOverrides.clear();exerciseLists=[];folderOrder=[];routinePlans=[];routineError='';workoutSession=null;workoutSessionError='';thumbnailReady=false;thumbnailError='';user=u;isAdmin=ownerAccount(u);
- adminDaily=isAdmin;
+ adminManage=adminMode==='manage'&&isAdmin;adminDaily=isAdmin&&!adminManage;
  catalogReady=true;publicLoaded=true;personalLoaded=false;recordsLoaded=false;guestCatalogError=false;
  shared=new Map();personal=new Map();records=new Map();recovery=new Map();
  pendingShared.clear();pendingPersonal.clear();pendingRecords.clear();recordBaselines.clear();writing=false;lastError=null;
  roleUI();refresh();busy(true,'正在載入資料與確認帳號…');
  const g=generation;
- const settingsInitial=u?thumbnailListener():null;
+ const settingsInitial=u&&!adminManage?thumbnailListener():null;
  try{
   if(!u){await showGuestCatalog(g);return;}
   if(!isAdmin){memberVip=await verifiedVip(u);if(g!==generation)return;roleUI();}
   if(settingsInitial){const known=await settingsInitial;if(g!==generation)return;if(!known)throw Error('私人設定尚未確認，已停止載入以保護既有資料');}
   // Personal library only: no public-catalog copy/initialization for
   // any account. migrateRecords only folds pre-v2 private records.
-  await migrateRecords(u,g);if(g!==generation)return;
+  if(adminManage){personalLoaded=true;recordsLoaded=true;thumbnailReady=true;loadPublicCatalog(g);status('管理員模式：僅管理公用庫雲端資料');}
+  else{await migrateRecords(u,g);if(g!==generation)return;
   personalListener();recordListener();loadPublicCatalog(g);
   if(!isAdmin)memberSharedListener();
-  status(isAdmin?'個人動作庫正在載入…':'個人與共享動作庫正在載入…');
+  status(isAdmin?'個人動作庫正在載入…':'個人與共享動作庫正在載入…');}
   roleUI();refresh(true);
  }catch(e){if(g===generation)status('雲端載入失敗：'+errorText(e)+'。既有資料不會被清除。');}
  finally{if(g===generation)busy(false);}
@@ -2888,7 +2889,7 @@ async function changePersonalDefinition(before,edited=null){
  refresh();
 }
 
-window.CloudTraining={get publicCopy(){return copy(publicCopy);},get copyReady(){return copyReady;},savePublicCopy,editPublicExercise,changePersonalDefinition,personalDefaultKind,setAccountMode,quotaInfo,getCustomIds:()=>customIds()||[],repairPublicCatalog,migratePublicMuscleAudit,separateOwnerCatalog,publishMemberShared,get imageLimit(){return galleryLimit();},get ownerWorkspace(){return ownerWorkspace();},isPublicEdit:writesPublic,get mode(){return accountMode();},get isPreview(){return !!previewMode;},get signedIn(){return !!authenticatedUser;},get canUse(){return !!user||localReady;},get isLocal(){return !user;},previewLegacyMigration,applyLegacyMigration,rollbackLegacyMigration,previewOverlayCleanup,applyOverlayCleanup,get adminDailyMode(){return !!user&&isAdmin&&adminDaily;},get storageMode(){return !user?'guest':isAdmin?(adminDaily?'admin-daily':'admin-manage'):overlayMode?'overlay-v3':'snapshot-v2';},getPerformanceStats:metrics,get thumbnailError(){return thumbnailError;},get thumbnailReady(){return (!!user||localReady)&&thumbnailReady;},getGallery:id=>!canManagePublic()&&(user||localReady)?copy(thumbnailOverrides.get(id)||emptyGallery()):emptyGallery(),getPublicGallery,getPublicText,mutatePublicGallery,publicGalleryLimit,mutateGallery,getLists:()=>user||localReady?copy(visibleLists()):[],mutateLists,getRoutines:()=>routinesReady()?copy(routinePlans):[],mutateRoutines,getWorkoutSession:()=>workoutSessionReady()?copy(workoutSession):null,mutateWorkoutSession,get workoutSessionReady(){return workoutSessionReady();},get workoutSessionError(){return workoutSessionError;},get routineLimit(){return routineLimit();},get routinesReady(){return routinesReady();},get routineError(){return routineError;},get listsReady(){return (!!user||localReady)&&thumbnailReady;},importBaseCatalog,onLocalSave,flushNow:flush,syncExerciseFromPublic,inspectPublicRestore,restorePersonalFromPublic,
+window.CloudTraining={get publicCopy(){return copy(publicCopy);},get copyReady(){return copyReady;},savePublicCopy,editPublicExercise,getPublicCatalog:()=>canManagePublic()?[...shared].filter(([id])=>String(id).startsWith('pub-')).map(([id,e])=>({...copy(e),id})):[] ,changePersonalDefinition,personalDefaultKind,setAccountMode,quotaInfo,getCustomIds:()=>customIds()||[],repairPublicCatalog,migratePublicMuscleAudit,separateOwnerCatalog,publishMemberShared,get imageLimit(){return galleryLimit();},get ownerWorkspace(){return ownerWorkspace();},isPublicEdit:writesPublic,get mode(){return accountMode();},get isPreview(){return !!previewMode;},get signedIn(){return !!authenticatedUser;},get canUse(){return !!user||localReady;},get isLocal(){return !user;},previewLegacyMigration,applyLegacyMigration,rollbackLegacyMigration,previewOverlayCleanup,applyOverlayCleanup,get adminDailyMode(){return !!user&&isAdmin&&adminDaily;},get storageMode(){return !user?'guest':isAdmin?(adminDaily?'admin-daily':'admin-manage'):overlayMode?'overlay-v3':'snapshot-v2';},getPerformanceStats:metrics,get thumbnailError(){return thumbnailError;},get thumbnailReady(){return (!!user||localReady)&&thumbnailReady;},getGallery:id=>!canManagePublic()&&(user||localReady)?copy(thumbnailOverrides.get(id)||emptyGallery()):emptyGallery(),getPublicGallery,getPublicText,mutatePublicGallery,publicGalleryLimit,mutateGallery,getLists:()=>user||localReady?copy(visibleLists()):[],mutateLists,getRoutines:()=>routinesReady()?copy(routinePlans):[],mutateRoutines,getWorkoutSession:()=>workoutSessionReady()?copy(workoutSession):null,mutateWorkoutSession,get workoutSessionReady(){return workoutSessionReady();},get workoutSessionError(){return workoutSessionError;},get routineLimit(){return routineLimit();},get routinesReady(){return routinesReady();},get routineError(){return routineError;},get listsReady(){return (!!user||localReady)&&thumbnailReady;},importBaseCatalog,onLocalSave,flushNow:flush,syncExerciseFromPublic,inspectPublicRestore,restorePersonalFromPublic,
  get hasUser(){return !!user;},get isAdmin(){return canManagePublic();},get configured(){return configured;},get favoriteScope(){return canManagePublic()?'public-admin':user?.uid||(localReady?localScope():null);},
  get ready(){return isReady();},get recovery(){return Boolean(user&&isAdmin&&!catalogReady&&recovery.size);}
 };
