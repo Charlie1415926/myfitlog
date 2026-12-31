@@ -3308,7 +3308,9 @@ async function syncSharedOut(){
  if(!sharingEnabled())return;
  for(const item of [...sharedOut]){
   const built=sharePayloadFor(item.type,item.sourceKey);
-  if(!built){await cancelShare(item.id);continue;}
+  // Source deleted -> remove the share so recipients lose it too. Only
+  // prune once the owner's own data has loaded, never on a cold start.
+  if(!built){if(isReady()&&thumbnailReady)await cancelShare(item.id);continue;}
   const doc=SM().buildSharedDoc({type:item.type,sourceKey:item.sourceKey,...built,
    owner:{uid:user.uid,email:user.email,name:user.displayName||user.email},
    memberEmails:item.memberEmails,revision:(item.revision||1)+1,updatedAt:new Date().toISOString()});
