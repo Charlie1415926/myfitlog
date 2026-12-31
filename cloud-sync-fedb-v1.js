@@ -164,6 +164,9 @@ function ownCatalog(){if(canManagePublic())return new Map([...shared].filter(([i
 // placeholder is display-only and never written back as a definition.
 // Legacy excel-* definitions were retired with the old public library;
 // history records referencing them resolve name/muscles from this map.
+// Legacy excel-* records alias to the equivalent exercise in the member's
+// library when present, so history continues on one exercise.
+const legacyExcelAlias={'excel-41':'fedb-Barbell_Squat','excel-50':'fedb-Leg_Press','excel-53':'fedb-Lying_Leg_Curls','excel-54':'fedb-Barbell_Bench_Press_-_Medium_Grip','excel-77':'fedb-Smith_Machine_Overhead_Shoulder_Press'};
 const legacyExcelFallback={"excel-10":["側躺啞鈴前平舉","前三角肌"],"excel-11":["分腿蹲(大腿前側)","股四頭肌、臀肌、臀大肌"],"excel-12":["分腿蹲+Cable(大腿前側)","股四頭肌、臀肌、臀大肌"],"excel-13":["北歐腿後肌彎舉","腿後肌群"],"excel-14":["半跪滑台內收肌訓練","內收肌群"],"excel-15":["反向北歐式彎舉(Cable 輔助版)","股四頭肌"],"excel-16":["反向捲腹","腹直肌、腹直肌下段、腹橫肌"],"excel-17":["反向捲腹＋骨盆抬舉","腹直肌、腹直肌下段、腹橫肌、骨盆後傾控制"],"excel-18":["反手肩推","前三角肌"],"excel-19":["坐姿啞鈴肩推","三角肌／肩部、前三角肌、中三角肌"],"excel-20":["可調式仰臥起坐椅核心訓練","腹直肌"],"excel-21":["史密斯臥推","胸大肌"],"excel-22":["反向哈克深蹲","股四頭肌、臀肌、臀大肌"],"excel-23":["線性哈克深蹲_小腿拉伸","腓腸肌、比目魚肌"],"excel-24":["哥本哈根側向核心","腹斜肌、髖內收肌"],"excel-25":["啞鈴坐姿過頭三頭屈伸","肱三頭肌"],"excel-26":["啞鈴側平舉","中三角肌"],"excel-27":["單手繩索三頭肌下拉","肱三頭肌"],"excel-28":["單腳板凳臀橋","臀肌、臀大肌"],"excel-29":["單腳腿部伸展機","股四頭肌"],"excel-3":["Cable上肩划船","中三角肌、上斜方肌"],"excel-30":["單腳腿部伸展機(腳掌外八練內側)","股四頭肌、偏股內側肌"],"excel-31":["坐姿滑輪下拉","背闊肌、大圓肌"],"excel-32":["坐姿Cable滑輪划船","斜方肌／上背、背闊肌、菱形肌"],"excel-33":["坐姿腿彎曲機","腿後肌群"],"excel-34":["輔助引體向上（減重機）","背闊肌"],"excel-35":["保加利亞分腿蹲(後腳抬高蹲)","臀肌、股四頭肌、臀大肌"],"excel-36":["戰繩","三角肌／肩部、斜方肌／上背、腹直肌、肩膀、上背、核心穩定、心肺"],"excel-37":["捲腹核心訓練","腹直肌"],"excel-38":["斜板反向捲腹接雨刷","腹直肌下段、腹橫肌、腹斜肌"],"excel-39":["斜槓伏地挺身","胸大肌"],"excel-4":["Cable過頭三頭屈伸","肱三頭肌"],"excel-40":["板凳抬腳臀橋","臀肌、臀大肌"],"excel-41":["槓鈴深蹲","臀肌、股四頭肌、臀大肌"],"excel-42":["啞鈴深蹲","臀肌、股四頭肌、臀大肌"],"excel-43":["硬舉","臀肌、腿後肌群、臀大肌"],"excel-44":["繩索三頭肌下拉","肱三頭肌"],"excel-45":["繩索過頭三頭肌伸展","肱三頭肌"],"excel-46":["羅馬椅髖伸展","臀肌、腿後肌群、臀大肌"],"excel-47":["羅馬椅側彎","腹斜肌、腹外斜肌、腹內斜肌、腰方肌"],"excel-48":["腳放板凳平板撐","腹直肌、腹橫肌、核心抗伸展"],"excel-49":["腹肌訓練機","腹直肌"],"excel-5":["Single Leg RDL","臀肌、腿後肌群、臀大肌"],"excel-50":["45度腿推機(寬踩位)","股四頭肌"],"excel-51":["腿部伸展機","股四頭肌"],"excel-52":["臀中肌外展機","臀中肌、臀小肌"],"excel-53":["臥姿腿部彎曲機","腿後肌群"],"excel-54":["自由槓鈴臥推","胸大肌"],"excel-55":["跪姿腿後勾機(單腳)","腿後肌群"],"excel-56":["雙手持啞鈴弓箭步行走","股四頭肌、臀大肌"],"excel-57":["高滑輪弓箭步旋轉髖鉸鍊","臀大肌、腿後肌群"],"excel-58":["龜背划船","中下斜方肌、菱形肌、闊背肌"],"excel-59":["斜 15 度啞鈴胸推","胸大肌上束"],"excel-6":["下斜板反向捲腹","腹直肌、腹直肌下段、腹橫肌"],"excel-60":["Cable 單手划船","闊背肌、中下斜方肌、菱形肌"],"excel-61":["單手中三角啞鈴側平舉","三角肌中束"],"excel-62":["45 度斜板啞鈴二頭彎舉＋站立二頭彎舉","肱二頭肌"],"excel-63":["平板啞鈴臥推","胸大肌"],"excel-64":["Cable 中立握下拉","闊背肌、圓背肌"],"excel-65":["15 度上斜啞鈴飛鳥","胸大肌、胸大肌上束"],"excel-66":["75 度斜板站姿二頭彎舉遞減組","肱二頭肌"],"excel-67":["坐姿 75 度 Cable 夾胸","胸大肌上束"],"excel-68":["弓箭步地雷管推舉","胸大肌、三角肌／肩部、前三角肌"],"excel-69":["半跪姿 Cable 斜上拉","腹斜肌、腹直肌、腹橫肌、豎脊肌"],"excel-7":["丟藥球","股四頭肌、臀肌、腹直肌、腹斜肌、三角肌／肩部、核心爆發力、核心旋轉、肩背協調"],"excel-70":["扶椅 Cable 單腳 RDL 髖旋轉","臀肌、髖外展肌、臀大肌、臀中肌"],"excel-71":["弓箭步背對 Cable 二頭彎舉","肱二頭肌"],"excel-72":["啞鈴原地分腿蹲","臀大肌、股四頭肌"],"excel-73":["上斜椅啞鈴划船","斜方肌／上背、背闊肌、闊背肌、菱形肌、中下斜方肌"],"excel-74":["坐姿上斜胸推機","胸大肌上束、前三角肌"],"excel-75":["上斜椅俯臥 Y Raise","下斜方肌、前鋸肌"],"excel-76":["站姿 Cable 二頭彎舉","肱二頭肌"],"excel-77":["史密斯槓鈴肩推","三角肌／肩部、前三角肌"],"excel-78":["站姿啞鈴飛鳥","前三角肌"],"excel-79":["坐姿俯身啞鈴反向飛鳥","後三角肌"],"excel-8":["低滑輪單腳髖鉸鍊／偏臀部版 Cable 單腳 RDL","臀大肌、腿後肌群"],"excel-80":["伏地挺身","胸大肌、肱三頭肌、前三角肌"],"excel-81":["啞鈴臥推","胸大肌"],"excel-82":["壺鈴擺盪","臀肌、腿後肌群、臀大肌、腿後肌"],"excel-83":["高位背下拉訓練機","闊背肌"],"excel-9":["側臥髖外展","髖外展肌、臀中肌"]};
 let fedbFallback=null,fedbFallbackLoading=false;
 function loadFedbFallback(){
@@ -184,6 +187,7 @@ function withReferencedPlaceholders(base){
  const out=new Map(base);
  for(const [id,name] of refs){
   if(hidden(id))continue;
+  if(legacyExcelAlias[id]&&base.has(legacyExcelAlias[id]))continue;
   const fb=String(id).startsWith('fedb-')?fedbFallback?.get(id):null;
   const legacy=legacyExcelFallback[id];
   if(String(id).startsWith('fedb-')&&!fedbFallback)loadFedbFallback();
@@ -780,7 +784,16 @@ function roleUI(){
  const note=$('#currentUserUid');if(note){note.textContent='';note.hidden=true;}
 }
 function merged(base,pending){const out=new Map(base);for(const [id,v] of pending){if(v===null)out.delete(id);else out.set(id,v);}return out;}
-function effectiveRecord(id){if(pendingRecords.has(id))return copy(pendingRecords.get(id)||[]);return copy(records.get(id)||[]);}
+function effectiveRecord(id){
+ const own=pendingRecords.has(id)?copy(pendingRecords.get(id)||[]):copy(records.get(id)||[]);
+ const sources=Object.keys(legacyExcelAlias).filter(k=>legacyExcelAlias[k]===id);
+ if(!sources.length)return own;
+ const seen=new Set(own.map(x=>JSON.stringify(x)));
+ for(const s of sources)for(const entry of (pendingRecords.has(s)?pendingRecords.get(s)||[]:records.get(s)||[])){
+  const key=JSON.stringify(entry);if(!seen.has(key)){seen.add(key);own.push(copy(entry));}
+ }
+ return own;
+}
 function refresh(force=false){
  const source=!user&&!localReady?new Map():currentCatalog();
  const items=[...source].map(([id,e])=>{const row={...copy(isAdmin?displayedDefinition(id,e):e),id,history:user&&recordsLoaded?effectiveRecord(id):!user&&localReady?copy(localData.records[id]||[]):[]};delete row.publicGallery;delete row.localizedText;return row;});
