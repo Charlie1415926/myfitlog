@@ -3307,6 +3307,7 @@ function scheduleShareSync(){
 async function syncSharedOut(){
  if(!sharingEnabled())return;
  for(const item of [...sharedOut]){
+  try{
   const built=sharePayloadFor(item.type,item.sourceKey);
   // Source deleted -> remove the share so recipients lose it too. Only
   // prune once the owner's own data has loaded, never on a cold start.
@@ -3323,6 +3324,7 @@ async function syncSharedOut(){
   if(strip(doc)===strip(item))continue;
   await sdk.setDoc(sdk.doc(sdk.db,'sharedItems',item.id),doc);
   sharedOut=sharedOut.map(x=>x.id===item.id?{id:item.id,...doc}:x);
+  }catch(e){/* one bad share must not block pruning the others */}
  }
 }
 async function acceptShare(itemId){
