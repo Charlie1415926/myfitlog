@@ -1278,7 +1278,7 @@ html[data-cfit-bg][data-theme=dark] body :is(dialog,.qh-scrub-card){background:r
 </dialog>
 <dialog id="cfitListSearchDialog" class="cfit-list-dialog cfit-list-search" aria-labelledby="cfitListSearchHeading">
  <div class="cfit-list-dialog-head"><div><h3 id="cfitListSearchHeading">搜尋此清單</h3><div class="muted" id="cfitListSearchName" data-cfit-user-text></div></div><button type="button" class="btn small" id="cfitListSearchClose" aria-label="關閉" autofocus>×</button></div>
- <div class="cfit-picker-filters cfit-search-grid"><input class="input span2" id="cfitListSearchQuery" type="search" placeholder="動作、肌群、說明皆可搜尋" aria-label="關鍵字搜尋"><select class="select" id="cfitListSearchMuscle" aria-label="肌群"></select><button type="button" class="btn visual-map-open" id="cfitListSearchMap" aria-haspopup="dialog" aria-controls="muscleMapDialog">肌群圖查找</button><select class="select span2" id="cfitListSearchEquipment" aria-label="器材"></select></div>
+ <div class="cfit-picker-filters cfit-search-grid"><input class="input span2" id="cfitListSearchQuery" type="search" placeholder="動作、肌群、說明皆可搜尋" aria-label="關鍵字搜尋"><select class="select" id="cfitListSearchSource" aria-label="動作來源"></select><select class="select" id="cfitListSearchEquipment" aria-label="器材"></select><select class="select" id="cfitListSearchMuscle" aria-label="肌群"></select><button type="button" class="btn visual-map-open" id="cfitListSearchMap" aria-haspopup="dialog" aria-controls="muscleMapDialog">肌群圖查找</button></div>
  <div class="cfit-list-search-tools"><span id="cfitListSearchTotal" class="muted" role="status"></span></div>
  <div class="cfit-list-search-results" id="cfitListSearchResults"></div>
  <div class="cfit-list-preview" id="cfitListSearchPreview" hidden></div>
@@ -1701,7 +1701,7 @@ function bindInlineListEditor(root,folder){
 function openFolderSearch(id){
  const folder=listById(id),dlg=document.getElementById('cfitListSearchDialog');
  if(!folder||!listReady())return;
- folderSearch={id,muscle:'',equipment:'',q:'',selected:''};
+ folderSearch={id,muscle:'',equipment:'',q:'',selected:'',source:folder.system?'created':'list:'+id};
  fillFolderSearchFields();dlg.showModal();renderFolderSearch();
 }
 function fillFolderSearchFields(){
@@ -1711,6 +1711,7 @@ function fillFolderSearchFields(){
  m.value=folderSearch.muscle;
  e.innerHTML=equipmentOptions(folderSearch.equipment);e.value=folderSearch.equipment;
  document.getElementById('cfitListSearchQuery').value=folderSearch.q;
+ const src=document.getElementById('cfitListSearchSource');src.innerHTML=sourceOptions(folderSearch.source||'');src.value=folderSearch.source||'';
 }
 function renderFolderSearch(){
  const search=folderSearch;if(!search)return;
@@ -1718,7 +1719,7 @@ function renderFolderSearch(){
  if(!folder){closeFolderSearch();return;}
  document.getElementById('cfitListSearchName').textContent=folder.name;
  const lookup=new Map(state.exercises.map(e=>[String(e.id),e]));
- const q=search.q.trim().toLowerCase(),results=folder.exerciseIds.map(id=>lookup.get(id)).filter(e=>e&&listExerciseMatches(e,q)&&matchesMuscle(e,search.muscle)&&(!search.equipment||equipmentsOf(e).includes(search.equipment)));
+ const q=search.q.trim().toLowerCase(),srcIds=sourceIdSet(search.source),pool=srcIds?[...srcIds].map(id=>lookup.get(id)):libraryExercises(),results=pool.filter(e=>e&&listExerciseMatches(e,q)&&matchesMuscle(e,search.muscle)&&(!search.equipment||equipmentsOf(e).includes(search.equipment)));
  document.getElementById('cfitListSearchTotal').textContent=listT('找到 '+results.length+' 個動作',results.length+' exercises found');
  const root=document.getElementById('cfitListSearchResults');
  root.innerHTML=results.length?results.map(e=>'<button class="cfit-folder-match" type="button" data-list-match="'+esc(e.id)+'" aria-pressed="'+(String(e.id)===search.selected)+'">'+exerciseThumb(e)+'<span><strong>'+exerciseNameMarkup(e)+'</strong><small class="muted">'+esc(primaryTrainingSummary(e))+'</small></span></button>').join(''):'<div class="empty">'+listT('清單內沒有符合條件的動作','No matching exercises in this list.')+'</div>';
@@ -1734,10 +1735,6 @@ function renderFolderSearch(){
  preview();
 }
 function closeFolderSearch(){
- if(visualMuscleTarget==='picker'){
-  document.getElementById('cfitPickerMuscle').value=id;renderListPicker();renderVisualSearch();return;
- }
- if(visualMuscleTarget==='routine'){window.CFitRoutineMuscle?.(id);renderVisualSearch();return;}
  if(visualMuscleTarget==='folder'){const map=document.getElementById('muscleMapDialog');if(map.open)map.close();visualMuscleTarget='main';}
  const dlg=document.getElementById('cfitListSearchDialog');
  if(dlg?.open)dlg.close();folderSearch=null;
@@ -1803,7 +1800,7 @@ function bindLists(){
  const search=document.getElementById('cfitListSearchDialog');
  document.getElementById('cfitListSearchClose').onclick=closeFolderSearch;
  search.addEventListener('close',()=>{if(!search.open)closeFolderSearch();});
- for(const [id,key] of [['cfitListSearchQuery','q'],['cfitListSearchMuscle','muscle'],['cfitListSearchEquipment','equipment']]){
+ for(const [id,key] of [['cfitListSearchQuery','q'],['cfitListSearchMuscle','muscle'],['cfitListSearchEquipment','equipment'],['cfitListSearchSource','source']]){
   document.getElementById(id).addEventListener(key==='q'?'input':'change',e=>{
    if(!folderSearch)return;folderSearch[key]=e.target.value;
    document.getElementById('cfitListSearchResults').scrollTop=0;renderFolderSearch();
@@ -4297,6 +4294,10 @@ MOBILE_MUSCLE_MEDIA.addEventListener('change',()=>renderVisualSearch());
 function selectVisualMuscle(id){
  if(!MUSCLES.some(m=>m.id===id))return;
  if(!document.querySelector('#muscleMapDialog')?.open)return;
+ if(visualMuscleTarget==='picker'){
+  document.getElementById('cfitPickerMuscle').value=id;renderListPicker();renderVisualSearch();return;
+ }
+ if(visualMuscleTarget==='routine'){window.CFitRoutineMuscle?.(id);renderVisualSearch();return;}
  if(visualMuscleTarget==='folder'){
   if(!folderSearch||!document.getElementById('cfitListSearchDialog').open)return;
   folderSearch.muscle=id;document.getElementById('cfitListSearchMuscle').value=id;
@@ -4531,7 +4532,7 @@ document.querySelector('#restorePublicCatalog').onclick=openCatalogRestore;
 document.querySelector('#cancelCatalogRestore').onclick=()=>document.querySelector('#restoreCatalogDialog').close();
 document.querySelector('#confirmCatalogRestore').onclick=submitCatalogRestore;
 renderAll()});
-</script><script src="routine-model.js?v=20261229-sidemerge1"></script><script src="workout-session.js?v=20261230-emptysession1"></script><script src="routine-workout-ui.js?v=20261229-sidebadge1"></script><script src="routine-builder.js?v=20261230-startreason1"></script><script src="sharing-model.js?v=20261230-searchlayout4"></script><script type="module" src="cloud-sync-fedb-v1.js?v=20261230-searchlayout4"></script><script id="cfitlog-startup-watchdog">(function(){
+</script><script src="routine-model.js?v=20261229-sidemerge1"></script><script src="workout-session.js?v=20261230-emptysession1"></script><script src="routine-workout-ui.js?v=20261229-sidebadge1"></script><script src="routine-builder.js?v=20261230-startreason1"></script><script src="sharing-model.js?v=20261230-searchlayout5"></script><script type="module" src="cloud-sync-fedb-v1.js?v=20261230-searchlayout5"></script><script id="cfitlog-startup-watchdog">(function(){
 const status=document.getElementById('cloudStatus'),button=document.getElementById('googleLogin');
 if(!status||!button)return;
 setTimeout(()=>{if(window.CloudTraining)return;
