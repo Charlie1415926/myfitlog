@@ -1711,7 +1711,7 @@ function fillFolderSearchFields(){
  m.value=folderSearch.muscle;
  e.innerHTML=equipmentOptions(folderSearch.equipment);e.value=folderSearch.equipment;
  document.getElementById('cfitListSearchQuery').value=folderSearch.q;
- const src=document.getElementById('cfitListSearchSource');src.innerHTML=sourceOptions(folderSearch.source||'',folderSearch.source);src.value=folderSearch.source||'';
+ const src=document.getElementById('cfitListSearchSource');src.innerHTML=sourceOptions(folderSearch.source||'');src.value=folderSearch.source||'';
 }
 function renderFolderSearch(){
  const search=folderSearch;if(!search)return;
@@ -4532,7 +4532,7 @@ document.querySelector('#restorePublicCatalog').onclick=openCatalogRestore;
 document.querySelector('#cancelCatalogRestore').onclick=()=>document.querySelector('#restoreCatalogDialog').close();
 document.querySelector('#confirmCatalogRestore').onclick=submitCatalogRestore;
 renderAll()});
-</script><script src="routine-model.js?v=20261229-sidemerge1"></script><script src="workout-session.js?v=20261230-emptysession1"></script><script src="routine-workout-ui.js?v=20261229-sidebadge1"></script><script src="routine-builder.js?v=20261230-startreason1"></script><script src="sharing-model.js?v=20261230-searchlayout6"></script><script type="module" src="cloud-sync-fedb-v1.js?v=20261230-searchlayout6"></script><script id="cfitlog-startup-watchdog">(function(){
+</script><script src="routine-model.js?v=20261229-sidemerge1"></script><script src="workout-session.js?v=20261230-emptysession1"></script><script src="routine-workout-ui.js?v=20261229-sidebadge1"></script><script src="routine-builder.js?v=20261230-startreason1"></script><script src="sharing-model.js?v=20261230-searchlayout7"></script><script type="module" src="cloud-sync-fedb-v1.js?v=20261230-searchlayout7"></script><script id="cfitlog-startup-watchdog">(function(){
 const status=document.getElementById('cloudStatus'),button=document.getElementById('googleLogin');
 if(!status||!button)return;
 setTimeout(()=>{if(window.CloudTraining)return;
