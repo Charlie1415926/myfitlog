@@ -3406,6 +3406,27 @@ async function ensureOwnExercise(id){
 function shareSubtitle(item){
  return shareT((item.ownerName||item.ownerEmail)+' 分享・檢視者','Shared by '+(item.ownerName||item.ownerEmail)+' · Viewer');
 }
+const sharedExpanded=new Set();
+function sharedRoutineCardHtml(item,accepted,menu){
+ const plan=item.payload?.plan||{items:[]},items=plan.items||[];
+ const sets=items.reduce((n,x)=>n+(x.sets?.length||0),0);
+ const bundled=new Map((item.exercises||[]).map(e=>[String(e.id),e]));
+ const catalog=currentCatalog();
+ const nameOf=x=>{const e=bundled.get(String(x.exerciseId))||catalog.get(String(x.exerciseId));return e?(shareT(e.name||x.nameSnapshot||'',e.nameEn||e.name||x.nameSnapshot||'')):x.nameSnapshot||'';};
+ const thumbOf=x=>{const e=bundled.get(String(x.exerciseId));const url=e?.imageStartUrl||e?.thumbnailUrl||window.StrengthApp?.thumbnailUrlFor?.(String(x.exerciseId))||'';
+  return '<span class="rt-plan-thumb" title="'+escShare(nameOf(x))+'">'+(url?'<span class="exercise-thumb"><img src="'+escShare(url)+'" alt="" loading="lazy"></span>':'<span class="exercise-thumb"></span>')+'<small>'+(x.sets?.length||0)+' '+shareT('組','sets')+'</small></span>';};
+ const open=sharedExpanded.has(item.id);
+ const detail=open?'<div class="rt-plan-detail">'+items.map((x,i)=>'<div class="rt-plan-ex">'+thumbOf(x)+'<div class="rt-plan-ex-main"><span class="rt-plan-ex-no">'+String(i+1).padStart(2,'0')+'.</span><strong data-cfit-user-text>'+escShare(nameOf(x))+'</strong><small>'+(x.sets?.length||0)+' '+shareT('組','sets')+'</small></div></div>').join('')+'</div>'
+  :'<div class="rt-plan-thumbs">'+items.map(thumbOf).join('')+'</div><div class="rt-plan-preview" data-cfit-user-text>'+escShare(items.slice(0,4).map(nameOf).join(' · ')+(items.length>4?' …':''))+'</div>';
+ const bottom=accepted
+  ?'<div class="rt-actions"><button type="button" class="btn primary" style="flex:1" data-share-action="start" data-share-id="'+escShare(item.id)+'">▶ '+shareT('開始訓練','Start workout')+'</button></div>'
+  :'<div class="rt-actions" style="flex-wrap:nowrap"><button type="button" class="btn primary" style="white-space:nowrap;flex:1" data-share-action="accept" data-share-id="'+escShare(item.id)+'">'+shareT('接受','Accept')+'</button>'
+   +'<button type="button" class="btn" style="white-space:nowrap;flex:1" data-share-action="decline" data-share-id="'+escShare(item.id)+'">'+shareT('拒絕','Decline')+'</button></div>';
+ return '<article class="rt-card rt-plan'+(open?' rt-plan-open':'')+'" data-shared-card="'+escShare(item.id)+'"><div class="rt-plan-head"><div><h3 data-cfit-user-text>'+escShare(item.title)+'</h3>'
+  +'<small class="muted">'+items.length+' '+shareT('動作','exercises')+' · '+sets+' '+shareT('組','sets')+' · '+escShare(shareSubtitle(item))+(accepted?'':'・'+shareT('邀請','Invite'))+'</small></div>'
+  +'<div class="rt-plan-head-btns"><button type="button" class="rt-btn subtle" data-share-action="toggle" data-share-id="'+escShare(item.id)+'" aria-expanded="'+open+'">'+(open?shareT('收合 ▴','Collapse ▴'):shareT('展開 ▾','Expand ▾'))+'</button>'+menu+'</div></div>'
+  +detail+bottom+'</article>';
+}
 function sharedCardHtml(item,kind){
  const accepted=shareState.accepted.includes(item.id);
  const count=item.type==='routine'?(item.payload?.plan?.items?.length||0):(item.payload?.exerciseIds?.length||0);
@@ -3422,9 +3443,7 @@ function sharedCardHtml(item,kind){
    +'<strong data-cfit-user-text>'+escShare(item.title)+'</strong><span class="muted">'+unit+'</span>'
    +'<span class="muted">'+escShare(shareSubtitle(item))+(accepted?'':'・'+shareT('邀請','Invite'))+'</span></button>'+menu+invite+'</article>';
  }
- return '<article class="rt-card rt-plan" data-shared-card="'+escShare(item.id)+'"><div class="rt-plan-head"><div><h3 data-cfit-user-text>'+escShare(item.title)+'</h3>'
-  +'<small class="muted">'+unit+' · '+escShare(shareSubtitle(item))+(accepted?'':'・'+shareT('邀請','Invite'))+'</small></div>'+menu+'</div>'
-  +'<div class="rt-actions"><button type="button" class="btn small" data-share-action="open" data-share-id="'+escShare(item.id)+'">'+shareT('查看','View')+'</button></div>'+invite+start+'</article>';
+ return sharedRoutineCardHtml(item,accepted,menu);
 }
 function sharingSectionHtml(kind){
  if(!sharingEnabled())return '';
@@ -3523,6 +3542,7 @@ if(typeof document!=='undefined'&&document.addEventListener)document.addEventLis
    if(it&&it.type!=='routine')document.dispatchEvent(new CustomEvent('cfit-open-shared',{detail:{id}}));
    else openSharedDetail(id);
   }
+  else if(action==='toggle'){sharedExpanded.has(id)?sharedExpanded.delete(id):sharedExpanded.add(id);window.StrengthApp?.refreshRoutines?.();}
   else if(action==='accept')await acceptShare(id);
   else if(action==='decline')await declineShare(id);
   else if(action==='leave'){if(confirm(shareT('退出這個共用？已複製的副本不受影響。','Leave this share? Your copies are kept.')))await leaveShare(id);}
