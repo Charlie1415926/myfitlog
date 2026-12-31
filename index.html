@@ -1429,11 +1429,11 @@ const equipmentLabel=x=>document.documentElement.lang==='en'?(EQUIPMENT_EN[x]||x
 const listIcon=(icon)=>'<svg class="cfit-list-icon" viewBox="0 0 64 64" aria-hidden="true"><use href="./assets/cfitlog-list-icons.svg?v=20261218-list1#'+(LIST_ICON_KEYS.includes(icon)?icon:'brand')+'"></use></svg>';
 let openListId='',openSharedId='',sharedPick=new Set(),systemDeleteMode=false,listScope=null,listBusy=false,listPicker=null,listEdit=null,folderSearch=null,cancelListDrag=null,listClickGuardUntil=0;
 const listRows=()=>window.CloudTraining?.getLists?.()||[];
-function sourceOptions(selected){
+function sourceOptions(selected,disabledSource){
  const lists=listRows(),folders=lists.filter(x=>!x.system);
  let html='<option value=""'+(selected===''?' selected':'')+'>'+listT('所有動作','All exercises')+'</option>'
   +'<option value="created"'+(selected==='created'?' selected':'')+'>'+listT('我的新增動作','My created exercises')+'</option>';
- if(folders.length)html+='<optgroup label="'+listT('自建清單','My lists')+'">'+folders.map(x=>'<option value="list:'+esc(x.id)+'"'+(selected==='list:'+x.id?' selected':'')+'>'+esc(x.name)+'</option>').join('')+'</optgroup>';
+ if(folders.length)html+='<optgroup label="'+listT('自建清單','My lists')+'">'+folders.map(x=>'<option value="list:'+esc(x.id)+'"'+(selected==='list:'+x.id?' selected':'')+('list:'+x.id===disabledSource?' disabled':'')+'>'+esc(x.name)+'</option>').join('')+'</optgroup>';
  return html;
 }
 function sourceIdSet(source){
@@ -1711,7 +1711,7 @@ function fillFolderSearchFields(){
  m.value=folderSearch.muscle;
  e.innerHTML=equipmentOptions(folderSearch.equipment);e.value=folderSearch.equipment;
  document.getElementById('cfitListSearchQuery').value=folderSearch.q;
- const src=document.getElementById('cfitListSearchSource');src.innerHTML=sourceOptions(folderSearch.source||'');src.value=folderSearch.source||'';
+ const src=document.getElementById('cfitListSearchSource');src.innerHTML=sourceOptions(folderSearch.source||'',folderSearch.source);src.value=folderSearch.source||'';
 }
 function renderFolderSearch(){
  const search=folderSearch;if(!search)return;
@@ -1777,7 +1777,7 @@ function openListPicker(id){
  document.getElementById('cfitPickerName').textContent=folder.name;
  document.getElementById('cfitPickerQuery').value='';
  document.getElementById('cfitPickerEquipment').innerHTML=equipmentOptions('');
- document.getElementById('cfitPickerSource').innerHTML=sourceOptions('');
+ document.getElementById('cfitPickerSource').innerHTML=sourceOptions('','list:'+id);
  document.getElementById('cfitPickerMuscle').innerHTML='<option value="">'+listT('全部肌群','All muscles')+'</option>'+MUSCLES.map(m=>'<option value="'+esc(m.id)+'">'+esc(m.label)+'</option>').join('');
  dlg.querySelector('[data-list-status]').textContent='';
  renderListPicker();dlg.showModal();document.getElementById('cfitPickerQuery').focus();
@@ -4532,7 +4532,7 @@ document.querySelector('#restorePublicCatalog').onclick=openCatalogRestore;
 document.querySelector('#cancelCatalogRestore').onclick=()=>document.querySelector('#restoreCatalogDialog').close();
 document.querySelector('#confirmCatalogRestore').onclick=submitCatalogRestore;
 renderAll()});
-</script><script src="routine-model.js?v=20261229-sidemerge1"></script><script src="workout-session.js?v=20261230-emptysession1"></script><script src="routine-workout-ui.js?v=20261229-sidebadge1"></script><script src="routine-builder.js?v=20261230-startreason1"></script><script src="sharing-model.js?v=20261230-searchlayout5"></script><script type="module" src="cloud-sync-fedb-v1.js?v=20261230-searchlayout5"></script><script id="cfitlog-startup-watchdog">(function(){
+</script><script src="routine-model.js?v=20261229-sidemerge1"></script><script src="workout-session.js?v=20261230-emptysession1"></script><script src="routine-workout-ui.js?v=20261229-sidebadge1"></script><script src="routine-builder.js?v=20261230-startreason1"></script><script src="sharing-model.js?v=20261230-searchlayout6"></script><script type="module" src="cloud-sync-fedb-v1.js?v=20261230-searchlayout6"></script><script id="cfitlog-startup-watchdog">(function(){
 const status=document.getElementById('cloudStatus'),button=document.getElementById('googleLogin');
 if(!status||!button)return;
 setTimeout(()=>{if(window.CloudTraining)return;
