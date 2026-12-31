@@ -531,7 +531,7 @@ async function mutateWorkoutSession(operation){
    let plan=null;
    if(operation.type==='start'&&operation.sharedItemId){
     const item=acceptedSharedItems().find(x=>x.id===operation.sharedItemId&&x.type==='routine');
-    if(!item||item.payload?.plan?.revision!==operation.revision)throw Error('共用課表已變更，請重新開啟');
+    if(!item||item.payload?.plan?.revision!==operation.revision)throw Error('分享課表已變更，請重新開啟');
     plan=copy(item.payload.plan);
    }else if(operation.type==='start'){
     plan=workoutPlan((await tx.get(sdk.doc(sdk.db,'users',uid,'settings',routineDocId))).data(),operation);
@@ -1029,7 +1029,7 @@ async function publishMemberShared(){
   if(missing.length)throw Error('以下新增動作缺少完整定義，未同步：'+missing.join('、'));
   if(!rows.size)throw Error('目前沒有可同步的自新增動作');
   const fedbCount=[...rows.keys()].filter(id=>String(id).startsWith('fedb-')).length;
-  if(!confirm('將目前 '+rows.size+' 個新增動作（含公用庫個人副本 '+fedbCount+' 個）複製給指定會員？\n會出現在她的「新增動作」資料夾，不佔她的自建配額；僅該會員登入後看得到，訪客與其他帳號無法讀取；不會修改她的訓練紀錄、清單或個人修改。\n之後你刪除的動作不會自動從共享副本移除（避免她已記錄的動作定義消失）。'))return null;
+  if(!confirm('將目前 '+rows.size+' 個新增動作（含公用庫個人副本 '+fedbCount+' 個）複製給指定會員？\n會出現在她的「新增動作」資料夾，不佔她的自建配額；僅該會員登入後看得到，訪客與其他帳號無法讀取；不會修改她的訓練紀錄、清單或個人修改。\n之後你刪除的動作不會自動從分享副本移除（避免她已記錄的動作定義消失）。'))return null;
   let written=0;
   const entries=[...rows];
   for(let i=0;i<entries.length;i+=150){
@@ -1242,7 +1242,7 @@ async function legacyCleanupAdmin(){
   const confLabel={clear:'明確對應',possible:'可能對應',none:'無對應（建議保留）'};
   const bodyHtml='<p class="muted">未被你的紀錄／清單／圖片引用的舊自新增動作共 '+rows.length+' 個。'
    +'勾選要處理的，選公用庫對應動作（紀錄會遷移過去）或「保留」'
-   +'（定義改放私有共享區，只給指定會員看）。未勾選的不動。</p>'
+   +'（定義改放私有分享區，只給指定會員看）。未勾選的不動。</p>'
    +'<p class="muted">'+statusLine+'</p>'
    +'<datalist id="lcFedbList">'+fedbRows.map(f=>'<option value="'+lcEsc((zhByEnId[f.externalSource?.id]?.zh||f.name)+' ('+f.id+')')+'"></option>').join('')+'</datalist>'
    +'<div style="display:flex;flex-direction:column;gap:8px">'
@@ -1254,7 +1254,7 @@ async function legacyCleanupAdmin(){
       +'<input type="checkbox" data-lc-check="'+i+'"'+(r.confidence==='clear'?' checked':'')+'>'
       +'<span style="min-width:180px"><strong>'+lcEsc(r.exercise.name)+'</strong><br><small class="muted">'+lcEsc(r.exercise.id)+' · '+confLabel[r.confidence]+'</small></span>'
       +'<select data-lc-target="'+i+'" style="flex:1;min-width:220px">'
-      +'<option value="__keep__"'+(r.confidence==='none'?' selected':'')+'>保留（改放私有共享區給會員）</option>'
+      +'<option value="__keep__"'+(r.confidence==='none'?' selected':'')+'>保留（改放私有分享區給會員）</option>'
       +options+'</select>'
       +'<input data-lc-search="'+i+'" list="lcFedbList" placeholder="或搜尋其他公用庫動作改選" style="flex:1;min-width:200px"></label>';
     }).join('')
@@ -1296,7 +1296,7 @@ async function legacyCleanupAdmin(){
     });
     if(!mappings.length)throw Error('請至少勾選一個動作');
     if(existing.status?.state==='done'&&!confirm('會員已完成上一版遷移。發布新計畫會要求她再執行一次，確定？'))return;
-    if(!confirm('發布遷移計畫（'+mappings.length+' 個動作）給指定會員？\n她登入後會看到提示並自行確認，紀錄先備份再遷移；「保留」的定義會先同步到私有共享區。'))return;
+    if(!confirm('發布遷移計畫（'+mappings.length+' 個動作）給指定會員？\n她登入後會看到提示並自行確認，紀錄先備份再遷移；「保留」的定義會先同步到私有分享區。'))return;
     // Keep rows: publish definitions to the private shared collection first,
     // so deleting them from the public shards later cannot orphan her view.
     const keepRows=mappings.filter(m=>m.action==='keep');
@@ -1358,7 +1358,7 @@ async function legacyCleanupMemberRun(){
   +'訓練紀錄、清單與圖片設定會搬到對應的公用庫動作，<strong>紀錄內容不會遺失</strong>；'
   +'執行前會先在你的帳號下寫入一份備份，失敗可回復。</p>'
   +(lines?'<pre style="white-space:pre-wrap;background:#f8fafc;border-radius:10px;padding:10px">'+lcEsc(lines)+'</pre>':'')
-  +(keepCount?'<p class="muted">另有 '+keepCount+' 個動作保留原定義（改由私有共享區提供），你的資料不動。</p>':'')
+  +(keepCount?'<p class="muted">另有 '+keepCount+' 個動作保留原定義（改由私有分享區提供），你的資料不動。</p>':'')
   +'<div style="display:flex;gap:8px;margin-top:12px">'
   +'<button type="button" class="btn small primary" data-lc-run>備份並開始整理</button>'
   +'<button type="button" class="btn small" data-lc-close>稍後再說</button></div>');
@@ -2035,7 +2035,7 @@ function personalListener(){
   const result=patchSnapshotMap(personal,changes,full,d=>({...d.data(),id:d.id}));
   personal=result.next;personalLoaded=true;roleUI();
   if(!legacyMigrationRunning&&(result.changed||first))refresh();
-  if(!migrationBlocked&&!legacyMigrationRunning&&!writing&&!lastError&&!pendingShared.size&&!pendingPersonal.size&&!pendingRecords.size)status(isAdmin?'個人動作庫已同步':'個人與共享動作庫已同步');
+  if(!migrationBlocked&&!legacyMigrationRunning&&!writing&&!lastError&&!pendingShared.size&&!pendingPersonal.size&&!pendingRecords.size)status(isAdmin?'個人動作庫已同步':'個人與分享動作庫已同步');
  });
  const unsub=sdk.onSnapshot(sdk.collection(sdk.db,'users',uid,'personalExercises'),{includeMetadataChanges:true},snap=>{if(active())receive(snap);},e=>{if(active())status('私人動作讀取失敗：'+errorText(e));});
  unsubs.push(unsub);
@@ -2094,7 +2094,7 @@ async function selectMemberStorage(u,g){
  if(known.storageMode&&known.storageMode!=='snapshot-v2')throw Error('不支援的私人動作儲存版本');
  if(known.markerPresent||!known.settingsEmpty||uid==='hqpzxoC5sbTOfuDdAfoKuWQGAHJ3')return false;
  let manifest;
- try{manifest=await getOverlayManifest();}catch(e){throw Error('共用動作庫版本暫時無法確認，為避免重複複製，請稍後重試');}
+ try{manifest=await getOverlayManifest();}catch(e){throw Error('分享動作庫版本暫時無法確認，為避免重複複製，請稍後重試');}
  // Existing accounts never move automatically. Only new accounts created after activation are eligible.
  const created=Date.parse(u.metadata?.creationTime||'');
  if(!manifest.enrollAfter||!Number.isFinite(created)||created<Date.parse(manifest.enrollAfter)||!active())return false;
@@ -2140,7 +2140,7 @@ async function initializePersonalCatalog(u,g){
  for(const d of legacy.docs){if(d.id.startsWith('custom-')&&!frozen.has(d.id))frozen.set(d.id,withoutHistory({...d.data(),id:d.id}));}
  for(const d of existing.docs)frozen.set(d.id,withoutHistory({...d.data(),id:d.id}));
  if(!base.docs.length&&!ov.docs.length&&!existing.docs.length&&!legacy.docs.length)
-  throw Error('共用動作庫未含資料，已停止首次複製，避免建立空白會員庫');
+  throw Error('分享動作庫未含資料，已停止首次複製，避免建立空白會員庫');
  const missing=[...frozen].filter(([id])=>!existing.docs.some(d=>d.id===id));
  // A typical catalog contains ~82 items; a single atomic batch prevents half-completed initialization.
  if(missing.length<450){
@@ -2161,7 +2161,7 @@ async function legacyAdminPreview(u,g){
  const snap=await serverDocs(sdk.collection(sdk.db,'users',u.uid,'exercises'));
  if(g!==generation)return;
  recovery=new Map(snap.docs.map(d=>[d.id,withoutHistory({...d.data(),id:d.id})]));
- if(recovery.size){refresh();status(`管理員舊版救援：讀取 ${recovery.size} 個動作。請先匯出備份再發布共用庫。`);}
+ if(recovery.size){refresh();status(`管理員舊版救援：讀取 ${recovery.size} 個動作。請先匯出備份再發布分享庫。`);}
 }
 // The daily administrator uses the same static public catalog as overlay users.
 function adminReferenceIds(){
@@ -2279,7 +2279,7 @@ async function loadSession(u,{adminMode='daily'}={}){
   personalListener();recordListener();loadPublicCatalog(g);
   if(!isAdmin)memberSharedListener();
   void loadSharing(g);
-  status(isAdmin?'個人動作庫正在載入…':'個人與共享動作庫正在載入…');}
+  status(isAdmin?'個人動作庫正在載入…':'個人與分享動作庫正在載入…');}
   roleUI();refresh(true);
  }catch(e){if(g===generation)status('雲端載入失敗：'+errorText(e)+'。既有資料不會被清除。');}
  finally{if(g===generation)busy(false);}
@@ -2545,7 +2545,7 @@ async function separateOwnerCatalog(){
   const legacy=legacyCatalog(new Map(raw.docs.map(d=>[d.id,withoutHistory({...d.data(),id:d.id})])));
   if(!active()||!legacy.size||legacy.size>200)throw Error('舊動作庫資料異常，已停止');
   const marker=sdk.doc(sdk.db,'users',uid,'settings',separationMarker);
-  if(!confirm('將 '+legacy.size+' 個非 DB 動作歸入你的私人動作庫？\n保留既有私人版本、原動作 ID、圖片、紀錄及清單。舊共用資料先保留作為 MCP 相容備份。'))return null;
+  if(!confirm('將 '+legacy.size+' 個非 DB 動作歸入你的私人動作庫？\n保留既有私人版本、原動作 ID、圖片、紀錄及清單。舊分享資料先保留作為 MCP 相容備份。'))return null;
   const ids=[...legacy.keys()],refs=ids.map(id=>sdk.doc(sdk.db,'users',uid,'personalExercises',id));
   const result=await sdk.runTransaction(sdk.db,async tx=>{
    const publicRefs=ids.map(id=>sdk.doc(sdk.db,'catalog','exercises','items',id));
@@ -2553,7 +2553,7 @@ async function separateOwnerCatalog(){
    const docs=all.slice(0,ids.length),current=all.slice(ids.length);
    if(!active())throw Error('帳號已變更');
    if(done.data()?.done===true)return {added:0,rows:[]};
-   if(current.some((d,i)=>!d.exists()||!structurallySame(withoutHistory({...d.data(),id:ids[i]}),legacy.get(ids[i]))))throw Error('舊共用動作已變更，請重新核對');
+   if(current.some((d,i)=>!d.exists()||!structurallySame(withoutHistory({...d.data(),id:ids[i]}),legacy.get(ids[i]))))throw Error('舊分享動作已變更，請重新核對');
    const rows=[];let n=0;
    for(let i=0;i<ids.length;i++){
     const id=ids[i],existing=docs[i];
@@ -2775,13 +2775,13 @@ function backupMarkerAllowed(m){return m?.initialized===true&&(!m.mode||m.mode==
 function switchedMarker(backup){return {...backup.marker,mode:OVERLAY_MODE,source:'legacy-snapshot-phase3b',phase3b:{backupAt:backup.createdAt,baseFiles:backup.baseFiles}};}
 function validateMigrationBackup(backup,ctx,manifest,base){
  if(backup?.schema!==backupSchema||backup.uid!==ctx.uid||!backupMarkerAllowed(backup.marker)||typeof backup.createdAt!=='string'||!Number.isFinite(Date.parse(backup.createdAt))
-   ||!structurallySame(backup.baseFiles,manifest.files))throw Error('備份帳號、版本或共用庫版本不符；未修改資料');
+   ||!structurallySame(backup.baseFiles,manifest.files))throw Error('備份帳號、版本或分享庫版本不符；未修改資料');
  return migrationPlan(base,backup.documents);
 }
 async function previewLegacyMigration(){
  throw publicRetiredError();
  const ctx=migrationContext();
- if(overlayMode)throw Error('此帳號已採用共用動作庫');
+ if(overlayMode)throw Error('此帳號已採用分享動作庫');
  const [manifest,base,old,mark,rec]=await Promise.all([getOverlayManifest(),getOverlayBase(),serverDocs(ctx.collection),serverDoc(ctx.marker),serverDoc(ctx.recordsMarker)]);
  ctx.active();
  if(!backupMarkerAllowed(mark.data())||rec.data()?.done!==true)throw Error('舊版初始化或訓練紀錄遷移尚未完成');
@@ -2800,7 +2800,7 @@ async function readTxDocs(tx,ctx,ids){
 async function applyLegacyMigration(backup){
  throw publicRetiredError();
  const ctx=migrationContext();
- if(overlayMode)throw Error('此帳號已採用共用動作庫，若清理未完成請使用同一備份重新核對');
+ if(overlayMode)throw Error('此帳號已採用分享動作庫，若清理未完成請使用同一備份重新核對');
  legacyMigrationRunning=true;busy(true,'正在核對並遷移私人動作庫…');
  let switched=false,removed=0;
  try{
@@ -2839,13 +2839,13 @@ async function applyLegacyMigration(backup){
   const final=rawCatalog(await serverDocs(ctx.collection));ctx.active();
   if(!sameCatalog(overlayCatalog(base,new Map([...final].map(([id,data])=>[id,{...data,id}]))),p.original))throw Error('遷移期間資料已有變更，請核對備份；未覆寫新修改');
   return {...migrationSummary(p,base),removed,actualRemaining:final.size};
- }catch(e){if(switched)throw Error('共用模式已切換；保留備份，若清理中斷，原有相同定義仍可正常使用。'+errorText(e));throw e;}
+ }catch(e){if(switched)throw Error('分享模式已切換；保留備份，若清理中斷，原有相同定義仍可正常使用。'+errorText(e));throw e;}
  finally{legacyMigrationRunning=false;if(ctx.g===generation&&user?.uid===ctx.uid){await loadSession(user);}}
 }
 async function rollbackLegacyMigration(backup){
  throw publicRetiredError();
  const ctx=migrationContext();
- if(!overlayMode)throw Error('此帳號目前不是共用模式，不需要復原');
+ if(!overlayMode)throw Error('此帳號目前不是分享模式，不需要復原');
  legacyMigrationRunning=true;busy(true,'正在核對並復原舊動作庫…');
  try{
   const [manifest,base]=await Promise.all([getOverlayManifest(),getOverlayBase()]);
@@ -2870,12 +2870,12 @@ async function rollbackLegacyMigration(backup){
   }
   const restored=rawCatalog(await serverDocs(ctx.collection));ctx.active();
   const expectedRows=new Map([...p.raw,...p.hidden.map(id=>[id,exactHidden(id)])]);
-  if(!sameCatalog(restored,expectedRows))throw Error('復原前核對失敗，仍使用共用模式');
+  if(!sameCatalog(restored,expectedRows))throw Error('復原前核對失敗，仍使用分享模式');
   await sdk.runTransaction(sdk.db,async tx=>{
    ctx.active();const m=await tx.get(ctx.marker);
    if(!structurallySame(m.data(),expected))throw Error('儲存模式已變更');
    const all=await readTxDocs(tx,ctx,[...expectedRows.keys()]);ctx.active();
-   if(!sameCatalog(all,expectedRows))throw Error('其他裝置已修改動作，仍使用共用模式');
+   if(!sameCatalog(all,expectedRows))throw Error('其他裝置已修改動作，仍使用分享模式');
    for(const id of p.hidden)tx.delete(ctx.doc(id));
    tx.set(ctx.marker,backup.marker);
   });
@@ -2911,15 +2911,15 @@ function overlayCleanupPlan(base,documents){
  return {raw,identical,target,before,summary:{publicCount:base.size,oldCount:raw.size,identical:identical.length,custom,modified:raw.size-identical.length-hidden-custom,hidden,remaining:target.size,effectiveCount:before.size}};
 }
 function cleanupContext(){
- const ctx=migrationContext();if(!overlayMode)throw Error('目前不是共用動作庫模式');
+ const ctx=migrationContext();if(!overlayMode)throw Error('目前不是分享動作庫模式');
  return {...ctx,records:sdk.collection(sdk.db,'users',ctx.uid,'records'),settings:sdk.collection(sdk.db,'users',ctx.uid,'settings')};
 }
 async function assertCleanupBase(manifest){
  throw publicRetiredError();
  const res=await fetch(new URL(OVERLAY_MANIFEST,import.meta.url),{credentials:'omit',cache:'no-store'});
- if(!res.ok)throw Error('無法確認共用庫版本，清理已停止');
+ if(!res.ok)throw Error('無法確認分享庫版本，清理已停止');
  const latest=await res.json();
- if(latest.schema!==3||latest.count!==manifest.count||!structurallySame(latest.files,manifest.files))throw Error('共用動作庫版本已更新，請重新整理並重新備份');
+ if(latest.schema!==3||latest.count!==manifest.count||!structurallySame(latest.files,manifest.files))throw Error('分享動作庫版本已更新，請重新整理並重新備份');
 }
 async function cleanupRead(ctx){
  const [p,r,s]=await Promise.all([serverDocs(ctx.collection),serverDocs(ctx.records),serverDocs(ctx.settings)]);ctx.active();
@@ -2930,7 +2930,7 @@ async function cleanupRead(ctx){
  return {documents,records,settings,raw,recordMap,settingMap,marker};
 }
 function cleanupValidateBackup(backup,ctx,manifest,base){
- if(backup?.schema!==overlayCleanupSchema||backup.uid!==ctx.uid||typeof backup.createdAt!=='string'||!Number.isFinite(Date.parse(backup.createdAt))||!structurallySame(backup.baseFiles,manifest.files))throw Error('備份帳號、格式或共用庫版本不符；未修改資料');
+ if(backup?.schema!==overlayCleanupSchema||backup.uid!==ctx.uid||typeof backup.createdAt!=='string'||!Number.isFinite(Date.parse(backup.createdAt))||!structurallySame(backup.baseFiles,manifest.files))throw Error('備份帳號、格式或分享庫版本不符；未修改資料');
  const plan=overlayCleanupPlan(base,backup.documents),recordMap=cleanupRawMap(backup.records,'records'),settingMap=cleanupRawMap(backup.settings,'settings');
  const marker=settingMap.get(migrationMarkerPath);
  if(marker?.mode!==OVERLAY_MODE||marker.initialized!==true||settingMap.get('migration')?.done!==true)throw Error('備份的遷移狀態不符');
@@ -3332,7 +3332,7 @@ async function acceptShare(itemId){
  const check=SM().acceptCheck(item,acceptedSharedItems(),accountMode());
  if(!check.ok){
   const bad=check.checks.find(c=>c.shortfall>0);
-  throw Error(shareT('共用名額不足：需要 '+bad.need+'、剩餘 '+Math.max(0,bad.remaining)+'、還差 '+bad.shortfall+'，只能預覽',
+  throw Error(shareT('分享名額不足：需要 '+bad.need+'、剩餘 '+Math.max(0,bad.remaining)+'、還差 '+bad.shortfall+'，只能預覽',
    'Shared allowance exceeded: need '+bad.need+', remaining '+Math.max(0,bad.remaining)+', short '+bad.shortfall+'. Preview only.'));
  }
  await saveShareState({accepted:[...new Set([...shareState.accepted,itemId])],
@@ -3376,7 +3376,7 @@ function quotaError(checks){
 }
 async function copySharedItem(itemId,onlyExerciseId=null){
  const item=acceptedSharedItems().find(x=>x.id===itemId);
- if(!item)throw Error(shareT('共用內容已不存在','Shared item unavailable'));
+ if(!item)throw Error(shareT('分享內容已不存在','Shared item unavailable'));
  const plan=SM().copyPlan({...item,exercises:(item.exercises||[]).map(e=>enrichSharedExercise(e))},copyContext(),onlyExerciseId);
  if(!plan.ok)throw quotaError(plan.checks);
  if(plan.toCopy.length)await writePersonalMutations(plan.toCopy.map(x=>[x.newId,x.definition]));
@@ -3435,7 +3435,7 @@ function sharedCardHtml(item,kind){
  const unit=item.type==='routine'?shareT(count+' 個動作',count+' exercises'):shareT(count+' 個動作',count+' exercises');
  const menu=accepted?'<details class="rt-plan-menu cfit-share-menu"><summary aria-label="'+shareT('更多操作','More actions')+'">⋯</summary><div class="rt-plan-menu-list">'
   +'<button type="button" class="rt-btn" data-share-action="copy" data-share-id="'+escShare(item.id)+'">'+shareT('複製成我的','Copy to mine')+'</button>'
-  +'<button type="button" class="rt-btn remove" data-share-action="leave" data-share-id="'+escShare(item.id)+'">'+shareT('退出共用','Leave share')+'</button></div></details>':'';
+  +'<button type="button" class="rt-btn remove" data-share-action="leave" data-share-id="'+escShare(item.id)+'">'+shareT('退出分享','Leave share')+'</button></div></details>':'';
  const invite=accepted?'':'<div class="rt-actions" style="flex-wrap:nowrap">'
   +'<button type="button" class="btn primary small" style="white-space:nowrap;flex:1;padding-inline:6px" data-share-action="accept" data-share-id="'+escShare(item.id)+'">'+shareT('接受','Accept')+'</button>'
   +'<button type="button" class="btn small" style="white-space:nowrap;flex:1;padding-inline:6px" data-share-action="decline" data-share-id="'+escShare(item.id)+'">'+shareT('拒絕','Decline')+'</button></div>';
@@ -3452,12 +3452,12 @@ function sharingSectionHtml(kind){
  const items=sharedIn.filter(x=>kind==='list'?x.type!=='routine':x.type==='routine')
   .filter(x=>!isDeclined(x));
  if(!items.length){
-  if(kind==='list'&&sharingError)return '<div class="cfit-list-head" style="margin-top:18px"><h2>'+shareT('與我共享','Shared with me')+'</h2></div>'
-   +'<p class="muted">'+shareT('共用資料載入失敗（'+sharingError+'），請重新整理或稍後再試。','Failed to load shared items ('+sharingError+'). Please refresh or try again later.')+'</p>';
+  if(kind==='list'&&sharingError)return '<div class="cfit-list-head" style="margin-top:18px"><h2>'+shareT('分享給我的','Shared with me')+'</h2></div>'
+   +'<p class="muted">'+shareT('分享資料載入失敗（'+sharingError+'），請重新整理或稍後再試。','Failed to load shared items ('+sharingError+'). Please refresh or try again later.')+'</p>';
   return '';
  }
  const cards=items.map(x=>sharedCardHtml(x,kind)).join('');
- return '<div class="cfit-list-head" style="margin-top:18px"><h2>'+shareT('與我共享','Shared with me')+'</h2></div>'
+ return '<div class="cfit-list-head" style="margin-top:18px"><h2>'+shareT('分享給我的','Shared with me')+'</h2></div>'
   +(kind==='list'?'<div class="cfit-folder-grid">'+cards+'</div>':'<div class="rt-plans">'+cards+'</div>');
 }
 function shareDialog(){
@@ -3470,13 +3470,13 @@ function openShareDialog(type,sourceKey){
  const dlg=shareDialog(),existing=sharedOutFor(type,sourceKey);
  const members=(existing?.memberEmails||[]).map(email=>'<div class="cfit-list-head"><span>'+escShare(email)+'・'+shareT('檢視者','Viewer')+'</span>'
   +'<button type="button" class="btn small danger" data-share-remove="'+escShare(email)+'">'+shareT('移除','Remove')+'</button></div>').join('');
- dlg.innerHTML='<h3>'+shareT('共用','Share')+'</h3>'
+ dlg.innerHTML='<h3>'+shareT('分享','Share')+'</h3>'
   +'<p class="muted">'+shareT('對方是檢視者：可查看、使用、複製成自己的，不能修改你的原份。','Viewer only: they can view, use and copy, but cannot modify your original.')+'</p>'
   +members
   +'<label class="label">'+shareT('對方 Email','Recipient email')+'<input class="input" id="cfitShareEmail" type="email" placeholder="name@example.com"></label>'
   +'<p class="rt-warning" data-share-error hidden></p>'
   +'<div class="rt-actions" style="justify-content:flex-end">'
-  +(existing?'<button type="button" class="btn small danger" data-share-cancel>'+shareT('取消共用','Stop sharing')+'</button>':'')
+  +(existing?'<button type="button" class="btn small danger" data-share-cancel>'+shareT('取消分享','Stop sharing')+'</button>':'')
   +'<button type="button" class="btn small" data-share-close>'+shareT('關閉','Close')+'</button>'
   +'<button type="button" class="btn primary small" data-share-send>'+shareT('分享','Share')+'</button></div>';
  const err=dlg.querySelector('[data-share-error]');
@@ -3484,7 +3484,7 @@ function openShareDialog(type,sourceKey){
  dlg.querySelector('[data-share-close]').onclick=()=>dlg.close();
  dlg.querySelector('[data-share-send]').onclick=async()=>{
   try{await shareWith(type,sourceKey,dlg.querySelector('#cfitShareEmail').value);dlg.close();
-   window.StrengthApp?.notifySyncError?.(shareT('已分享，對方接受後出現在「與我共享」','Shared. It appears under "Shared with me" after they accept.'));
+   window.StrengthApp?.notifySyncError?.(shareT('已分享，對方接受後出現在「分享給我的」','Shared. It appears under "Shared with me" after they accept.'));
   }catch(e){fail(e);}
  };
  dlg.querySelectorAll('[data-share-remove]').forEach(b=>b.onclick=async()=>{
@@ -3547,7 +3547,7 @@ if(typeof document!=='undefined'&&document.addEventListener)document.addEventLis
   else if(action==='toggle'){sharedExpanded.has(id)?sharedExpanded.delete(id):sharedExpanded.add(id);window.StrengthApp?.refreshRoutines?.();}
   else if(action==='accept')await acceptShare(id);
   else if(action==='decline')await declineShare(id);
-  else if(action==='leave'){if(confirm(shareT('退出這個共用？已複製的副本不受影響。','Leave this share? Your copies are kept.')))await leaveShare(id);}
+  else if(action==='leave'){if(confirm(shareT('退出這個分享？已複製的副本不受影響。','Leave this share? Your copies are kept.')))await leaveShare(id);}
   else if(action==='copy'){await copySharedItem(id);window.StrengthApp?.notifySyncError?.(shareT('已複製成我的','Copied to yours'));}
   else if(action==='start'){
    const item=acceptedSharedItems().find(x=>x.id===id);

@@ -96,7 +96,7 @@ assert.match(cloud, /operation\.sharedItemId/);
 assert.match(cloud, /acceptedSharedItems\(\)\.find/);
 
 // Viewer-only wiring, sections, i18n, guest/admin hidden
-assert.match(cloud, /與我共享/);
+assert.match(cloud, /分享給我的/);
 assert.match(cloud, /Shared with me/);
 assert.match(cloud, /分享/);
 assert.match(cloud, /Shared by /);
@@ -119,10 +119,10 @@ assert.match(cloud, /withReferencedPlaceholders/);
 console.log('sharing tests passed');
 
 // List card menu: dropdown like routines, no confirm-menu hack; duplicate op wired
-assert.doesNotMatch(index, /按「確定」共用此清單/);
+assert.doesNotMatch(index, /按「確定」分享此清單/);
 assert.match(index, /cfit-folder-menu-wrap/);
 assert.match(index, /data-folder-action/);
-for (const label of ['編輯', '複製', '刪除', '共用']) assert.ok(index.includes("listT('" + label + "'"), label);
+for (const label of ['編輯', '複製', '刪除', '分享']) assert.ok(index.includes("listT('" + label + "'"), label);
 assert.match(index, /type:'duplicate',id,newId:uid\('list'\)/);
 assert.match(cloud, /operation\.type==='duplicate'/);
 // Card inner open button must not paint its own glass layer inside the card
