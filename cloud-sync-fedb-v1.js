@@ -3416,15 +3416,17 @@ function sharedRoutineCardHtml(item,accepted,menu){
  const thumbOf=x=>{const e=bundled.get(String(x.exerciseId));const url=e?.imageStartUrl||e?.thumbnailUrl||window.StrengthApp?.thumbnailUrlFor?.(String(x.exerciseId))||'';
   return '<span class="rt-plan-thumb" title="'+escShare(nameOf(x))+'">'+(url?'<span class="exercise-thumb"><img src="'+escShare(url)+'" alt="" loading="lazy"></span>':'<span class="exercise-thumb"></span>')+'<small>'+(x.sets?.length||0)+' '+shareT('組','sets')+'</small></span>';};
  const open=sharedExpanded.has(item.id);
- const detail=open?'<div class="rt-plan-detail">'+items.map((x,i)=>'<div class="rt-plan-ex">'+thumbOf(x)+'<div class="rt-plan-ex-main"><span class="rt-plan-ex-no">'+String(i+1).padStart(2,'0')+'.</span><strong data-cfit-user-text>'+escShare(nameOf(x))+'</strong><small>'+(x.sets?.length||0)+' '+shareT('組','sets')+'</small></div></div>').join('')+'</div>'
+ const muscleOf=x=>{const e=bundled.get(String(x.exerciseId))||catalog.get(String(x.exerciseId));return e?(e.primary||(e.primaryMuscles||[]).join('、')):'';};
+ const setLine=x=>{const groups=[];for(const st of x.sets||[]){const key=[st.type,st.side,st.kg,st.reps,st.repsMax,st.seconds].join('|');const g=groups.find(y=>y.key===key);if(g)g.n++;else groups.push({key,st,n:1});}
+  return groups.map(({st,n})=>{const kg=st.kg==null?'':st.kg+' kg × ';const reps=x.mode==='time'?(st.seconds??'—')+' '+shareT('秒','sec'):x.mode==='range'?((st.reps??'—')+'–'+(st.repsMax??'—')+' '+shareT('下','reps')):((st.reps??'—')+' '+shareT('下','reps'));const side=st.side==='right'?shareT('（右側）',' (Right)'):st.side==='left'?shareT('（左側）',' (Left)'):'';return kg+reps+' × '+n+' '+shareT('組','sets')+side;});};
+ const detail=open?'<div class="rt-plan-detail">'+items.map((x,i)=>'<div class="rt-plan-ex">'+thumbOf(x)+'<div class="rt-plan-ex-main"><span class="rt-plan-ex-no">'+String(i+1).padStart(2,'0')+'.</span><strong data-cfit-user-text>'+escShare(nameOf(x))+'</strong><small>'+escShare(muscleOf(x))+'</small>'+(x.note?'<small class="rt-plan-note" data-cfit-user-text>'+escShare(x.note)+'</small>':'')+'<div class="rt-plan-sets">'+setLine(x).map(l=>'<span>'+escShare(l)+'</span>').join('')+'</div></div></div>').join('')+'</div>'
   :'<div class="rt-plan-thumbs">'+items.map(thumbOf).join('')+'</div><div class="rt-plan-preview" data-cfit-user-text>'+escShare(items.slice(0,4).map(nameOf).join(' · ')+(items.length>4?' …':''))+'</div>';
- const bottom=accepted
-  ?'<div class="rt-actions"><button type="button" class="btn primary" style="flex:1;background:#ff7900;color:#fff;border-color:#ff7900" data-share-action="start" data-share-id="'+escShare(item.id)+'">▶ '+shareT('開始訓練','Start workout')+'</button></div>'
+ const bottom=accepted?''
   :'<div class="rt-actions" style="flex-wrap:nowrap"><button type="button" class="btn primary" style="white-space:nowrap;flex:1;background:#ff7900;color:#fff;border-color:#ff7900" data-share-action="accept" data-share-id="'+escShare(item.id)+'">'+shareT('接受','Accept')+'</button>'
    +'<button type="button" class="btn" style="white-space:nowrap;flex:1" data-share-action="decline" data-share-id="'+escShare(item.id)+'">'+shareT('拒絕','Decline')+'</button></div>';
  return '<article class="rt-card rt-plan'+(open?' rt-plan-open':'')+'" data-shared-card="'+escShare(item.id)+'"><div class="rt-plan-head"><div><h3 data-cfit-user-text>'+escShare(item.title)+'</h3>'
   +'<small class="muted">'+items.length+' '+shareT('動作','exercises')+' · '+sets+' '+shareT('組','sets')+' · '+escShare(shareSubtitle(item))+(accepted?'':'・'+shareT('邀請','Invite'))+'</small></div>'
-  +'<div class="rt-plan-head-btns"><button type="button" class="rt-btn subtle" data-share-action="toggle" data-share-id="'+escShare(item.id)+'" aria-expanded="'+open+'">'+(open?shareT('收合 ▴','Collapse ▴'):shareT('展開 ▾','Expand ▾'))+'</button>'+menu+'</div></div>'
+  +'<div class="rt-plan-head-btns" style="margin-right:'+(accepted?'44px':'0')+'"><button type="button" class="rt-btn subtle" data-share-action="toggle" data-share-id="'+escShare(item.id)+'" aria-expanded="'+open+'">'+(open?shareT('收合 ▴','Collapse ▴'):shareT('展開 ▾','Expand ▾'))+'</button>'+menu+'</div></div>'
   +detail+bottom+'</article>';
 }
 function sharedCardHtml(item,kind){
