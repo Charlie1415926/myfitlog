@@ -3404,7 +3404,7 @@ async function ensureOwnExercise(id){
  return copySharedItem(row._cfitSharedItemId,String(id));
 }
 function shareSubtitle(item){
- return shareT((item.ownerName||item.ownerEmail)+' 分享・檢視者','Shared by '+(item.ownerName||item.ownerEmail)+' · Viewer');
+ return shareT((item.ownerName||item.ownerEmail)+' 分享','Shared by '+(item.ownerName||item.ownerEmail));
 }
 const sharedExpanded=new Set();
 function sharedRoutineCardHtml(item,accepted,menu){
@@ -3434,13 +3434,13 @@ function sharedCardHtml(item,kind){
  const menu=accepted?'<details class="rt-plan-menu cfit-share-menu"><summary aria-label="'+shareT('更多操作','More actions')+'">⋯</summary><div class="rt-plan-menu-list">'
   +'<button type="button" class="rt-btn" data-share-action="copy" data-share-id="'+escShare(item.id)+'">'+shareT('複製成我的','Copy to mine')+'</button>'
   +'<button type="button" class="rt-btn remove" data-share-action="leave" data-share-id="'+escShare(item.id)+'">'+shareT('退出共用','Leave share')+'</button></div></details>':'';
- const invite=accepted?'':'<div class="rt-actions" style="flex-wrap:nowrap"><button type="button" class="btn small" style="white-space:nowrap;flex:1;padding-inline:6px" data-share-action="preview" data-share-id="'+escShare(item.id)+'">'+shareT('預覽','Preview')+'</button>'
+ const invite=accepted?'':'<div class="rt-actions" style="flex-wrap:nowrap">'
   +'<button type="button" class="btn primary small" style="white-space:nowrap;flex:1;padding-inline:6px" data-share-action="accept" data-share-id="'+escShare(item.id)+'">'+shareT('接受','Accept')+'</button>'
   +'<button type="button" class="btn small" style="white-space:nowrap;flex:1;padding-inline:6px" data-share-action="decline" data-share-id="'+escShare(item.id)+'">'+shareT('拒絕','Decline')+'</button></div>';
  const start=accepted&&item.type==='routine'?'<div class="rt-actions"><button type="button" class="btn primary small" data-share-action="start" data-share-id="'+escShare(item.id)+'">▶ '+shareT('開始訓練','Start workout')+'</button></div>':'';
  if(kind==='list'){
   return '<article class="cfit-folder-card" data-shared-card="'+escShare(item.id)+'"><button type="button" class="cfit-folder-open" data-share-action="open" data-share-id="'+escShare(item.id)+'">'
-   +'<strong data-cfit-user-text>'+escShare(item.title)+'</strong><span class="muted">'+unit+'</span>'
+   +'<svg class="cfit-list-icon" viewBox="0 0 64 64" aria-hidden="true"><use href="./assets/cfitlog-list-icons.svg?v=20261218-list1#'+(['arm','core','leg','yoga','brand'].includes(item.icon)?item.icon:'brand')+'"></use></svg><strong data-cfit-user-text>'+escShare(item.title)+'</strong><span class="muted">'+unit+'</span>'
    +'<span class="muted">'+escShare(shareSubtitle(item))+(accepted?'':'・'+shareT('邀請','Invite'))+'</span></button>'+menu+invite+'</article>';
  }
  return sharedRoutineCardHtml(item,accepted,menu);

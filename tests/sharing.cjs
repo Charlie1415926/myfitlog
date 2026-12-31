@@ -98,7 +98,7 @@ assert.match(cloud, /acceptedSharedItems\(\)\.find/);
 // Viewer-only wiring, sections, i18n, guest/admin hidden
 assert.match(cloud, /與我共享/);
 assert.match(cloud, /Shared with me/);
-assert.match(cloud, /分享・檢視者/);
+assert.match(cloud, /分享/);
 assert.match(cloud, /Shared by /);
 assert.match(cloud, /sharingEnabled=\(\)=>Boolean\(user&&!canManagePublic\(\)/);
 assert.match(index, /sharingSectionHtml\('list'\)/);
