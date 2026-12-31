@@ -106,8 +106,7 @@
       '<div class="rt-main" data-rt-items>'+(draft.items.length?draft.items.map((item,i)=>exerciseCard(item,i,db)).join(''):'<div class="rt-empty">'+t('從動作庫加入第一個動作。','Select your first exercise from the library.')+'</div>')+'</div>'+
       '</div>'+
       '<aside class="rt-card rt-picker" data-open="'+pickerOpen+'"><div class="rt-picker-head"><h3>'+t('動作庫','Exercise library')+'</h3>'+button('custom',t('＋ 自訂動作','＋ Custom exercise'),'subtle')+'</div>'+
-      '<label class="rt-source"><span class="rt-label">'+t('動作來源','Exercise source')+'</span><select class="rt-input" data-rt-filter="source" aria-label="'+t('動作來源','Exercise source')+'" data-cfit-user-text></select></label>'+
-      '<input class="rt-input" data-rt-filter="query" aria-label="'+t('搜尋動作','Search exercises')+'" placeholder="'+t('搜尋動作名稱','Search exercise names')+'" value="'+escHtml(query)+'"><div class="rt-search-filters"><select class="rt-input" data-rt-filter="equipment" aria-label="'+t('器材','Equipment')+'">'+opt('',t('所有器材','All equipment'),equipment)+EQUIPMENT_TYPES.map(x=>opt(x,x,equipment)).join('')+'</select><select class="rt-input" data-rt-filter="muscle" aria-label="'+t('肌群','Muscles')+'">'+opt('',t('所有肌群','All muscles'),muscle)+MUSCLES.map(x=>opt(x.id,x.label,muscle)).join('')+'</select></div>'+
+      '<input class="rt-input" data-rt-filter="query" aria-label="'+t('搜尋動作','Search exercises')+'" placeholder="'+t('搜尋動作名稱','Search exercise names')+'" value="'+escHtml(query)+'"><div class="rt-search-grid"><select class="rt-input" data-rt-filter="source" aria-label="'+t('動作來源','Exercise source')+'" data-cfit-user-text></select><select class="rt-input" data-rt-filter="equipment" aria-label="'+t('器材','Equipment')+'">'+opt('',t('所有器材','All equipment'),equipment)+EQUIPMENT_TYPES.map(x=>opt(x,x,equipment)).join('')+'</select><select class="rt-input" data-rt-filter="muscle" aria-label="'+t('肌群','Muscles')+'">'+opt('',t('所有肌群','All muscles'),muscle)+MUSCLES.map(x=>opt(x.id,x.label,muscle)).join('')+'</select><button type="button" class="rt-btn" data-rt-action="muscle-map">'+t('肌群圖查找','Muscle map')+'</button></div>'+
       '<div class="rt-toolbar"><span class="muted" data-rt-count></span>'+button('close-picker',t('完成選擇','Done'),'rt-mobile-only')+'</div><div class="rt-search-list" data-rt-results></div><div data-rt-more></div></aside></div>';
     renderSummary();renderResults();refreshSave();paintTimer();
   }
@@ -302,6 +301,7 @@
       draft=null;dirty=false;expected=null;lastError='';stopTimer();render();return;
     }
     if(action==='custom'){showPage('add');return;}
+    if(action==='muscle-map'){window.CFitRoutineMuscle=id=>{muscle=id;limit=40;const sel=root.querySelector('[data-rt-filter=muscle]');if(sel)sel.value=id;renderResults();};window.CFitOpenMuscleMap?.('routine');return;}
     if(action==='picker'||action==='close-picker'){pickerOpen=action==='picker';root.querySelector('.rt-picker').dataset.open=String(pickerOpen);if(pickerOpen)root.querySelector('.rt-picker').scrollIntoView({block:'start'});else root.querySelector('.rt-main').scrollIntoView({block:'start'});return;}
     if(action==='more'){limit+=40;renderResults();return;}
     if(action==='add-exercise'){
